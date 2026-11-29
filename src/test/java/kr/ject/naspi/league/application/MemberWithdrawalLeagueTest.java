@@ -20,6 +20,7 @@ import kr.ject.naspi.member.application.MemberService;
 import kr.ject.naspi.member.application.MemberWithdrawalUseCase;
 import kr.ject.naspi.member.domain.Member;
 import kr.ject.naspi.member.domain.MemberName;
+import kr.ject.naspi.order.application.OrderClosingTestConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +40,8 @@ import org.springframework.test.context.ActiveProfiles;
         InviteCodeIssuer.class, LeagueJoinLimit.class, LeagueQueryService.class,
         StockListingService.class, LeagueStockLookupService.class,
         StockQueryService.class, LocalStockSnapshotCache.class,
-        InitialAssetAllocationService.class, MutableClock.Config.class})
+        InitialAssetAllocationService.class, OrderClosingTestConfig.class,
+        MutableClock.Config.class})
 class MemberWithdrawalLeagueTest {
 
     private long kakaoId = 1000L;
