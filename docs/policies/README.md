@@ -50,6 +50,8 @@ Spring 이벤트는 `websocket` 발행과 모듈 내부 비동기 처리에만 �
 | 현재가 변경 (`CurrentPricesChanged`) | market | websocket: 그 리그 구독자 전원의 자산, 구독 중인 종목 호가 다시 발행 |
 | 종목 상장 (`StockListed`) | market | websocket: 그 리그 상세 발행 (커밋 이후, 대기실 실시간 반영. 상장자의 대기자 → 참여자 전환은 상장 흐름이 league를 직접 호출) |
 | 공시 게시 (`DisclosurePublished`) | contents | contents: AI 뉴스 비동기 생성 |
+| 제보 작성 (`ReportSubmitted`) | contents | contents: 제보 기반 AI 뉴스 비동기 생성 |
+| 뉴스 생성 완료 (`NewsGenerationCompleted`) | contents | websocket: 원문 작성자(공시 작성자, 제보자)에게 뉴스 생성 결과 알림 (커밋 이후) |
 | 거래일 전환 (`TradingDayChanged`) | league | websocket: 그 리그 구독자에게 거래일 갱신 알림 (주문 만료자는 주문 취소 알림, 커밋 이후. 리그 종료 처리 중 보정에서는 발행 안 함) |
 | 리그 종료 (`LeagueEnded`) | league | websocket: 리그 종료 알림 (정책 확정 후 구독) |
 
