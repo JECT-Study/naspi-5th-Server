@@ -112,6 +112,17 @@ class LeagueDetailControllerTest {
     }
 
     @Test
+    @DisplayName("종료 시각이 지난 리그면 이미 종료된 리그 코드로 응답한다 (결과 페이지만 열린다)")
+    void endedLeague() throws Exception {
+        given(leagueDetailUseCase.getDetail(MEMBER_ID, 3L))
+                .willThrow(new NaspiBizException(ErrorCode.LEAGUE_ALREADY_ENDED));
+
+        mockMvc.perform(get("/api/leagues/3/detail").with(loginMember()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("212"));
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 리그 상세를 조회할 수 없다")
     void getDetailWithoutLogin() throws Exception {
         mockMvc.perform(get("/api/leagues/3/detail"))

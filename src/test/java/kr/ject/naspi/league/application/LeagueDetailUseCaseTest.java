@@ -9,6 +9,7 @@ import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeagueDetail.DetailPlayer;
 import kr.ject.naspi.league.application.LeagueDetail.PlayerStock;
+import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.market.application.StockListingService;
 import kr.ject.naspi.market.application.StockOpeningService;
 import kr.ject.naspi.market.application.StockQueryService;
@@ -53,6 +54,9 @@ class LeagueDetailUseCaseTest {
 
     @Autowired
     private TestEntityManager entityManager;
+
+    @Autowired
+    private MutableClock clock;
 
     @Test
     @DisplayName("리그 상세에는 플레이어 목록과 각 참여자의 종목 정보가 함께 담기고, 대기자는 종목이 없다")
@@ -167,6 +171,41 @@ class LeagueDetailUseCaseTest {
         assertThatThrownBy(() -> detailUseCase.getDetail(member("외부인"), league.leagueId()))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("종료 시각부터 리그 상세는 조회할 수 없다 (결과 페이지만 열린다)")
+    void endedLeagueBlocked() {
+        clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
+        long host = member("방장");
+        CreatedLeague league = leagueCreationUseCase.create(host, "리그", "나스피", "소개");
+        for (int i = 0; i < 2; i++) {
+            long guest = member("손님");
+            leagueService.join(guest, league.inviteCode());
+            stockListingService.list(league.leagueId(), guest, "종목" + i, "소개");
+        }
+        leagueStartUseCase.start(host, league.leagueId());
+        final long outsider = member("외부인");
+
+        clock.setTo(LocalDateTime.of(2026, 11, 23, 8, 59, 59));
+        assertThat(detailUseCase.getDetail(host, league.leagueId()).players()).hasSize(3);
+
+        // 종료 처리 전이라도 종료 시각 정각부터 막는다
+        clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
+        assertThatThrownBy(() -> detailUseCase.getDetail(host, league.leagueId()))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
+        // 입장하지 않은 회원에게는 여전히 권한 없음으로 응답한다
+        assertThatThrownBy(() -> detailUseCase.getDetail(outsider, league.leagueId()))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+
+        // 종료 처리 후에도 막는다
+        entityManager.find(League.class, league.leagueId()).end(LocalDateTime.now(clock));
+        entityManager.flush();
+        assertThatThrownBy(() -> detailUseCase.getDetail(host, league.leagueId()))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
     }
 
     private long member(String name) {

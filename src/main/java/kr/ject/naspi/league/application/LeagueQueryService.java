@@ -71,7 +71,9 @@ public class LeagueQueryService {
      * @param memberId 조회하는 회원 ID
      * @param leagueId 리그 ID
      * @return 참여일시 순 플레이어 목록, 시작 가능 여부, 현재 거래일 (대기실이면 {@code null})
-     * @throws NaspiBizException 리그가 없거나 (만료된 대기실 포함), 조회하는 회원이 리그에 입장하지 않은 경우
+     * @throws NaspiBizException 리그가 없거나 (만료된 대기실 포함, {@code LEAGUE_NOT_FOUND}), 조회하는 회원이 리그에
+     *         입장하지 않았거나({@code FORBIDDEN}), 종료 시각이 지난 리그인 경우({@code LEAGUE_ALREADY_ENDED}).
+     *         종료 시각부터는 결과 페이지만 접근할 수 있다
      */
     public LeaguePlayers getPlayers(long memberId, long leagueId) {
         League league = getLeague(leagueId);
@@ -82,6 +84,8 @@ public class LeagueQueryService {
         if (!joined) {
             throw new NaspiBizException(ErrorCode.FORBIDDEN);
         }
+        // 종료 시각부터는 결과 페이지만 열린다 (종료 처리 전이라도 시각 기준).
+        league.requireOngoing(LocalDateTime.now(clock));
         return toLeaguePlayers(league, players, memberId);
     }
 
