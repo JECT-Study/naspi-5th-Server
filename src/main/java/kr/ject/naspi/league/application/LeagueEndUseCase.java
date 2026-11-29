@@ -8,7 +8,6 @@ import kr.ject.naspi.league.domain.TradingSchedule;
 import kr.ject.naspi.market.application.StockTradingDayService;
 import kr.ject.naspi.order.application.OpenOrderClosingService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,11 +30,14 @@ import org.springframework.transaction.annotation.Transactional;
  *       {@link LeagueResultUseCase}). 취소가 끝나 예약 자산이 0인 상태에서 산정해야 하므로 미체결 취소 뒤,
  *       종료 상태 전환 전에 같은 트랜잭션에서 호출한다. 결과 산정이 같은 집계로 7일차 거래일별 자산 집계(LEA-18)도
  *       저장한다.</li>
- *   <li>리그 종료 상태 전환과 초대 코드 폐기, 종료 이벤트 발행.</li>
+ *   <li>리그 종료 상태 전환과 초대 코드 폐기.</li>
  * </ol>
  *
  * <p>처리 중 오류가 나면 그 리그의 종료 전체가 롤백되어 진행 중 상태로 남고 다음 실행에서 다시 처리된다. 그 사이에도
  * 거래·리그 화면 접근은 종료 시각 기준으로 차단된다.
+ *
+ * <p>종료 이벤트({@link LeagueEnded})는 여기서 발행하지 않는다. 결과 산정 전에 종료 알림을 보내도록
+ * {@link LeagueEndScheduler}가 이 메서드를 호출하기 직전에 트랜잭션 밖에서 발행한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -47,7 +49,6 @@ public class LeagueEndUseCase {
     private final StockTradingDayService stockTradingDayService;
     private final OpenOrderClosingService openOrderClosingService;
     private final LeagueResultUseCase leagueResultUseCase;
-    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 종료 시각이 지난 진행 중인 리그를 종료한다.
@@ -76,7 +77,6 @@ public class LeagueEndUseCase {
         // 종료 평가 가격으로 최종 총자산·순위를 산정해 결과 스냅샷을 저장한다
         leagueResultUseCase.calculate(leagueId, league.getEndsAt(), now);
         league.end(now);
-        eventPublisher.publishEvent(new LeagueEnded(leagueId, league.getEndsAt()));
         return true;
     }
 }

@@ -300,6 +300,56 @@ class LeagueTest {
         assertThat(started.isTradable(started.getEndsAt())).isFalse();
     }
 
+    @Test
+    @DisplayName("종료 처리된 리그는 결과를 조회할 수 있다")
+    void resultReadyWhenEnded() {
+        League league = newLeague();
+        league.start(participants(3), STARTED_AT);
+        league.end(league.getEndsAt());
+
+        league.requireResultReady(league.getEndsAt());
+        league.requireResultReady(league.getEndsAt().plusYears(1));
+    }
+
+    @Test
+    @DisplayName("종료 시각이 지났지만 종료 처리 전이면 결과 집계 중으로 안내한다")
+    void resultCalculatingAfterEndsAt() {
+        League league = newLeague();
+        league.start(participants(3), STARTED_AT);
+
+        assertThatThrownBy(() -> league.requireResultReady(league.getEndsAt()))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_RESULT_CALCULATING);
+        assertThatThrownBy(() -> league.requireResultReady(league.getEndsAt().plusMinutes(1)))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_RESULT_CALCULATING);
+    }
+
+    @Test
+    @DisplayName("종료 시각 전이거나 대기실인 리그는 아직 종료되지 않았다고 안내한다")
+    void resultNotEndedBeforeEndsAt() {
+        League started = newLeague();
+        started.start(participants(3), STARTED_AT);
+        assertThatThrownBy(() -> started.requireResultReady(started.getEndsAt().minusSeconds(1)))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_ENDED);
+
+        League waiting = newLeague();
+        assertThatThrownBy(() -> waiting.requireResultReady(EXPIRES_AT))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_ENDED);
+    }
+
+    @Test
+    @DisplayName("만료·삭제된 대기실은 결과 조회에서 없는 리그로 안내한다")
+    void resultOfUnavailableLeague() {
+        League expired = newLeague();
+        expired.expire(EXPIRES_AT);
+        assertThatThrownBy(() -> expired.requireResultReady(EXPIRES_AT))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
+
+        League deleted = newLeague();
+        ReflectionTestUtils.setField(deleted, "status", LeagueStatus.DELETED);
+        assertThatThrownBy(() -> deleted.requireResultReady(CREATED_AT))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
+    }
+
     private static League newLeague() {
         return League.create(LeagueName.of("리그"), InviteCode.of("ABC1234"), CREATED_AT);
     }

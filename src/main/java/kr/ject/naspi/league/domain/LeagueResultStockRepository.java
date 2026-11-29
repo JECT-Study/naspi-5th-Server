@@ -15,4 +15,12 @@ public interface LeagueResultStockRepository {
      * @return 저장된 종목 평가
      */
     <S extends LeagueResultStock> List<S> saveAll(Iterable<S> stocks);
+
+    /**
+     * 리그 결과의 종목 평가를 모두 조회한다.
+     *
+     * @param leagueResultId 리그 결과 ID
+     * @return 종목 평가 목록 (순서 보장 없음)
+     */
+    List<LeagueResultStock> findAllByLeagueResultId(Long leagueResultId);
 }

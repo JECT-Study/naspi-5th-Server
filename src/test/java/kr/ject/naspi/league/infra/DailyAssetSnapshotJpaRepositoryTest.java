@@ -46,6 +46,26 @@ class DailyAssetSnapshotJpaRepositoryTest {
     }
 
     @Test
+    @DisplayName("한 참여자의 거래일별 자산 집계를 거래일 오름차순으로 조회하고, 다른 참여자·리그 행은 제외한다")
+    void findAllByLeagueIdAndPlayerIdOrderByTradingDay() {
+        repository.saveAll(List.of(
+                DailyAssetSnapshot.of(1L, 3, 10L, 50_000_000, 40_000_000, 90_000_000),
+                DailyAssetSnapshot.of(1L, 1, 10L, 50_000_000, 30_000_000, 80_000_000),
+                DailyAssetSnapshot.of(1L, 2, 10L, 50_000_000, 33_000_000, 83_000_000),
+                DailyAssetSnapshot.of(1L, 1, 20L, 100_000_000, 0, 100_000_000),
+                DailyAssetSnapshot.of(2L, 1, 10L, 90_000_000, 0, 90_000_000)));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.findAllByLeagueIdAndPlayerIdOrderByTradingDay(1L, 10L))
+                .extracting(DailyAssetSnapshot::getTradingDay, DailyAssetSnapshot::getTotalAsset)
+                .containsExactly(
+                        tuple(1, 80_000_000L),
+                        tuple(2, 83_000_000L),
+                        tuple(3, 90_000_000L));
+    }
+
+    @Test
     @DisplayName("같은 리그·거래일·참여자의 자산 집계는 중복 저장할 수 없다")
     void uniquePerLeagueDayPlayer() {
         repository.saveAll(List.of(

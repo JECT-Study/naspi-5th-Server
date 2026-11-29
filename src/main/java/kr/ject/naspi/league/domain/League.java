@@ -339,6 +339,31 @@ public class League {
     }
 
     /**
+     * 결과를 조회할 수 있는 리그인지 확인한다. 종료 처리(결과 산정)가 끝난 리그만 통과한다.
+     *
+     * <p>정책 (docs/policies/v1/domain/league.md "리그 시작 및 운영", "리그 결과"): 종료 시각부터 리그 결과
+     * 페이지만 접근할 수 있고, 최종 결과 페이지는 영구 보관한다. 종료 시각이 지났지만 종료 처리 전이면 결과를
+     * 집계하는 중으로 안내한다.
+     *
+     * @param now 판정 시각
+     * @throws NaspiBizException 만료·삭제된 대기실이거나({@code LEAGUE_NOT_FOUND}), 종료 시각이 지났지만 종료
+     *         처리 전이거나({@code LEAGUE_RESULT_CALCULATING}), 종료 시각 전이거나 대기실인 경우
+     *         ({@code LEAGUE_NOT_ENDED})
+     */
+    public void requireResultReady(LocalDateTime now) {
+        if (isUnavailable()) {
+            throw new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND);
+        }
+        if (status == LeagueStatus.ENDED) {
+            return;
+        }
+        if (isEndDue(now)) {
+            throw new NaspiBizException(ErrorCode.LEAGUE_RESULT_CALCULATING);
+        }
+        throw new NaspiBizException(ErrorCode.LEAGUE_NOT_ENDED);
+    }
+
+    /**
      * 거래할 수 있는 리그인지 검증한다. 시작되어 종료 시각 전인 리그만 통과한다.
      * 시작할 때 초기 자산 배분이 같은 트랜잭션에서 끝나므로(LeagueStartUseCase) 시작 상태면 배분도 완료된 것이다.
      *
