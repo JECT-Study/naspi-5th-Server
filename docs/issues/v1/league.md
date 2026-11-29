@@ -159,10 +159,14 @@
 - 정책: [league.md#리그-결과](../../policies/v1/domain/league.md#리그-결과)
 - 선행: LEA-13, LEA-18
 - 완료 조건
-  - [ ] 최종 순위와 참여자별 세부 내역 공개
-  - [ ] 본인의 거래일별 현금·보유 주식 평가금액·총자산 추이 공개 (LEA-18 집계 사용, 탈퇴자 행은 조회 시 제외)
-  - [ ] 영구 보관
+  - [x] 최종 순위와 참여자별 세부 내역 공개 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest" --tests "kr.ject.naspi.league.api.result.LeagueResultControllerTest"`
+  - [x] 본인의 거래일별 현금·보유 주식 평가금액·총자산 추이 공개 (LEA-18 집계 사용, 탈퇴자 행은 조회 시 제외) — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest" --tests "kr.ject.naspi.league.infra.DailyAssetSnapshotJpaRepositoryTest"`
+  - [x] 영구 보관 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest"`
+- 결정: 결과 API `GET /api/leagues/{leagueId}/result`는 `League#requireResultReady`로 판정한다. ENDED면 결과, 종료 시각 이후 종료 처리 전이면 `215`(`LEAGUE_RESULT_CALCULATING`), 종료 시각 전(대기실 포함)이면 `214`(`LEAGUE_NOT_ENDED`), 만료·삭제 대기실은 `204`. 모두 기존 관례대로 HTTP 200 + `code`
+- 결정: 조회 권한은 리그 참여자(플레이어 행이 있는 회원)만이다. 입장 확인(`004`)을 먼저 하고 리그 상태 판정은 그 뒤에 해 입장하지 않은 회원에게 리그 상태를 알리지 않는다 (없는 리그도 `004`)
 - 결정: 리그 상세 `GET /api/leagues/{leagueId}/detail`은 종료 시각부터 `212`로 닫는다 (`LeagueQueryService#getPlayers`에 `requireOngoing`, 에러 순서 `204` → `004` → `212`)
+- 결정: 응답 필드에 최종 손익·수익률(`final_profit`·`final_return_rate` 저장값), 참여자별 상장 종목(stockId, 이름), 리그 종목별 종료 평가 가격(리그 단위 `stocks` 목록에 한 번만), 리그 `startedAt`·`endsAt`을 넣는다. 보유 행의 자사주 여부(상장 종목 stockId 비교로 프론트가 판단), `finalizedAt`, 거래일별 수익률, 종료 전 탈퇴 인원은 넣지 않는다
+- 결정: 정렬은 저장 순서에 기대지 않고 최종 순위 → 상장 일시 → 플레이어 ID 순이다. 거래일별 추이는 조회자 본인 행만 읽으므로(조회자는 로그인한 회원이라 탈퇴자일 수 없다) 탈퇴자 행을 따로 거르지 않는다
 
 ### LEA-15 탈퇴한 회원은 리그 종료 전이면 결과에서 제외되고, 종료 후면 '탈퇴한 사용자'로 표시된다
 - Jira: ND-88
@@ -170,12 +174,13 @@
 - 선행: MBR-06, LEA-13
 - 완료 조건
   - [x] 종료 전 탈퇴: 결과 산정·보관 대상에서 제외 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultUseCaseTest"`
-  - [ ] 종료 후 탈퇴: 확정 결과 유지, 표시 이름 '탈퇴한 사용자'
+  - [x] 종료 후 탈퇴: 확정 결과 유지, 표시 이름 '탈퇴한 사용자' — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest"`
   - [x] 대기실 상태에서 탈퇴: 대기실 퇴장 처리와 상장한 종목 폐기, 방장이면 방장 위임과 동일하게 처리
   - [x] 시작된 리그의 플레이어에 탈퇴 일시 기록, 종료 시각 전 탈퇴인지 판정 가능
   - [x] 진행 중인 리그 화면(참여자 목록 등)에서 탈퇴한 참여자의 표시 이름은 '탈퇴한 사용자'
 - 결정: 시작된 리그의 플레이어 행은 지우지 않고 `player.withdrawn_at`(탈퇴 일시)을 기록한다. `member_id`는 그대로 둔다. 결과 제외·결과 화면 표시(앞의 두 조건)는 결과 산정(LEA-13, ND-86)·결과 조회(LEA-14, ND-87)에서 이 기록을 쓴다. 대기실 탈퇴는 LEA-17(ND-83)에서 처리됐다.
 - 진행: 종료 전 탈퇴자 제외는 LEA-13(ND-86)에서 `Player#isWithdrawnBefore`로 처리했다
+- 진행: 종료 후 탈퇴자 표시는 LEA-14(ND-87) 결과 조회에서 `player.withdrawn_at`으로 처리 (`league_result_player.display_name` 행은 고치지 않음)
 
 ### LEA-16 회원은 자신이 참여한 대기실·진행 중·종료 리그 목록을 볼 수 있다
 - Jira: ND-89

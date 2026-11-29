@@ -33,4 +33,14 @@ public interface DailyAssetSnapshotRepository {
      * @return 참여자별 거래일 자산 집계 (탈퇴자 포함)
      */
     List<DailyAssetSnapshot> findAllByLeagueIdAndTradingDay(long leagueId, int tradingDay);
+
+    /**
+     * 리그에서 한 참여자의 거래일별 자산 집계를 거래일 순으로 조회한다.
+     *
+     * @param leagueId 리그 ID
+     * @param playerId 플레이어 ID
+     * @return 거래일 오름차순 자산 집계
+     */
+    List<DailyAssetSnapshot> findAllByLeagueIdAndPlayerIdOrderByTradingDay(long leagueId,
+            long playerId);
 }
