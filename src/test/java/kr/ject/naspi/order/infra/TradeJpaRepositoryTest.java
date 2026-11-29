@@ -9,6 +9,7 @@ import kr.ject.naspi.order.domain.Order;
 import kr.ject.naspi.order.domain.OrderExecutionTotal;
 import kr.ject.naspi.order.domain.OrderSide;
 import kr.ject.naspi.order.domain.Trade;
+import kr.ject.naspi.order.domain.TradePoint;
 import kr.ject.naspi.order.domain.TradeRepository;
 import kr.ject.naspi.order.domain.TradeTotal;
 import org.junit.jupiter.api.DisplayName;
@@ -91,6 +92,23 @@ class TradeJpaRepositoryTest {
         entityManager.flush();
 
         assertThat(tradeRepository.findRecentByStockId(1L, 2)).containsExactly(newest, middle);
+    }
+
+    @Test
+    @DisplayName("종목의 체결 거래일·체결가·수량·체결 일시를 체결 일시·ID 오름차순으로 조회하고 다른 종목은 제외한다")
+    void findPointsByStockId() {
+        save(1L, 1, 10_200, 2, NOW.plusMinutes(1));
+        save(1L, 1, 10_000, 1, NOW);
+        save(1L, 1, 10_300, 3, NOW.plusMinutes(1));
+        save(1L, 2, 10_400, 4, NOW.plusDays(1));
+        save(2L, 1, 30_000, 9, NOW);
+        entityManager.flush();
+
+        assertThat(tradeRepository.findPointsByStockId(1L)).containsExactly(
+                new TradePoint(1, 10_000, 1, NOW),
+                new TradePoint(1, 10_200, 2, NOW.plusMinutes(1)),
+                new TradePoint(1, 10_300, 3, NOW.plusMinutes(1)),
+                new TradePoint(2, 10_400, 4, NOW.plusDays(1)));
     }
 
     private Trade saveWithOrders(long sellOrderId, long buyOrderId, LocalDateTime executedAt) {
