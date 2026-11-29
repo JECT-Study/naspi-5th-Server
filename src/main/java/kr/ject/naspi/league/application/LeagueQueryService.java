@@ -277,6 +277,28 @@ public class LeagueQueryService {
     }
 
     /**
+     * 시작된 리그의 1~7일차 거래일 구간을 조회한다. 차트의 1일봉처럼 거래일 단위로 나눠 보여 줄 때 쓴다. 접근
+     * 확인은 하지 않으므로 호출하는 쪽이 한다.
+     *
+     * <p>정책 (docs/policies/v1/domain/market.md "시장"): 거래일은 09:00 KST 이상부터 다음 날 09:00 KST
+     * 미만이며, 00:00~09:00에 시작한 리그는 시작 일시부터 다음 날 09:00 전까지가 1일차다.
+     *
+     * @param leagueId 리그 ID
+     * @return 일차 순서의 거래일 구간. 시작 전 리그(대기실)면 빈 목록
+     * @throws NaspiBizException 리그가 없는 경우 (만료·삭제된 대기실 포함)
+     */
+    public List<TradingDayPeriod> findTradingDayPeriods(long leagueId) {
+        League league = getLeague(leagueId);
+        if (league.getStartedAt() == null) {
+            return List.of();
+        }
+        return league.tradingSchedule().periods().stream()
+                .map(period -> new TradingDayPeriod(period.dayNumber(), period.startsAt(),
+                        period.endsAt()))
+                .toList();
+    }
+
+    /**
      * 회원이 참여 중인 진행 중(시작 후 종료 전) 리그의 플레이어를 모두 조회한다. 회원 탈퇴 처리에서 asset 등이
      * 탈퇴자의 리그별 플레이어를 찾을 때 쓴다. 탈퇴 트랜잭션 안에서 회원이 삭제되기 전에 호출해야 한다.
      *

@@ -36,6 +36,14 @@ public interface TradeRepository {
     List<Trade> findRecentByStockId(long stockId, int limit);
 
     /**
+     * 종목의 체결 기록 전체를 체결 순서로 조회한다. 캔들 집계에 쓴다.
+     *
+     * @param stockId 종목 ID
+     * @return 체결 일시·ID 오름차순 체결가·수량·거래일·체결 일시
+     */
+    List<TradePoint> findPointsByStockId(long stockId);
+
+    /**
      * 매수 주문의 체결 기록을 체결 순서로 조회한다.
      *
      * @param buyOrderId 매수 주문 ID

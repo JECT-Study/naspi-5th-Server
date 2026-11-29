@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import kr.ject.naspi.order.domain.OrderExecutionTotal;
 import kr.ject.naspi.order.domain.Trade;
+import kr.ject.naspi.order.domain.TradePoint;
 import kr.ject.naspi.order.domain.TradeRepository;
 import kr.ject.naspi.order.domain.TradeTotal;
 import org.springframework.data.domain.Limit;
@@ -39,6 +40,16 @@ interface TradeJpaRepository extends Repository<Trade, Long>, TradeRepository {
      * @return 체결 기록
      */
     List<Trade> findByStockIdOrderByExecutedAtDescIdDesc(long stockId, Limit limit);
+
+    @Override
+    @Query("""
+            select new kr.ject.naspi.order.domain.TradePoint(
+                t.tradingDay, t.price, t.quantity, t.executedAt)
+            from Trade t
+            where t.stockId = :stockId
+            order by t.executedAt asc, t.id asc
+            """)
+    List<TradePoint> findPointsByStockId(@Param("stockId") long stockId);
 
     @Override
     @Query("""
