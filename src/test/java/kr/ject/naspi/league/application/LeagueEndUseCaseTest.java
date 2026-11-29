@@ -131,8 +131,8 @@ class LeagueEndUseCaseTest {
         assertThat(league.getInviteCode()).isNull();
         assertThat(dayPrice(stockId, 7).getClosePrice()).isEqualTo(11_000);
         assertThat(tradingDay(league, 7).getClosedAt()).isEqualTo(ENDS_AT);
-        assertThat(events.stream(LeagueEnded.class))
-                .containsExactly(new LeagueEnded(league.getId(), ENDS_AT));
+        // 종료 알림은 종료 처리 전에 스케줄러가 발행한다 (LeagueEndSchedulerTest)
+        assertThat(events.stream(LeagueEnded.class)).isEmpty();
     }
 
     @Test
@@ -143,7 +143,6 @@ class LeagueEndUseCaseTest {
         assertThat(useCase.end(league.getId(), ENDS_AT.minusSeconds(1))).isFalse();
 
         assertThat(league.getStatus()).isEqualTo(LeagueStatus.STARTED);
-        assertThat(events.stream(LeagueEnded.class)).isEmpty();
     }
 
     @Test
@@ -156,7 +155,6 @@ class LeagueEndUseCaseTest {
                 .isFalse()).doesNotThrowAnyException();
 
         assertThat(tradingDay(league, 7).getClosedAt()).isEqualTo(ENDS_AT);
-        assertThat(events.stream(LeagueEnded.class)).hasSize(1);
         assertThat(resultCount(league)).isEqualTo(1);
     }
 
@@ -203,7 +201,6 @@ class LeagueEndUseCaseTest {
                 .isInstanceOf(NaspiRuntimeException.class);
 
         assertThat(league.getStatus()).isEqualTo(LeagueStatus.STARTED);
-        assertThat(events.stream(LeagueEnded.class)).isEmpty();
         assertThat(resultCount(league)).isZero();
         assertThat(snapshotCount(league, 7)).isZero();
     }
@@ -300,7 +297,6 @@ class LeagueEndUseCaseTest {
         // 서비스 트랜잭션이 테스트 트랜잭션에 참여하므로 메모리 상태로 롤백 대상(종료 전환 전)을 확인한다
         assertThat(league.getStatus()).isEqualTo(LeagueStatus.STARTED);
         assertThat(tradingDay(league, 7).isClosed()).isFalse();
-        assertThat(events.stream(LeagueEnded.class)).isEmpty();
     }
 
     @Test

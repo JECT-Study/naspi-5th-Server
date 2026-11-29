@@ -76,7 +76,7 @@ class LeagueJpaRepositoryTest {
 
     @Test
     @DisplayName("종료 시각이 지난(같은 시각 포함) 진행 중인 리그만 종료 대상으로 조회한다")
-    void findIdsByStatusAndEndsAtLessThanEqual() {
+    void findAllByStatusAndEndsAtLessThanEqual() {
         League due = startedLeague("AAAAAAA");
         League notYet = startedLeague("BBBBBBB");
         ReflectionTestUtils.setField(notYet, "endsAt", due.getEndsAt().plusSeconds(1));
@@ -84,11 +84,12 @@ class LeagueJpaRepositoryTest {
                 LeagueName.of("리그"), InviteCode.of("CCCCCCC"), NOW));
         entityManager.flush();
 
-        assertThat(leagueRepository.findIdsByStatusAndEndsAtLessThanEqual(
+        assertThat(leagueRepository.findAllByStatusAndEndsAtLessThanEqual(
                 LeagueStatus.STARTED, due.getEndsAt()))
+                .extracting(League::getId)
                 .containsExactly(due.getId())
                 .doesNotContain(notYet.getId(), waiting.getId());
-        assertThat(leagueRepository.findIdsByStatusAndEndsAtLessThanEqual(
+        assertThat(leagueRepository.findAllByStatusAndEndsAtLessThanEqual(
                 LeagueStatus.STARTED, due.getEndsAt().minusSeconds(1))).isEmpty();
     }
 

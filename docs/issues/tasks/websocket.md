@@ -106,7 +106,7 @@
 - 결정
   - 알림은 접속(구독) 중인 플레이어에게만 보내고 보관하지 않는다. 알림 목록 REST API는 만들지 않는다
   - 거래일 전환 이벤트는 `league/application/TradingDayChanged`이며 `TradingDayChangeUseCase`가 전환 트랜잭션 안에서 리그당 1회 발행한다
-  - 리그 종료 이벤트는 `league/application/LeagueEnded(leagueId, endedAt)`이며 `LeagueEndUseCase`가 종료 트랜잭션 안에서 발행한다(ND-85, 발행만). 커밋 이후 리스너로 구독한다
+  - 리그 종료 이벤트는 `league/application/LeagueEnded(leagueId, endedAt)`이며 `LeagueEndScheduler`가 종료 처리(`LeagueEndUseCase#end`) 직전에 트랜잭션 밖에서 발행한다(ND-85 발행, ND-87에서 결과 산정 전 발행으로 이동). 트랜잭션이 없으므로 `@TransactionalEventListener`가 아니라 `@EventListener` + `@Async(PUBLISH_EXECUTOR)`로 구독한다. 발행 시점에 리그는 아직 진행 중 상태이고 결과도 없으므로 리그 상태·결과를 조회하지 않고 이벤트 값만 쓴다. 종료 처리 실패 시 다음 분에 다시 발행되어 중복될 수 있다. 알림 종류는 예약값 `LEAGUE` 대신 `LEAGUE_ENDED`를 새로 둔다(프론트 합의)
 
 ### WS-05 캔들 차트 토픽 실데이터 전환
 - Jira: ND-110

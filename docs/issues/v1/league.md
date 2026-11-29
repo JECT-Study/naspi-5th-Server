@@ -124,8 +124,8 @@
 - Jira: ND-85
 - 정책: [league.md#리그-시작-및-운영](../../policies/v1/domain/league.md#리그-시작-및-운영)
 - 선행: LEA-10
-- 내용: 종료 시각에 주문 접수·체결 종료, 리그 종료 UseCase가 하위 모듈을 직접 호출. 매일 09:00 KST와 기동 직후 `LeagueEndScheduler`가 종료 시각이 지난 진행 중 리그마다 `LeagueEndUseCase`를 리그별 트랜잭션으로 실행한다. 흐름(리그 락 안, 한 트랜잭션): ① 밀린 거래일 전환 보정(`TradingDayChangeUseCase`, 1~6일차) → ② 7일차 마감(market `StockTradingDayService#closeLastTradingDay` 종가 확정, `TradingDay#closeLast`) → ③ ORD-10 미체결 지정가 전체 취소(`OpenOrderClosingService#cancelAllOfLeague`, 취소 시각 = 종료 시각) → LEA-13 결과 산정(`LeagueResultUseCase#calculate`) → ⑦ `League#end`(ENDED 전환·초대 코드 폐기) → `LeagueEnded` 이벤트 발행
-- 결정: 스케줄러는 09:00 KST cron + 기동 시 보정만 둔다(짧은 주기 재시도 없음). 실패한 리그는 롤백되어 STARTED로 남고 다음 09:00 또는 재기동 때 다시 처리되며, 그동안 거래·리그 화면 접근은 종료 시각 기준으로 차단된다. 종료 처리 시각 컬럼(`league.ended_at`)은 두지 않는다(7일차 `trading_day.closed_at`에 남는다). `LeagueEnded(leagueId, endedAt)`는 websocket 전용으로 발행만 하고 구독은 WS-04에서 한다
+- 내용: 종료 시각에 주문 접수·체결 종료, 리그 종료 UseCase가 하위 모듈을 직접 호출. 매분 0초(KST)와 기동 직후 `LeagueEndScheduler`가 종료 시각이 지난 진행 중 리그마다 `LeagueEnded` 이벤트를 발행한 뒤 `LeagueEndUseCase`를 리그별 트랜잭션으로 실행한다. 흐름(리그 락 안, 한 트랜잭션): ① 밀린 거래일 전환 보정(`TradingDayChangeUseCase`, 1~6일차) → ② 7일차 마감(market `StockTradingDayService#closeLastTradingDay` 종가 확정, `TradingDay#closeLast`) → ③ ORD-10 미체결 지정가 전체 취소(`OpenOrderClosingService#cancelAllOfLeague`, 취소 시각 = 종료 시각) → LEA-13 결과 산정(`LeagueResultUseCase#calculate`) → ⑦ `League#end`(ENDED 전환·초대 코드 폐기)
+- 결정: 스케줄러는 매분 0초(KST) cron + 기동 시 보정을 둔다 (ND-87에서 09:00 cron을 대체. 종료 시각이 09:00 정각이라 정각 처리는 그대로다). 실패한 리그는 롤백되어 STARTED로 남고 다음 분 또는 재기동 때 다시 처리되어 결과 집계 중(215) 상태가 길게 이어지지 않으며, 그동안 거래·리그 화면 접근은 종료 시각 기준으로 차단된다. 종료 처리 시각 컬럼(`league.ended_at`)은 두지 않는다(7일차 `trading_day.closed_at`에 남는다). `LeagueEnded(leagueId, endedAt)`는 websocket 전용으로 발행만 하고 구독은 WS-04에서 한다. 발행은 결과 산정 전에 종료 알림을 보내도록 `LeagueEndScheduler`가 `end()` 호출 직전 트랜잭션 밖에서 하고(ND-87), `end()`와 별도로 예외를 잡아 알림 실패가 종료 처리를 막지 않게 한다. 재처리 때 다시 발행되므로 중복될 수 있다
 - 결정: 종료 후 차단은 `LeagueQueryService#requireAccessiblePlayer`(입장 확인 `004` → 리그 상태 `212`, 시각 기준: ENDED 또는 STARTED && now >= endsAt)를 각 모듈 application에서 호출한다. 대상: 내 자산, 종목 목록·상세, 종목 소개 수정, 공시 목록·상세·삭제, 뉴스 목록·상세·재생성, 댓글 목록·삭제, 공시 반응, 피드, websocket 내 자산 토픽 구독(`findAccessiblePlayerId`), 리그 상세(`GET /api/leagues/{leagueId}/detail`). 공시·댓글·반응 작성은 `findCurrentTradingDay`가 종료 시각부터 빈 값을 돌려 막는다. `GET /api/leagues/{leagueId}/detail`은 결과 페이지(LEA-14) 전까지 종료 리그의 이름·참여자 표시용으로 열어 둔다 → LEA-14에서 닫음. 나머지 websocket Authorizer(종목·호가·캔들·알림)는 WS-01~05에서 리그 참여자 확인을 넣을 때 같은 메서드를 쓴다
 - 진행: 결과 산정(LEA-13·MKT-07·INT-05) 호출은 LEA-13(ND-86)에서 ③ 뒤 ⑦ 앞, 같은 트랜잭션에 연결했다 (`LeagueEndUseCase` Javadoc에 위치 기재)
 - 완료 조건
@@ -166,6 +166,7 @@
 - 결정: 조회 권한은 리그 참여자(플레이어 행이 있는 회원)만이다. 입장 확인(`004`)을 먼저 하고 리그 상태 판정은 그 뒤에 해 입장하지 않은 회원에게 리그 상태를 알리지 않는다 (없는 리그도 `004`)
 - 결정: 리그 상세 `GET /api/leagues/{leagueId}/detail`은 종료 시각부터 `212`로 닫는다 (`LeagueQueryService#getPlayers`에 `requireOngoing`, 에러 순서 `204` → `004` → `212`)
 - 결정: 응답 필드에 최종 손익·수익률(`final_profit`·`final_return_rate` 저장값), 참여자별 상장 종목(stockId, 이름), 리그 종목별 종료 평가 가격(리그 단위 `stocks` 목록에 한 번만), 리그 `startedAt`·`endsAt`을 넣는다. 보유 행의 자사주 여부(상장 종목 stockId 비교로 프론트가 판단), `finalizedAt`, 거래일별 수익률, 종료 전 탈퇴 인원은 넣지 않는다
+- 결정: 종료 처리 실패 시 215가 길게 이어지지 않도록 리그 종료 스케줄러를 매분 재처리로 바꿨다(LEA-12 결정 참고). 종료 알림(`LeagueEnded` → websocket `LEAGUE_ENDED`)은 결과 산정 전에 발행되며, 프론트는 알림이나 212를 받으면 결과 API를 215가 끝날 때까지 다시 조회한다
 - 결정: 정렬은 저장 순서에 기대지 않고 최종 순위 → 상장 일시 → 플레이어 ID 순이다. 거래일별 추이는 조회자 본인 행만 읽으므로(조회자는 로그인한 회원이라 탈퇴자일 수 없다) 탈퇴자 행을 따로 거르지 않는다
 
 ### LEA-15 탈퇴한 회원은 리그 종료 전이면 결과에서 제외되고, 종료 후면 '탈퇴한 사용자'로 표시된다
