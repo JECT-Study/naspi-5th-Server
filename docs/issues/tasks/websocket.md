@@ -90,7 +90,7 @@
 - 목적: 사용자가 요청하지 않았는데 바뀐 주문 상태(대기 주문 체결, 거래일 갱신에 따른 만료)를 해당 플레이어에게 알린다
 - 정책: [order.md#주문-알림](../../policies/v1/domain/order.md#주문-알림)
 - 작업 내용: `/topic/leagues/{leagueId}/players/{playerId}/alerts` (`AlertTopic`)의 주기 더미 발행을 도메인 이벤트 구독(커밋 이후)으로 바꾼다. 구조는 내 자산 토픽(`AssetTopic`)과 같게 하고 payload(`AlertResponse`)만 다르다. 대응 REST 없음. 선행: ORD-03, ORD-09
-  - `TRADE_EXECUTED`: `TradeExecuted` → 대기 주문 주인 (체결된 대기 주문 1건당 1회, 신규 주문자 제외). 문구 `{종목 이름} {매수|매도} 주문이 체결됐어요.`, `url` `/leagues/{leagueId}/stocks/{stockId}`
+  - `TRADE_EXECUTED`: `TradeExecuted` → 대기 주문 주인 (체결된 대기 주문 1건당 1회, 신규 주문자 제외). 문구 `{종목 이름} {매수|매도} 주문이 체결됐어요.`, `url` `/leagues/{leagueId}/stocks/{stockId}/mine`
   - `ORDER_EXPIRED`: 거래일 전환 이벤트 → 주문이 만료된 구독자. 문구 `새 거래일이 시작돼 대기 중인 주문이 취소됐어요.`, `url` 없음
   - `TRADING_DAY_CHANGED`: 거래일 전환 이벤트 → 만료된 주문이 없는 구독자. 문구 `새 거래일이 시작됐어요.`, `url` 없음
   - 종목명 등 표시 정보는 각 모듈 application 조회로 얻는다
