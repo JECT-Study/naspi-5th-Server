@@ -79,6 +79,7 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.data.items[0].type").value("NEWS"))
                 .andExpect(jsonPath("$.data.items[0].newsId").value(30))
                 .andExpect(jsonPath("$.data.items[0].stockName").value("종목A"))
+                .andExpect(jsonPath("$.data.items[0].stockColor").value(1))
                 .andExpect(jsonPath("$.data.items[0].newsType").value("DISCLOSURE"))
                 .andExpect(jsonPath("$.data.items[0].sentiment").value("POSITIVE"))
                 .andExpect(jsonPath("$.data.items[0].commentCount").value(3))
@@ -108,6 +109,7 @@ class NewsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.newsId").value(30))
                 .andExpect(jsonPath("$.data.stockId").value(11))
+                .andExpect(jsonPath("$.data.stockColor").doesNotExist())
                 .andExpect(jsonPath("$.data.newsType").value("DISCLOSURE"))
                 .andExpect(jsonPath("$.data.title").value("뉴스 제목"))
                 .andExpect(jsonPath("$.data.body").value("뉴스 본문"))
@@ -173,7 +175,7 @@ class NewsControllerTest {
     }
 
     private static NewsListItem item() {
-        return new NewsListItem(30L, 11L, "종목A", NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
+        return new NewsListItem(30L, 11L, "종목A", 1, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, comments());
     }
 

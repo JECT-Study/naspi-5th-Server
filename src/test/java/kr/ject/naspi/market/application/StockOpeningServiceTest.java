@@ -32,9 +32,9 @@ class StockOpeningServiceTest {
     @DisplayName("리그가 시작되면 1일차 기준가는 시초가 10,000원이고 상·하한가는 7,000~13,000원이다")
     void opensFirstDayWithOpeningPrice() {
         entityManager.persist(
-                Stock.list(LEAGUE_ID, 10L, StockName.of("가나다"), StockDescription.of("소개")));
+                Stock.list(LEAGUE_ID, 10L, StockName.of("가나다"), StockDescription.of("소개"), 1));
         entityManager.persist(
-                Stock.list(LEAGUE_ID, 11L, StockName.of("라마바"), StockDescription.of("소개")));
+                Stock.list(LEAGUE_ID, 11L, StockName.of("라마바"), StockDescription.of("소개"), 2));
         entityManager.flush();
 
         service.open(LEAGUE_ID);

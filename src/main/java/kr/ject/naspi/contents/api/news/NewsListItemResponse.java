@@ -15,6 +15,8 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param newsId 뉴스 ID
  * @param stockId 종목 ID
  * @param stockName 종목 이름
+ * @param stockColor 종목 프로필 색 번호 (1~10). 번호와 색의 매핑은 프론트가 맡는다. 색 배정 전에 상장된
+ *     기존 종목이면 null
  * @param newsType 뉴스 유형. 공시 기반 {@code DISCLOSURE}, 사용자 제보 기반 {@code REPORT}
  * @param title 제목
  * @param body 본문
@@ -26,7 +28,8 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param previewComment 미리보기 댓글 (가장 먼저 등록된 댓글). 없으면 null
  */
 public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
-                                   String stockName, NewsType newsType, String title,
+                                   String stockName, Integer stockColor, NewsType newsType,
+                                   String title,
                                    String body, NewsSentiment sentiment, int tradingDay,
                                    LocalDateTime createdAt, LocalDateTime publishedAt,
                                    long commentCount, CommentResponse previewComment)
@@ -40,8 +43,8 @@ public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
      */
     public static NewsListItemResponse from(NewsListItem item) {
         return new NewsListItemResponse(item.type(), item.newsId(), item.stockId(),
-                item.stockName(), item.newsType(), item.title(), item.body(), item.sentiment(),
-                item.tradingDay(), item.createdAt(),
+                item.stockName(), item.stockColor(), item.newsType(), item.title(), item.body(),
+                item.sentiment(), item.tradingDay(), item.createdAt(),
                 item.publishedAt(), item.comments().commentCount(),
                 CommentResponse.from(item.comments().previewComment()));
     }

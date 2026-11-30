@@ -105,7 +105,8 @@ class StockTradingDayServiceTest {
     @Test
     @DisplayName("마감하는 거래일의 시세 행이 없으면 전환할 수 없다")
     void rejectsMissingRow() {
-        Stock stock = Stock.list(LEAGUE_ID, 10L, StockName.of("가나다"), StockDescription.of("소개"));
+        Stock stock = Stock.list(LEAGUE_ID, 10L, StockName.of("가나다"),
+                StockDescription.of("소개"), 10);
         stock.open();
         entityManager.persistAndFlush(stock);
 
@@ -155,6 +156,13 @@ class StockTradingDayServiceTest {
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long openedStock() {
         return openedStock(1);
     }
@@ -165,7 +173,7 @@ class StockTradingDayServiceTest {
 
     private long openedStock(int tradingDay, long listerPlayerId, String name) {
         Stock stock = Stock.list(LEAGUE_ID, listerPlayerId, StockName.of(name),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         stock.open();
         long stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(LEAGUE_ID, stockId, tradingDay, 10_000));

@@ -128,15 +128,17 @@
 - 선행: MKT-01, MKT-10, MKT-11
 - 내용: 상장 시 색 번호(1~10)를 랜덤 배정하고, 종목 프로필이 나오는 응답에 `stockColor`(정수)로 내려준다. 번호와 hex 색의 매핑은 프론트가 맡는다
 - 완료 조건
-  - [ ] 상장 시(방장 리그 생성 상장 포함) 같은 리그에서 아직 쓰지 않은 색 1~10 중 하나를 랜덤 배정
-  - [ ] 같은 리그 안에서 색 중복 불가 (`(league_id, color)` 유니크 제약)
-  - [ ] 대기실 퇴장으로 종목이 삭제되면 그 색은 같은 리그에서 다시 배정 가능
-  - [ ] 응답 필드명은 모든 곳에서 `stockColor`
-    - [ ] 리그 상세 `players[].stock` (REST·웹소켓 토픽)
-    - [ ] 종목 목록·개별 조회 (REST·웹소켓 토픽)
-    - [ ] 피드, 종목별 공시·뉴스 목록, 공시·뉴스 상세
-    - [ ] 내 자산 `holdings[]` (REST·웹소켓 토픽)
-    - [ ] 주문 목록
-    - [ ] 리그 결과 `players[].holdings[]`
-- 결정: 주문 상세, 리그 결과의 랭킹(`players[].stock`)과 `stocks[]`에는 넣지 않는다 (화면에 색이 나오지 않음). 종목 객체 안에서도 `color`가 아니라 `stockColor`로 통일한다 (프론트 혼동 방지)
-- 메모: `ddl-auto: update`라 기존 행이 있는 테이블에 NOT NULL 컬럼을 추가할 수 없다. 그래서 컬럼은 nullable로 추가하고, 배포 직후 SQL로 기존 종목을 한 번 채운다 (리그별로 1~10을 랜덤하게 섞어 상장 순서대로 배정). NOT NULL 변경은 마이그레이션 도구를 도입할 때 한다
+  - [x] 상장 시(방장 리그 생성 상장 포함) 같은 리그에서 아직 쓰지 않은 색 1~10 중 하나를 랜덤 배정
+  - [x] 같은 리그 안에서 색 중복 불가 (`(league_id, color)` 유니크 제약)
+  - [x] 대기실 퇴장으로 종목이 삭제되면 그 색은 같은 리그에서 다시 배정 가능
+  - [x] 응답 필드명은 모든 곳에서 `stockColor`
+    - [x] 리그 상세 `players[].stock` (REST·웹소켓 토픽)
+    - [x] 종목 목록·개별 조회 (REST·웹소켓 토픽)
+    - [x] 피드, 종목별 공시·뉴스 목록, 공시 상세
+    - [x] 내 자산 `holdings[]` (REST·웹소켓 토픽)
+    - [x] 주문 목록
+    - [x] 리그 결과 `players[].holdings[]`
+- 결정: 주문 상세, 리그 결과의 랭킹(`players[].stock`)과 `stocks[]`, 뉴스 상세에는 넣지 않는다 (화면에 색이 나오지 않음. 뉴스 상세는 디자인에 종목 이름·색이 없어 보류). 상장 응답·종목 수정 응답에도 넣지 않는다 (요청 범위 밖). 종목 객체 안에서도 `color`가 아니라 `stockColor`로 통일한다 (프론트 혼동 방지)
+- 메모: `color` 컬럼은 nullable(`Integer`)이다. 색 배정 전 기존 종목은 `stockColor: null`로 응답하며 프론트가 기본색으로 처리한다. 새 상장의 색 배정은 NULL을 사용 중인 색으로 보지 않는다.
+  - 운영(production, `ddl-auto` 기본값 none)은 스키마가 자동으로 바뀌지 않으므로 **배포 전에** 컬럼과 제약을 직접 추가한다 (컬럼 없이 배포하면 종목 조회 쿼리가 모두 실패): `ALTER TABLE stock ADD COLUMN color INTEGER;` / `ALTER TABLE stock ADD CONSTRAINT uk_stock_league_color UNIQUE (league_id, color);`. 제약 이름은 엔티티(`@UniqueConstraint(name = "uk_stock_league_color")`)와 같아 `ddl-auto: update`인 개발 서버에서도 중복 생성되지 않는다
+  - 기존 종목 색 백필은 이번 배포에 포함하지 않고, PR 머지·배포 후 별도로 진행한다 (`color IS NULL`인 종목에만, 리그에서 쓰지 않은 색 중 랜덤 배정. SQL은 PR 본문 참고). 백필 전까지 기존 종목은 `stockColor: null`. NOT NULL은 백필 후 검토

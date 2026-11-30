@@ -2,6 +2,7 @@ package kr.ject.naspi.contents.application;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.ject.naspi.contents.domain.DisclosureRepository;
 import kr.ject.naspi.contents.domain.News;
@@ -97,14 +98,18 @@ public class NewsQueryService {
 
         // 댓글은 뉴스마다 따로 조회하지 않고 페이지 단위로 한 번에 읽는다
         Map<Long, CommentPreview> comments = commentService.previews(leagueId, ids, playerId);
-        Map<Long, String> stockNames = stockQueryService.findAllByLeagueId(leagueId).stream()
-                .collect(Collectors.toMap(LeagueStock::stockId, LeagueStock::name));
+        Map<Long, LeagueStock> stocks = stockQueryService.findAllByLeagueId(leagueId).stream()
+                .collect(Collectors.toMap(LeagueStock::stockId, Function.identity()));
 
         return news.stream()
-                .map(n -> new NewsListItem(n.getId(), n.getStockId(),
-                        stockNames.get(n.getStockId()), n.getType(), n.getTitle(), n.getBody(),
-                        n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
-                        n.getPublishedAt(), comments.get(n.getId())))
+                .map(n -> {
+                    LeagueStock stock = stocks.get(n.getStockId());
+                    return new NewsListItem(n.getId(), n.getStockId(),
+                            stock == null ? null : stock.name(),
+                            stock == null ? null : stock.color(), n.getType(), n.getTitle(),
+                            n.getBody(), n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
+                            n.getPublishedAt(), comments.get(n.getId()));
+                })
                 .toList();
     }
 

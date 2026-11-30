@@ -250,7 +250,7 @@ class OrderBookTopicTest {
     }
 
     private static LeagueStock stock(long stockId) {
-        return new LeagueStock(stockId, "종목", "소개", 30L, 10_000L);
+        return new LeagueStock(stockId, "종목", "소개", 1, 30L, 10_000L);
     }
 
     private static TradeExecuted trade(long leagueId, long stockId) {

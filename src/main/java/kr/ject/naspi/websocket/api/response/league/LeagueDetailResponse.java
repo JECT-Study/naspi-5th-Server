@@ -69,7 +69,9 @@ public record LeagueDetailResponse(long leagueId, String name, String inviteCode
      * @param stockId 종목 ID
      * @param name 종목 이름
      * @param description 종목 소개
+     * @param stockColor 종목 프로필 색 번호 (1~10). 번호와 색의 매핑은 프론트가 맡는다. 색 배정 전에 상장된
+     *        기존 종목이면 {@code null}
      */
-    public record Stock(long stockId, String name, String description) {
+    public record Stock(long stockId, String name, String description, Integer stockColor) {
     }
 }

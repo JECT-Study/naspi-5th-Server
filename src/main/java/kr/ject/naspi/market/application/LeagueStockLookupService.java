@@ -124,7 +124,7 @@ public class LeagueStockLookupService {
         StockQuote quote = price == null || stock.getCurrentPrice() == null
                 ? null : StockQuote.of(stock, price);
         return new LeagueStockView(stock.getId(), stock.getName().getValue(),
-                stock.getDescription().getValue(),
+                stock.getDescription().getValue(), stock.getColor(),
                 namesByPlayerId.get(stock.getListerPlayerId()), quote);
     }
 
@@ -133,7 +133,7 @@ public class LeagueStockLookupService {
 
         MemberStock toMemberStock(Stock stock) {
             LeagueStockView view = toView(stock, namesByPlayerId, pricesByStockId);
-            return new MemberStock(view.stockId(), view.name(), view.description(),
+            return new MemberStock(view.stockId(), view.name(), view.description(), view.color(),
                     view.listerName(), stock.isListedBy(playerId), view.quote());
         }
     }

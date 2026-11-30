@@ -212,7 +212,7 @@ class StockTopicTest {
 
     static StockResponse response() {
         return new StockResponse(List.of(
-                new StockResponse.Stock(1L, "수빈전자", "소개", "수빈", 12_500L, 10_000L, 13_000L,
+                new StockResponse.Stock(1L, "수빈전자", "소개", 1, "수빈", 12_500L, 10_000L, 13_000L,
                         7_000L, 2_500L, new BigDecimal("25.0"), 5L)), AS_OF);
     }
 

@@ -144,7 +144,7 @@ class LimitOrderServiceTest {
         setClock(NOW);
         leagueId = startedLeague().getId();
         Stock stock = Stock.list(leagueId, LISTER, StockName.of("종목"),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), 1);
         stock.open();
         stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(leagueId, stockId, 1, 10_000));

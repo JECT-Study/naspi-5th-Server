@@ -85,15 +85,16 @@ class AssetQueryServiceTest {
         assertThat(asset.orderableDeposit()).isEqualTo(50_000_000);
         assertThat(asset.holdings())
                 .extracting(HoldingAsset::stockId, HoldingAsset::stockName,
-                        HoldingAsset::treasuryStock, HoldingAsset::quantity,
+                        HoldingAsset::stockColor, HoldingAsset::treasuryStock,
+                        HoldingAsset::quantity,
                         HoldingAsset::orderableQuantity, HoldingAsset::currentPrice,
                         HoldingAsset::valuation, HoldingAsset::profit, HoldingAsset::returnRate)
                 .containsExactly(
-                        tuple(stockA, "가나다", true, 2_500L, 1_500L, 12_000L, 30_000_000L,
+                        tuple(stockA, "가나다", 1, true, 2_500L, 1_500L, 12_000L, 30_000_000L,
                                 5_000_000L, new BigDecimal("20.0")),
-                        tuple(stockB, "라마바", false, 1_250L, 1_250L, 10_000L, 12_500_000L,
+                        tuple(stockB, "라마바", 2, false, 1_250L, 1_250L, 10_000L, 12_500_000L,
                                 0L, new BigDecimal("0.0")),
-                        tuple(stockC, "사아자", false, 1_250L, 1_250L, 8_000L, 10_000_000L,
+                        tuple(stockC, "사아자", 3, false, 1_250L, 1_250L, 8_000L, 10_000_000L,
                                 -2_500_000L, new BigDecimal("-20.0")));
         assertThat(asset.stockValuation()).isEqualTo(52_500_000);
         assertThat(asset.totalAsset()).isEqualTo(102_500_000);
@@ -164,9 +165,9 @@ class AssetQueryServiceTest {
     void currentPriceFromCache() {
         long[] stocks = startLeagueWithThreePlayers();
         cache.replaceAll(Map.of(LEAGUE_ID, List.of(
-                new StockSnapshot(stocks[0], LEAGUE_ID, "가나다", "소개", 1L, 15_000L),
-                new StockSnapshot(stocks[1], LEAGUE_ID, "라마바", "소개", 2L, 10_000L),
-                new StockSnapshot(stocks[2], LEAGUE_ID, "사아자", "소개", 3L, 8_000L))));
+                new StockSnapshot(stocks[0], LEAGUE_ID, "가나다", "소개", 1, 1L, 15_000L),
+                new StockSnapshot(stocks[1], LEAGUE_ID, "라마바", "소개", 2, 2L, 10_000L),
+                new StockSnapshot(stocks[2], LEAGUE_ID, "사아자", "소개", 3, 3L, 8_000L))));
 
         PlayerAsset asset = service.getPlayerAssets(LEAGUE_ID, List.of(1L)).get(0);
 
@@ -361,9 +362,16 @@ class AssetQueryServiceTest {
         return persistStock(LEAGUE_ID, listerPlayerId, name);
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long persistStock(long leagueId, long listerPlayerId, String name) {
         Stock stock = Stock.list(leagueId, listerPlayerId, StockName.of(name),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         return entityManager.persistAndGetId(stock, Long.class);
     }
 

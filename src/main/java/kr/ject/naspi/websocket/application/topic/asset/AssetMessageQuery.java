@@ -44,7 +44,8 @@ class AssetMessageQuery {
     }
 
     private static Holding toHolding(HoldingAsset holding) {
-        return new Holding(holding.stockId(), holding.stockName(), holding.treasuryStock(),
+        return new Holding(holding.stockId(), holding.stockName(), holding.stockColor(),
+                holding.treasuryStock(),
                 holding.quantity(), holding.orderableQuantity(), holding.currentPrice(),
                 holding.averagePrice(), holding.valuation(), holding.profit(),
                 holding.returnRate());

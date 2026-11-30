@@ -124,7 +124,7 @@ class LimitOrderConcurrencyTest {
             TradingDay.of(leagueId, league.tradingSchedule()).forEach(entityManager::persist);
 
             Stock stock = Stock.list(leagueId, LISTER, StockName.of("종목"),
-                    StockDescription.of("소개"));
+                    StockDescription.of("소개"), 1);
             stock.open();
             entityManager.persist(stock);
             entityManager.flush();

@@ -63,7 +63,8 @@ public class FeedController {
                     (`GET .../stocks/{stockId}/news`)의 항목과 같은 모양이다 (두 목록 항목에도 `type`이 있다). \
                     보이는 범위도 같다 (삭제된 공시 제외, 발행된 뉴스만, 공시가 삭제돼도 발행된 뉴스는 보임). \
                     `NEWS` 항목에는 공시 기반 뉴스와 제보 기반 뉴스(`newsType`이 `REPORT`)가 함께 나온다.
-                    - 종목: 모든 항목에 종목 ID(`stockId`)와 종목 이름(`stockName`)이 있다.
+                    - 종목: 모든 항목에 종목 ID(`stockId`), 종목 이름(`stockName`), \
+                    종목 프로필 색 번호(`stockColor`, 1~10, 색 배정 전 기존 종목이면 `null`)가 있다.
 
                     **실패 응답** (`code`는 3자리 문자열)
 

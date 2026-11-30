@@ -84,15 +84,16 @@ public record LeagueResultResponse(long leagueId, String name, LocalDateTime sta
      *
      * @param stockId 종목 ID
      * @param stockName 종목 이름
+     * @param stockColor 종목 프로필 색 번호 (1~10). 색 배정 전에 상장된 기존 종목이면 {@code null}
      * @param quantity 보유 수량 (주)
      * @param valuation 평가액 (원, {@code 보유 수량 × 종료 평가 가격})
      */
-    public record HoldingResponse(long stockId, String stockName, long quantity,
-            long valuation) {
+    public record HoldingResponse(long stockId, String stockName, Integer stockColor,
+            long quantity, long valuation) {
 
         static HoldingResponse from(LeagueResultView.ResultHolding holding) {
             return new HoldingResponse(holding.stockId(), holding.stockName(),
-                    holding.quantity(), holding.valuation());
+                    holding.stockColor(), holding.quantity(), holding.valuation());
         }
     }
 

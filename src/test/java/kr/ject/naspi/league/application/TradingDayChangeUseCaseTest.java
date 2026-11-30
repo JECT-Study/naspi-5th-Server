@@ -187,7 +187,7 @@ class TradingDayChangeUseCaseTest {
     void rollbackOnMarketFailure() {
         League league = startedLeague();
         Stock stock = Stock.list(league.getId(), 10L, StockName.of("가나다"),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), 10);
         stock.open();
         entityManager.persistAndFlush(stock);
 
@@ -470,9 +470,16 @@ class TradingDayChangeUseCaseTest {
                 .setParameter("l", league.getId()).setParameter("p", playerId).getSingleResult();
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long stockWithFirstDay(League league) {
         Stock stock = Stock.list(league.getId(), 10L, StockName.of("가나다"),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         stock.open();
         long stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(league.getId(), stockId, 1, 10_000));

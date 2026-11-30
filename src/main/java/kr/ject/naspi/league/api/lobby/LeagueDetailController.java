@@ -60,7 +60,8 @@ public class LeagueDetailController {
                       - `me`: 조회한 회원 본인 여부 (목록에서 정확히 1명)
                       - `host`: 방장 여부, `listed`: 상장 완료 여부 (true 참여자, false 대기자)
                       - `joinedAt`·`listedAt`: 참여일시·상장일시 (KST), 대기자는 `listedAt`이 `null`
-                      - `stock`: 상장한 종목 (`stockId`, `name`, `description`), 대기자는 `null`
+                      - `stock`: 상장한 종목 (`stockId`, `name`, `description`, `stockColor`), \
+                    대기자는 `null`. `stockColor`는 종목 프로필 색 번호(1~10), 색 배정 전 기존 종목이면 `null`
                       - `name`: 회원 이름, 탈퇴한 회원이면 `null`
 
                     **실패 응답** (`code`는 3자리 문자열)

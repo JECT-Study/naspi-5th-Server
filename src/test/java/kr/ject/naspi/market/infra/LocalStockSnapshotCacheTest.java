@@ -44,6 +44,6 @@ class LocalStockSnapshotCacheTest {
     }
 
     private static StockSnapshot snapshot(long leagueId, long price) {
-        return new StockSnapshot(leagueId * 100, leagueId, "가나다", "소개", 10L, price);
+        return new StockSnapshot(leagueId * 100, leagueId, "가나다", "소개", 1, 10L, price);
     }
 }

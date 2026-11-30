@@ -93,7 +93,7 @@ class AssetReservationConcurrencyTest {
     void concurrentTreasuryStockSellReservations() throws Exception {
         // 자사주 2,500주 중 매도 가능 1,500주로 200주 주문 10건 → 7건만 예약되고 나머지는 거절
         Stock stock = Stock.list(LEAGUE_ID, PLAYER_ID, StockName.of("가나다"),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), 1);
         long stockId = persist(stock);
         final long holdingId = persist(Holding.allocate(LEAGUE_ID, PLAYER_ID, stockId, 2_500));
         persist(Account.open(LEAGUE_ID, PLAYER_ID, 1_000_000));

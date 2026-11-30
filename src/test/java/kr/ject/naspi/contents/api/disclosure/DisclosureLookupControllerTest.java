@@ -65,7 +65,7 @@ class DisclosureLookupControllerTest {
     @DisplayName("종목별 공시 목록을 커서·개수로 조회하면 공시 목록과 다음 커서를 돌려준다")
     void findByStock() throws Exception {
         given(disclosureQueryService.findByStock(MEMBER_ID, 3L, 11L, "prev", 2))
-                .willReturn(new DisclosurePage(List.of(new DisclosureListItem(30L, 11L, "종목A",
+                .willReturn(new DisclosurePage(List.of(new DisclosureListItem(30L, 11L, "종목A", 1,
                         "제목", "본문", 2, CREATED_AT, 70L, false,
                         List.of(new ImageUrl(100L, "https://signed/a", EXPIRES_AT),
                                 new ImageUrl(101L, "https://signed/b", EXPIRES_AT)),
@@ -81,6 +81,7 @@ class DisclosureLookupControllerTest {
                 .andExpect(jsonPath("$.data.items[0].type").value("DISCLOSURE"))
                 .andExpect(jsonPath("$.data.items[0].disclosureId").value(30))
                 .andExpect(jsonPath("$.data.items[0].stockName").value("종목A"))
+                .andExpect(jsonPath("$.data.items[0].stockColor").value(1))
                 .andExpect(jsonPath("$.data.items[0].title").value("제목"))
                 .andExpect(jsonPath("$.data.items[0].tradingDay").value(2))
                 .andExpect(jsonPath("$.data.items[0].mine").value(false))
@@ -129,7 +130,7 @@ class DisclosureLookupControllerTest {
         List<ImageUrl> images = List.of(new ImageUrl(100L, "https://signed/a", EXPIRES_AT),
                 new ImageUrl(101L, "https://signed/b", EXPIRES_AT));
         given(disclosureQueryService.getDetail(MEMBER_ID, 3L, 11L, 30L))
-                .willReturn(new DisclosureDetail(30L, 11L, "종목A", "제목", "본문", 2, CREATED_AT,
+                .willReturn(new DisclosureDetail(30L, 11L, "종목A", 1, "제목", "본문", 2, CREATED_AT,
                         70L, true, images, new DisclosureReactionSummary(30L, 0, 2, null),
                         List.of(new CommentItem(9L, "댓글", 71L, "상대", false, CREATED_AT)),
                         new DisclosureNews(40L, NewsStatus.PUBLISHED, "뉴스 제목", "뉴스 본문",
@@ -138,6 +139,7 @@ class DisclosureLookupControllerTest {
         mockMvc.perform(get(URL + "/30").with(loginMember()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.stockName").value("종목A"))
+                .andExpect(jsonPath("$.data.stockColor").value(1))
                 .andExpect(jsonPath("$.data.mine").value(true))
                 .andExpect(jsonPath("$.data.images[1].imageId").value(101))
                 .andExpect(jsonPath("$.data.images[1].signedUrl").value("https://signed/b"))

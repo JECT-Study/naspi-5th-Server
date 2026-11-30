@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
@@ -60,7 +61,7 @@ public class OrderQueryService {
         List<Trade> trades = order.getSide() == OrderSide.BUY
                 ? tradeRepository.findAllByBuyOrderIdOrderByExecutedAtAscIdAsc(order.getId())
                 : tradeRepository.findAllBySellOrderIdOrderByExecutedAtAscIdAsc(order.getId());
-        return OrderDetail.of(order, stockNameIn(stockNamesOf(leagueId), order),
+        return OrderDetail.of(order, stockIn(stocksOf(leagueId), order).name(),
                 OrderFill.group(trades));
     }
 
@@ -86,8 +87,8 @@ public class OrderQueryService {
         long playerId = leagueQueryService.findPlayerId(memberId, leagueId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.FORBIDDEN));
         leagueQueryService.requireTradable(leagueId);
-        Map<Long, String> stockNames = stockNamesOf(leagueId);
-        if (stockId != null && !stockNames.containsKey(stockId)) {
+        Map<Long, LeagueStock> stocks = stocksOf(leagueId);
+        if (stockId != null && !stocks.containsKey(stockId)) {
             throw new NaspiBizException(ErrorCode.STOCK_NOT_FOUND);
         }
         List<OrderStatus> statuses = type == OrderListType.PENDING
@@ -98,7 +99,7 @@ public class OrderQueryService {
                         stockId, statuses);
         Map<Long, OrderExecutionTotal> totals = executionTotals(orders);
         return orders.stream()
-                .map(order -> OrderSummary.of(order, stockNameIn(stockNames, order),
+                .map(order -> OrderSummary.of(order, stockIn(stocks, order),
                         totals.getOrDefault(order.getId(),
                                 OrderExecutionTotal.none(order.getId()))))
                 .toList();
@@ -122,17 +123,17 @@ public class OrderQueryService {
         return totals;
     }
 
-    private String stockNameIn(Map<Long, String> stockNames, Order order) {
-        String name = stockNames.get(order.getStockId());
-        if (name == null) {
+    private LeagueStock stockIn(Map<Long, LeagueStock> stocks, Order order) {
+        LeagueStock stock = stocks.get(order.getStockId());
+        if (stock == null) {
             throw new IllegalStateException(
                     "주문의 종목을 리그에서 찾을 수 없습니다. stockId=" + order.getStockId());
         }
-        return name;
+        return stock;
     }
 
-    private Map<Long, String> stockNamesOf(long leagueId) {
+    private Map<Long, LeagueStock> stocksOf(long leagueId) {
         return stockQueryService.findAllByLeagueId(leagueId).stream()
-                .collect(Collectors.toMap(LeagueStock::stockId, LeagueStock::name));
+                .collect(Collectors.toMap(LeagueStock::stockId, Function.identity()));
     }
 }

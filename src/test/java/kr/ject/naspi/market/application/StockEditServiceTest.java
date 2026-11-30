@@ -264,8 +264,15 @@ class StockEditServiceTest {
         return save(other.getId(), enter(other, 20L).getId(), "다른종목", "소개");
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private Stock save(long leagueId, long playerId, String name, String description) {
         return stockRepository.save(Stock.list(leagueId, playerId, StockName.of(name),
-                StockDescription.of(description)));
+                StockDescription.of(description), nextColor()));
     }
 }
