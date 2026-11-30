@@ -67,7 +67,7 @@ class AlertTopicTest {
         topic.onTradeExecuted(trade(false));
 
         verify(publisher).publish(message(SELLER, new AlertResponse(AlertType.TRADE_EXECUTED,
-                "진영전자 매도 주문이 체결됐어요.", "/leagues/1/stocks/100", null, null)));
+                "진영전자 매도 주문이 체결됐어요.", "/leagues/1/stocks/100/mine", null, null)));
         verify(publisher, times(1)).publish(any());
     }
 
@@ -80,7 +80,7 @@ class AlertTopicTest {
         topic.onTradeExecuted(trade(true));
 
         verify(publisher).publish(message(BUYER, new AlertResponse(AlertType.TRADE_EXECUTED,
-                "진영전자 매수 주문이 체결됐어요.", "/leagues/1/stocks/100", null, null)));
+                "진영전자 매수 주문이 체결됐어요.", "/leagues/1/stocks/100/mine", null, null)));
         verify(publisher, never()).publish(argThat(
                 m -> m.destination().equals(AlertTopic.destination(LEAGUE, SELLER))));
     }
