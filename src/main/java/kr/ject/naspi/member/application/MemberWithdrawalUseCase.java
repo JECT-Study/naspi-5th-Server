@@ -39,11 +39,14 @@ public class MemberWithdrawalUseCase {
     public void withdraw(long memberId) {
         // 이미 탈퇴한 회원이면 후속 처리 전에 거절한다 (남아 있는 플레이어에 탈퇴 일시를 다시 기록하지 않는다).
         memberService.getName(memberId);
+        // 대기실 퇴장이 주문 취소·현금 폐기보다 먼저다. 퇴장은 대기실을 잠근 뒤 상태를 다시 확인하므로, 동시에
+        // 시작 중인 대기실은 시작 커밋을 기다린다. 그래야 뒤의 진행 중 리그 조회가 방금 시작된 리그를 놓치지 않는다
+        // (먼저 조회하면 대기실로 보여 빠지고, 탈퇴 일시만 기록되어 현금이 폐기되지 않는다).
+        leagueLeaveUseCase.leaveAllWaitingRooms(memberId);
         // 미체결 주문 취소(예약 해제 포함)가 현금 폐기보다 먼저다. 예약이 남아 있으면 폐기가 거절된다.
         // 취소가 잡은 리그 락은 이 트랜잭션 커밋까지 유지되어 폐기 전에 새 주문이 끼어들지 못한다.
         openOrderClosingService.cancelAllOfMember(memberId);
         assetWithdrawalService.discardCashOfMember(memberId);
-        leagueLeaveUseCase.leaveAllWaitingRooms(memberId);
         leagueService.recordWithdrawal(memberId);
         memberService.withdraw(memberId);
     }
