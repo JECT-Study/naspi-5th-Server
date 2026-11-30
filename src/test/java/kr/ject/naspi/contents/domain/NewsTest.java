@@ -41,16 +41,15 @@ class NewsTest {
     }
 
     @Test
-    @DisplayName("생성 중·발행·미생성 뉴스는 다시 생성할 수 없다")
+    @DisplayName("발행·미생성 뉴스는 다시 생성할 수 없다")
     void regenerateRejectNotFailed() {
-        News pending = News.requestFrom(disclosure(), NOW);
         News published = News.requestFrom(disclosure(), NOW);
         published.complete(new NewsGenerationResult.Generated("제목", "본문",
                 NewsSentiment.POSITIVE, "요약"), NOW);
         News skipped = News.requestFrom(disclosure(), NOW);
         skipped.complete(new NewsGenerationResult.Skipped("없음"), NOW);
 
-        for (News news : new News[] {pending, published, skipped}) {
+        for (News news : new News[] {published, skipped}) {
             assertThatThrownBy(() -> news.requestRegeneration(NOW.plusHours(1)))
                     .isInstanceOfSatisfying(NaspiBizException.class, e -> assertThat(
                             e.getErrorCode()).isEqualTo(ErrorCode.NEWS_NOT_REGENERATABLE));
@@ -58,18 +57,26 @@ class NewsTest {
     }
 
     @Test
-    @DisplayName("재생성 요청은 뉴스당 1분에 한 번만 할 수 있다 (정확히 1분이 지나면 허용)")
-    void regenerateInterval() {
+    @DisplayName("이미 생성 중인 뉴스는 다시 생성할 수 없다")
+    void regenerateRejectPending() {
+        News news = failedNews();
+        news.requestRegeneration(NOW);
+
+        assertThatThrownBy(() -> news.requestRegeneration(NOW))
+                .isInstanceOfSatisfying(NaspiBizException.class, e -> assertThat(
+                        e.getErrorCode()).isEqualTo(ErrorCode.NEWS_NOT_REGENERATABLE));
+        assertThat(news.getStatus()).isEqualTo(NewsStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("재생성 요청 간격 제한이 없어 다시 실패하면 곧바로 다시 생성할 수 있다")
+    void regenerateWithoutInterval() {
         News news = failedNews();
         news.requestRegeneration(NOW);
         news.complete(new NewsGenerationResult.Failed("x"), NOW);
 
-        assertThatThrownBy(() -> news.requestRegeneration(NOW.plusSeconds(59)))
-                .isInstanceOfSatisfying(NaspiBizException.class, e -> assertThat(
-                        e.getErrorCode()).isEqualTo(ErrorCode.NEWS_REGENERATION_TOO_SOON));
-        assertThat(news.getStatus()).isEqualTo(NewsStatus.FAILED);
+        news.requestRegeneration(NOW);
 
-        news.requestRegeneration(NOW.plusSeconds(60));
         assertThat(news.getStatus()).isEqualTo(NewsStatus.PENDING);
     }
 
