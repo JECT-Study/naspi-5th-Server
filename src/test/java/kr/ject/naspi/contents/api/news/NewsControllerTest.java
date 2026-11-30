@@ -99,7 +99,7 @@ class NewsControllerTest {
     }
 
     @Test
-    @DisplayName("뉴스 상세는 목록 항목의 필드(제목, 본문, 호재/악재, 발행 정보, 댓글 수)에 댓글 전체와 연결된 공시를 더해 준다")
+    @DisplayName("뉴스 상세는 목록 항목의 필드(종목 이름, 제목, 본문, 호재/악재, 발행 정보, 댓글 수)에 댓글 전체와 연결된 공시를 더해 준다")
     void detail() throws Exception {
         given(newsQueryService.getDetail(MEMBER_ID, 3L, 11L, 30L))
                 .willReturn(newsDetail(new NewsDisclosure(20L, "공시 제목", "공시 본문", CREATED_AT)));
@@ -108,6 +108,7 @@ class NewsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.newsId").value(30))
                 .andExpect(jsonPath("$.data.stockId").value(11))
+                .andExpect(jsonPath("$.data.stockName").value("종목A"))
                 .andExpect(jsonPath("$.data.newsType").value("DISCLOSURE"))
                 .andExpect(jsonPath("$.data.title").value("뉴스 제목"))
                 .andExpect(jsonPath("$.data.body").value("뉴스 본문"))
@@ -178,7 +179,7 @@ class NewsControllerTest {
     }
 
     private static NewsDetail newsDetail(NewsDisclosure disclosure) {
-        return new NewsDetail(30L, 11L, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
+        return new NewsDetail(30L, 11L, "종목A", NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 2,
                 CREATED_AT, PUBLISHED_AT, List.of(comment()), disclosure);
     }

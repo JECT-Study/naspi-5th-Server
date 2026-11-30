@@ -11,6 +11,7 @@ import kr.ject.naspi.contents.domain.NewsType;
  *
  * @param newsId 뉴스 ID
  * @param stockId 종목 ID
+ * @param stockName 종목 이름
  * @param newsType 뉴스 유형 (공시 기반 DISCLOSURE, 사용자 제보 기반 REPORT)
  * @param title 제목
  * @param body 본문
@@ -21,8 +22,9 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param comments 댓글 전체 (오래된 순). 댓글이 없으면 빈 목록
  * @param disclosure 원본 공시. 제보 뉴스(공시 없이 만든 뉴스)이거나 공시가 삭제됐으면 null
  */
-public record NewsDetail(long newsId, long stockId, NewsType newsType, String title, String body,
-                         NewsSentiment sentiment, int tradingDay, LocalDateTime createdAt,
+public record NewsDetail(long newsId, long stockId, String stockName, NewsType newsType,
+                         String title, String body, NewsSentiment sentiment, int tradingDay,
+                         LocalDateTime createdAt,
                          LocalDateTime publishedAt, List<CommentItem> comments,
                          NewsDisclosure disclosure) {
 }
