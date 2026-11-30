@@ -1,190 +1,210 @@
 package kr.ject.naspi.websocket.application.topic.chart;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Random;
 import java.util.Set;
-import kr.ject.naspi.global.config.ClockConfig;
+import java.util.stream.Collectors;
+import kr.ject.naspi.global.exception.ErrorCode;
+import kr.ject.naspi.global.exception.NaspiBizException;
+import kr.ject.naspi.market.application.LeagueStock;
+import kr.ject.naspi.market.application.StockQueryService;
+import kr.ject.naspi.order.application.CandleQueryService;
+import kr.ject.naspi.order.application.CandleView;
+import kr.ject.naspi.order.application.TradeExecuted;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Candle;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Series;
 import kr.ject.naspi.websocket.api.response.chart.CandleInterval;
+import kr.ject.naspi.websocket.application.TopicMessagePublisher;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 class CandleChartTopicTest {
 
     private static final String CANDLES = "/topic/leagues/1/stocks/3/candles";
+    private static final LocalDateTime T1420 = LocalDateTime.of(2026, 11, 9, 14, 20);
+    private static final LocalDateTime T1430 = LocalDateTime.of(2026, 11, 9, 14, 30);
+    private static final kr.ject.naspi.order.application.CandleInterval ORDER_MINUTE_10 =
+            kr.ject.naspi.order.application.CandleInterval.MINUTE_10;
+    private static final kr.ject.naspi.order.application.CandleInterval ORDER_HOUR_1 =
+            kr.ject.naspi.order.application.CandleInterval.HOUR_1;
+    private static final kr.ject.naspi.order.application.CandleInterval ORDER_DAY_1 =
+            kr.ject.naspi.order.application.CandleInterval.DAY_1;
 
     private final TopicSubscriptions subscriptions = mock(TopicSubscriptions.class);
-    private final MutableClock clock = new MutableClock("2026-11-09T10:37:12+09:00");
-    private final CandleChartTopic topic =
-            new CandleChartTopic(subscriptions, clock, new Random(42));
+    private final CandleQueryService candleQueryService = mock(CandleQueryService.class);
+    private final StockQueryService stockQueryService = mock(StockQueryService.class);
+    private final TopicMessagePublisher publisher = mock(TopicMessagePublisher.class);
+    private final CandleChartTopic topic = new CandleChartTopic(subscriptions, candleQueryService,
+            stockQueryService, publisher);
 
     @BeforeEach
     void setUp() {
-        when(subscriptions.subscribedDestinations("/topic/leagues/")).thenReturn(Set.of(
-                CANDLES, "/topic/leagues/1/stocks/3/orderbook", "/topic/leagues/1/stocks"));
+        given(stockQueryService.findAllByLeagueId(1L)).willReturn(List.of(
+                new LeagueStock(3L, "진영전자", "소개", 30L, 10_000L),
+                new LeagueStock(4L, "민영식품", "소개", 31L, 10_000L)));
+        given(stockQueryService.findAllByLeagueId(2L)).willReturn(List.of(
+                new LeagueStock(5L, "다른리그", "소개", 40L, 10_000L)));
     }
 
     @Test
-    @DisplayName("구독 중인 캔들 차트 토픽에만 메시지를 만든다")
-    void producesForSubscribedCandleTopics() {
+    @DisplayName("토픽 캔들 항목의 필드 이름·타입은 과거 캔들 조회 REST 응답 항목과 같다")
+    void candleSameStructureAsRest() throws ClassNotFoundException {
+        Class<?> rest = Class.forName("kr.ject.naspi.order.api.candle.CandleResponse");
+
+        assertThat(types(Candle.class)).isEqualTo(types(rest));
+    }
+
+    @Test
+    @DisplayName("토픽 봉 단위 값은 과거 캔들 조회 REST의 interval 값과 같다")
+    void intervalsSameAsRest() {
+        assertThat(Arrays.stream(CandleInterval.values()).map(Enum::name))
+                .containsExactlyElementsOf(Arrays.stream(
+                        kr.ject.naspi.order.application.CandleInterval.values())
+                        .map(Enum::name).toList());
+    }
+
+    @Test
+    @DisplayName("체결되면 해당 종목 구독자에게 봉 단위별 전체 캔들의 마지막 2개와 종목명을 발행한다")
+    void publishRecentCandlesOnTradeExecuted() {
+        subscribe(1L, CANDLES);
+        givenCandles(1L, 3L);
+
+        topic.onTradeExecuted(trade(1L, 3L));
+
+        verify(publisher).publish(new TopicMessage(CANDLES, CandleChartResponse.TYPE,
+                new CandleChartResponse("진영전자", List.of(
+                        new Series(CandleInterval.MINUTE_10, List.of(
+                                new Candle(T1420, 10_000, 10_200, 9_900, 10_100, 7),
+                                new Candle(T1430, 10_100, 10_300, 10_100, 10_300, 2))),
+                        new Series(CandleInterval.HOUR_1, List.of(
+                                new Candle(LocalDateTime.of(2026, 11, 9, 14, 0), 10_000, 10_300,
+                                        9_900, 10_300, 9))),
+                        new Series(CandleInterval.DAY_1, List.of())))));
+    }
+
+    @Test
+    @DisplayName("체결된 종목을 구독하지 않았으면 캔들을 조회하지도 발행하지도 않는다")
+    void noSubscriberNoQuery() {
+        subscribe(1L, "/topic/leagues/1/stocks/4/candles", "/topic/leagues/1/stocks/3/orderbook");
+
+        topic.onTradeExecuted(trade(1L, 3L));
+
+        verifyNoInteractions(candleQueryService, publisher);
+    }
+
+    @Test
+    @DisplayName("주기 발행은 구독 중인 캔들 차트 경로마다 그 종목의 캔들을 만든다")
+    void produceForEverySubscribedStock() {
+        given(subscriptions.subscribedDestinations("/topic/leagues/")).willReturn(Set.of(
+                CANDLES, "/topic/leagues/2/stocks/5/candles",
+                "/topic/leagues/1/stocks/3/orderbook", "/topic/leagues/1/stocks"));
+        givenCandles(1L, 3L);
+        givenCandles(2L, 5L);
+
         List<TopicMessage> messages = topic.produce();
 
-        assertThat(messages).singleElement().satisfies(message -> {
-            assertThat(message.destination()).isEqualTo(CANDLES);
-            assertThat(message.type()).isEqualTo("CANDLE_CHART");
-        });
+        assertThat(messages).extracting(TopicMessage::destination)
+                .containsExactly(CANDLES, "/topic/leagues/2/stocks/5/candles");
+        assertThat(messages).extracting(m -> ((CandleChartResponse) m.payload()).stockName())
+                .containsExactly("진영전자", "다른리그");
+        verify(candleQueryService, never()).getCandles(anyLong(), eq(4L), any());
     }
 
     @Test
-    @DisplayName("구독자가 없으면 캔들을 만들지 않는다")
-    void producesNothingWithoutSubscribers() {
-        when(subscriptions.subscribedDestinations("/topic/leagues/")).thenReturn(Set.of());
+    @DisplayName("구독자가 없으면 주기 발행 메시지를 만들지 않는다")
+    void produceNothingWithoutSubscribers() {
+        given(subscriptions.subscribedDestinations("/topic/leagues/")).willReturn(Set.of());
 
         assertThat(topic.produce()).isEmpty();
+        verifyNoInteractions(candleQueryService);
     }
 
     @Test
-    @DisplayName("10분, 1시간, 1일 봉마다 현재 시각 기준 이전 봉과 현재 봉 2개만 보낸다 (1일봉은 09:00 거래일 기준)")
-    void sendsTwoRecentCandlesBasedOnNow() {
-        CandleChartResponse response = produceOnce();
+    @DisplayName("시작 전 리그처럼 봉이 하나도 없으면 발행하지 않는다")
+    void noCandlesNoMessage() {
+        subscribe(1L, CANDLES);
+        given(candleQueryService.getCandles(eq(1L), eq(3L), any())).willReturn(List.of());
 
-        assertThat(response.series()).extracting(Series::interval).containsExactly(
-                CandleInterval.MINUTE_10, CandleInterval.HOUR_1, CandleInterval.DAY_1);
-        assertThat(times(response, CandleInterval.MINUTE_10))
-                .containsExactly(local("2026-11-09T10:20:00"), local("2026-11-09T10:30:00"));
-        assertThat(times(response, CandleInterval.HOUR_1))
-                .containsExactly(local("2026-11-09T09:00:00"), local("2026-11-09T10:00:00"));
-        assertThat(times(response, CandleInterval.DAY_1))
-                .containsExactly(local("2026-11-08T09:00:00"), local("2026-11-09T09:00:00"));
+        topic.onTradeExecuted(trade(1L, 3L));
+
+        verifyNoInteractions(publisher);
     }
 
     @Test
-    @DisplayName("09:00 이전은 전날 09:00에 시작한 거래일의 1일봉에 속한다")
-    void dayCandleStartsAtNineKst() {
-        assertThat(CandleChartTopic.startOf(CandleInterval.DAY_1,
-                kst("2026-11-09T08:59:59")))
-                .isEqualTo(local("2026-11-08T09:00:00"));
-        assertThat(CandleChartTopic.startOf(CandleInterval.DAY_1,
-                kst("2026-11-09T09:00:00")))
-                .isEqualTo(local("2026-11-09T09:00:00"));
+    @DisplayName("한 종목의 캔들 조회가 실패해도(DB 오류·데이터 불일치) 다른 종목 발행은 계속된다")
+    void failureIsolatedPerStock() {
+        given(subscriptions.subscribedDestinations("/topic/leagues/")).willReturn(Set.of(
+                CANDLES, "/topic/leagues/1/stocks/4/candles",
+                "/topic/leagues/2/stocks/5/candles"));
+        given(candleQueryService.getCandles(1L, 3L, ORDER_MINUTE_10))
+                .willThrow(new QueryTimeoutException("timeout"));
+        given(candleQueryService.getCandles(1L, 4L, ORDER_MINUTE_10))
+                .willThrow(new NaspiBizException(ErrorCode.STOCK_NOT_FOUND));
+        givenCandles(2L, 5L);
+
+        assertThat(topic.produce()).extracting(TopicMessage::destination)
+                .containsExactly("/topic/leagues/2/stocks/5/candles");
     }
 
     @Test
-    @DisplayName("같은 구간에서는 이전 봉은 그대로이고, 현재 봉만 발행할 때마다 체결이 반영된다")
-    void onlyCurrentCandleChanges() {
-        CandleChartResponse first = produceOnce();
-        clock.advance(Duration.ofSeconds(5));
-        CandleChartResponse second = produceOnce();
+    @DisplayName("체결 발행은 커밋 이후 웹소켓 발행 스레드 풀에서 비동기로 한다")
+    void tradeListenerRunsAfterCommitOnTopicPool() throws NoSuchMethodException {
+        var method = CandleChartTopic.class.getMethod("onTradeExecuted", TradeExecuted.class);
 
-        for (CandleInterval interval : CandleInterval.values()) {
-            List<Candle> before = candles(first, interval);
-            List<Candle> after = candles(second, interval);
-            assertThat(after.get(0)).isEqualTo(before.get(0));
-            assertThat(after.get(1).startedAt()).isEqualTo(before.get(1).startedAt());
-            assertThat(after.get(1).openPrice()).isEqualTo(before.get(1).openPrice());
-            assertThat(after.get(1).volume()).isGreaterThan(before.get(1).volume());
-        }
+        assertThat(method.getAnnotation(Async.class).value())
+                .isEqualTo(CandleChartTopic.PUBLISH_EXECUTOR);
+        assertThat(method.getAnnotation(TransactionalEventListener.class).phase())
+                .isEqualTo(TransactionPhase.AFTER_COMMIT);
     }
 
-    @Test
-    @DisplayName("봉 구간이 넘어가면 현재 봉이 마지막 값 그대로 이전 봉이 되고, 새 봉은 직전 종가로 열린다")
-    void rollsOverToNewCandle() {
-        Candle lastCurrent = candles(produceOnce(), CandleInterval.MINUTE_10).get(1);
-        clock.advance(Duration.ofMinutes(10));
-
-        List<Candle> candles = candles(produceOnce(), CandleInterval.MINUTE_10);
-
-        assertThat(candles.get(0)).isEqualTo(lastCurrent);
-        assertThat(candles.get(1).startedAt()).isEqualTo(local("2026-11-09T10:40:00"));
-        assertThat(candles.get(1).openPrice()).isEqualTo(lastCurrent.closePrice());
+    private void subscribe(long leagueId, String... destinations) {
+        given(subscriptions.subscribedDestinations("/topic/leagues/" + leagueId + "/stocks/"))
+                .willReturn(Set.of(destinations));
     }
 
-    @Test
-    @DisplayName("캔들 가격은 100원 호가 단위이고, 고가·저가가 시가·종가를 감싼다")
-    void candlesAreOnTickUnit() {
-        for (int i = 0; i < 50; i++) {
-            clock.advance(Duration.ofMinutes(1));
-            for (Series series : produceOnce().series()) {
-                assertThat(series.candles()).allSatisfy(candle -> {
-                    assertThat(List.of(candle.openPrice(), candle.highPrice(),
-                            candle.lowPrice(), candle.closePrice()))
-                            .allSatisfy(price -> assertThat(price % CandleChartTopic.TICK)
-                                    .isZero());
-                    assertThat(candle.highPrice()).isGreaterThanOrEqualTo(
-                            Math.max(candle.openPrice(), candle.closePrice()));
-                    assertThat(candle.lowPrice())
-                            .isLessThanOrEqualTo(Math.min(candle.openPrice(), candle.closePrice()));
-                });
-            }
-        }
+    /**
+     * 종목의 전체 캔들 조회 결과. 10분봉 3개(마지막 2개만 발행), 1시간봉 1개(리그 첫 시간), 1일봉 없음
+     * (봉 단위별 변환만 확인하는 값).
+     */
+    private void givenCandles(long leagueId, long stockId) {
+        given(candleQueryService.getCandles(leagueId, stockId, ORDER_MINUTE_10))
+                .willReturn(List.of(
+                        new CandleView(T1420.minusMinutes(10), 10_000, 10_000, 10_000, 10_000, 0),
+                        new CandleView(T1420, 10_000, 10_200, 9_900, 10_100, 7),
+                        new CandleView(T1430, 10_100, 10_300, 10_100, 10_300, 2)));
+        given(candleQueryService.getCandles(leagueId, stockId, ORDER_HOUR_1))
+                .willReturn(List.of(new CandleView(LocalDateTime.of(2026, 11, 9, 14, 0), 10_000,
+                        10_300, 9_900, 10_300, 9)));
+        given(candleQueryService.getCandles(leagueId, stockId, ORDER_DAY_1))
+                .willReturn(List.of());
     }
 
-    private CandleChartResponse produceOnce() {
-        return (CandleChartResponse) topic.produce().getFirst().payload();
+    private static TradeExecuted trade(long leagueId, long stockId) {
+        return new TradeExecuted(leagueId, stockId, 11L, 12L, 7L, 8L, 10_300, 2, T1430, false);
     }
 
-    private static List<Candle> candles(CandleChartResponse response, CandleInterval interval) {
-        return response.series().stream()
-                .filter(series -> series.interval() == interval)
-                .findFirst()
-                .orElseThrow()
-                .candles();
-    }
-
-    private static List<LocalDateTime> times(CandleChartResponse response,
-            CandleInterval interval) {
-        return candles(response, interval).stream().map(Candle::startedAt).toList();
-    }
-
-    private static LocalDateTime local(String localDateTime) {
-        return LocalDateTime.parse(localDateTime);
-    }
-
-    private static Instant kst(String localDateTime) {
-        return OffsetDateTime.parse(localDateTime + "+09:00").toInstant();
-    }
-
-    /** 테스트에서 시각을 앞으로 옮길 수 있는 KST 시계. */
-    private static final class MutableClock extends Clock {
-
-        private Instant instant;
-
-        MutableClock(String offsetDateTime) {
-            this.instant = OffsetDateTime.parse(offsetDateTime).toInstant();
-        }
-
-        void advance(Duration duration) {
-            instant = instant.plus(duration);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ClockConfig.KST;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Instant instant() {
-            return instant;
-        }
+    private static Set<String> types(Class<?> recordClass) {
+        return Arrays.stream(recordClass.getRecordComponents())
+                .map(component -> component.getName() + ":" + component.getType().getSimpleName())
+                .collect(Collectors.toSet());
     }
 }
