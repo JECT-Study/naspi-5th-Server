@@ -17,6 +17,7 @@ import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Series;
 import kr.ject.naspi.websocket.api.response.chart.CandleInterval;
 import kr.ject.naspi.websocket.application.PeriodicTopic;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import lombok.RequiredArgsConstructor;
@@ -53,9 +54,6 @@ public class CandleChartTopic implements PeriodicTopic {
     /** 구독 경로. 리그 입장자만 구독. */
     static final Pattern DESTINATION =
             Pattern.compile("^/topic/leagues/(\\d+)/stocks/(\\d+)/candles$");
-
-    /** 발행을 실행할 웹소켓 발행 스레드 풀 ({@code WebSocketConfig#topicTaskScheduler}). */
-    static final String PUBLISH_EXECUTOR = "topicTaskScheduler";
 
     /** 봉 단위마다 보내는 최근 캔들 수 (이전 봉, 현재 봉). */
     static final int RECENT_COUNT = 2;
@@ -101,7 +99,7 @@ public class CandleChartTopic implements PeriodicTopic {
      *
      * @param event 체결 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTradeExecuted(TradeExecuted event) {
         String destination = destination(event.leagueId(), event.stockId());

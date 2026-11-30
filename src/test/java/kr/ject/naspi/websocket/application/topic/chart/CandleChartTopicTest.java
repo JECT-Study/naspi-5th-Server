@@ -27,6 +27,7 @@ import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Candle;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Series;
 import kr.ject.naspi.websocket.api.response.chart.CandleInterval;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -171,7 +172,7 @@ class CandleChartTopicTest {
         var method = CandleChartTopic.class.getMethod("onTradeExecuted", TradeExecuted.class);
 
         assertThat(method.getAnnotation(Async.class).value())
-                .isEqualTo(CandleChartTopic.PUBLISH_EXECUTOR);
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME);
         assertThat(method.getAnnotation(TransactionalEventListener.class).phase())
                 .isEqualTo(TransactionPhase.AFTER_COMMIT);
     }
