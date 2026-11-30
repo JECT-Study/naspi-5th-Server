@@ -126,8 +126,14 @@ public class NewsQueryService {
                         && found.getStockId() == stockId)
                 .filter(found -> found.getStatus() == NewsStatus.PUBLISHED)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.NEWS_NOT_FOUND));
-        return new NewsDetail(n.getId(), n.getStockId(), n.getType(), n.getTitle(), n.getBody(),
-                n.getSentiment(), n.getTradingDay(), n.getCreatedAt(), n.getPublishedAt(),
+        String stockName = stockQueryService.findAllByLeagueId(leagueId).stream()
+                .filter(stock -> stock.stockId() == n.getStockId())
+                .map(LeagueStock::name)
+                .findFirst()
+                .orElse(null);
+        return new NewsDetail(n.getId(), n.getStockId(), stockName, n.getType(), n.getTitle(),
+                n.getBody(), n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
+                n.getPublishedAt(),
                 commentService.findAll(leagueId, n.getId(), playerId),
                 findDisclosure(n));
     }
