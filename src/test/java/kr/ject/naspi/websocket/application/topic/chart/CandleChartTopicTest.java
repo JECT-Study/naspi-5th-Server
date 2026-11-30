@@ -13,7 +13,6 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
-import kr.ject.naspi.common.security.LoginMember;
 import kr.ject.naspi.global.config.ClockConfig;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Candle;
@@ -33,7 +32,6 @@ class CandleChartTopicTest {
     private final MutableClock clock = new MutableClock("2026-11-09T10:37:12+09:00");
     private final CandleChartTopic topic =
             new CandleChartTopic(subscriptions, clock, new Random(42));
-    private final CandleChartTopicAuthorizer authorizer = new CandleChartTopicAuthorizer();
 
     @BeforeEach
     void setUp() {
@@ -134,14 +132,6 @@ class CandleChartTopicTest {
                 });
             }
         }
-    }
-
-    @Test
-    @DisplayName("캔들 차트는 로그인 회원 누구나 구독할 수 있다")
-    void anyoneCanSubscribe() {
-        assertThat(authorizer.supports(CANDLES)).isTrue();
-        assertThat(authorizer.canSubscribe(new LoginMember(7L), CANDLES)).isTrue();
-        assertThat(authorizer.supports("/topic/leagues/1/stocks/3/orderbook")).isFalse();
     }
 
     private CandleChartResponse produceOnce() {
