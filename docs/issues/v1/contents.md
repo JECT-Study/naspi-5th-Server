@@ -92,8 +92,8 @@
   - [x] 공시가 삭제되지 않았고 리그가 진행 중일 때만
   - [x] 수동 요청에도 자동 재시도 최대 2회 적용
 - 결정: Jira ND-102 설명("종목에 관계없이 참여자 누구나")과 달리 정책서 기준(공시 작성자만)을 따른다
-- 결정: 요청은 `POST /api/leagues/{leagueId}/stocks/{stockId}/disclosures/{disclosureId}/news/regenerate`. `FAILED` 뉴스를 `PENDING`으로 되돌리고 커밋 후 비동기로 다시 생성한다 (CNT-05와 같은 흐름). 응답은 뉴스 ID와 `PENDING` 상태. `FAILED`가 아니면(`PENDING`·`PUBLISHED`·`SKIPPED`) 거절
-- 결정: 재생성 요청은 뉴스당 1분에 1번만 가능하다. 마지막 요청 시각을 `news.regeneration_requested_at`에 기록하고(`Clock` 기준), 1분이 지나지 않았으면 거절한다
+- 결정: 요청은 `POST /api/leagues/{leagueId}/stocks/{stockId}/disclosures/{disclosureId}/news/regenerate`. `FAILED` 뉴스를 `PENDING`으로 되돌리고 커밋 후 비동기로 다시 생성한다 (CNT-05와 같은 흐름). 응답은 뉴스 ID와 `PENDING` 상태. `FAILED`가 아니면(`PENDING`·`PUBLISHED`·`SKIPPED`) `612`로 거절
+- 결정: 재생성 요청 간격 제한은 두지 않는다. 생성 중인 뉴스는 다시 요청할 수 없어 같은 뉴스를 동시에 두 번 생성하지 않는다. 마지막 요청 시각은 `news.regeneration_requested_at`에 기록한다(`Clock` 기준)
 - TODO: PENDING에 멈춘 뉴스 복구. 공시 저장 커밋 직후 서버가 종료되면 비동기 생성이 실행되지 않아 뉴스가 `PENDING`으로 남는다. 오래된 `PENDING`을 다시 생성하는 방법(배치 또는 수동 재시도 허용)을 정하고, 같은 뉴스를 두 번 생성하지 않도록 처리 중 표시(낙관적 락 등)를 함께 둔다
 
 ### CNT-08 참여자는 종목별 뉴스와 호재/악재 판정을 볼 수 있다
