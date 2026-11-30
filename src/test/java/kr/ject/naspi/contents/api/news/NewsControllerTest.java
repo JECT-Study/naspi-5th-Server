@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -26,6 +27,7 @@ import kr.ject.naspi.contents.application.NewsPage;
 import kr.ject.naspi.contents.application.NewsQueryService;
 import kr.ject.naspi.contents.application.NewsRegenerationService;
 import kr.ject.naspi.contents.application.RegeneratedNews;
+import kr.ject.naspi.contents.application.ReportService;
 import kr.ject.naspi.contents.domain.NewsSentiment;
 import kr.ject.naspi.contents.domain.NewsStatus;
 import kr.ject.naspi.contents.domain.NewsType;
@@ -62,6 +64,9 @@ class NewsControllerTest {
 
     @MockitoBean
     private NewsRegenerationService newsRegenerationService;
+
+    @MockitoBean
+    private ReportService reportService;
 
     @MockitoBean
     private AuthenticationSuccessHandler kakaoLoginSuccessHandler;
@@ -169,6 +174,34 @@ class NewsControllerTest {
     void regenerateUnauthorized() throws Exception {
         mockMvc.perform(post("/api/leagues/3/stocks/11/disclosures/20/news/regenerate")
                         .with(csrf()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("제보자가 제보 뉴스를 삭제하면 빈 성공 응답을 준다")
+    void deleteNews() throws Exception {
+        mockMvc.perform(post(URL + "/30/delete").with(loginMember()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("000"));
+
+        then(reportService).should().deleteNews(MEMBER_ID, 3L, 11L, 30L);
+    }
+
+    @Test
+    @DisplayName("제보자가 아니면 제보 뉴스를 삭제할 수 없다")
+    void deleteNewsNotReporter() throws Exception {
+        willThrow(new NaspiBizException(ErrorCode.NEWS_NOT_REPORTER))
+                .given(reportService).deleteNews(MEMBER_ID, 3L, 11L, 30L);
+
+        mockMvc.perform(post(URL + "/30/delete").with(loginMember()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("622"));
+    }
+
+    @Test
+    @DisplayName("로그인하지 않으면 뉴스를 삭제할 수 없다")
+    void deleteNewsUnauthorized() throws Exception {
+        mockMvc.perform(post(URL + "/30/delete").with(csrf()))
                 .andExpect(status().isUnauthorized());
     }
 

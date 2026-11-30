@@ -269,6 +269,20 @@ class FeedQueryServiceTest {
                 FeedItemType.DISCLOSURE + ":" + disclosure.getId());
     }
 
+    @Test
+    @DisplayName("제보자가 삭제한 제보 뉴스는 통합 피드에 표시되지 않는다")
+    void deletedReportNewsHidden() {
+        Report report = entityManager.persistAndFlush(Report.submit(LEAGUE_ID, OTHER_STOCK_ID,
+                VIEWER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
+        News reportNews = News.requestFromReport(report, NOW);
+        reportNews.complete(new ReportNewsGenerationResult.Generated("종목B, 소식",
+                "본문 제보자 철수", NewsSentiment.NEGATIVE), NOW.plusMinutes(2));
+        reportNews.delete(VIEWER_PLAYER_ID, VIEWER_PLAYER_ID);
+        entityManager.persistAndFlush(reportNews);
+
+        assertThat(find(null, null, null, 20).items()).isEmpty();
+    }
+
     private FeedPage find(Long stockId, FeedItemType type, String cursor, int size) {
         return feedQueryService.find(VIEWER_MEMBER_ID, LEAGUE_ID, stockId, type, cursor, size);
     }

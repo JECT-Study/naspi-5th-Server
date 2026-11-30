@@ -9,6 +9,7 @@ import kr.ject.naspi.common.response.Result;
 import kr.ject.naspi.common.security.LoginMember;
 import kr.ject.naspi.contents.application.NewsQueryService;
 import kr.ject.naspi.contents.application.NewsRegenerationService;
+import kr.ject.naspi.contents.application.ReportService;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,6 +40,7 @@ public class NewsController {
 
     private final NewsQueryService newsQueryService;
     private final NewsRegenerationService newsRegenerationService;
+    private final ReportService reportService;
 
     /**
      * 종목의 발행된 뉴스를 최신순으로 조회한다.
@@ -186,5 +188,49 @@ public class NewsController {
             @PathVariable long disclosureId) {
         return Result.success(RegeneratedNewsResponse.from(newsRegenerationService.regenerate(
                 loginMember.memberId(), leagueId, stockId, disclosureId)));
+    }
+
+    /**
+     * 자신의 제보로 발행된 뉴스를 삭제한다.
+     *
+     * @param loginMember 로그인한 회원
+     * @param leagueId 리그 ID
+     * @param stockId 종목 ID
+     * @param newsId 뉴스 ID
+     * @return 빈 응답
+     * @throws NaspiBizException 뉴스가 없거나 발행되지 않았거나, 제보자가 아니거나, 공시 기반 뉴스인 경우 등
+     */
+    @Operation(
+            summary = "제보 뉴스 삭제",
+            description = """
+                    자신의 제보로 발행된 AI 뉴스를 제보자가 삭제한다. 삭제한 뉴스와 뉴스에 달린 댓글은 \
+                    종목별 뉴스 목록·상세, 통합 피드, 댓글 API에서 더 이상 조회되지 않는다. \
+                    공시 기반 뉴스는 삭제할 수 없다.
+
+                    **요청**
+                    - 로그인 세션 쿠키가 필요하다. \
+                    `credentials: 'include'`(axios: `withCredentials: true`)로 호출한다.
+                    - 제보자 본인만, 발행된 제보 뉴스(`newsType`이 `REPORT`)만 삭제할 수 있다. 요청 본문은 없다.
+
+                    **성공 시** HTTP 200, `code` `"000"`, `data`는 `null`.
+
+                    **실패 응답** (`code`는 3자리 문자열)
+
+                    | HTTP | code | 상황 | 프론트 처리 |
+                    |---|---|---|---|
+                    | 200 | `"622"` | 제보자가 아니거나 공시 기반 뉴스 | 버튼 숨김 |
+                    | 200 | `"610"` | 뉴스가 없거나 발행되지 않음 (이미 삭제, 다른 리그·종목의 뉴스 포함) | 안내 후 목록으로 |
+                    | 200 | `"212"` | 이미 종료된 리그 (종료 시각 이후 포함) | 안내 후 리그 결과로 |
+                    | 200 | `"004"` | 리그에 입장하지 않은 회원 (리그가 없는 경우 포함) | 안내 후 홈으로 |
+                    | 401 | `"003"` | 로그인하지 않음 (세션 만료) | 카카오 로그인부터 다시 |
+                    """)
+    @PostMapping("/stocks/{stockId}/news/{newsId}/delete")
+    public Result<Void> delete(
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginMember loginMember,
+            @PathVariable long leagueId,
+            @PathVariable long stockId,
+            @PathVariable long newsId) {
+        reportService.deleteNews(loginMember.memberId(), leagueId, stockId, newsId);
+        return Result.success();
     }
 }

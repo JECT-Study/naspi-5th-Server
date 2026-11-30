@@ -14,6 +14,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class NewsTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 17, 10, 0);
+    private static final long REPORTER_PLAYER_ID = 70L;
 
     @Test
     @DisplayName("결과가 이미 반영된 뉴스에는 다시 결과를 반영할 수 없다 (발행된 뉴스는 바뀌지 않는다)")
@@ -131,7 +132,8 @@ class NewsTest {
     }
 
     private static Report report() {
-        Report report = Report.submit(3L, 11L, 70L, ReportBody.of("제보 본문"), 4, NOW);
+        Report report = Report.submit(3L, 11L, REPORTER_PLAYER_ID, ReportBody.of("제보 본문"), 4,
+                NOW);
         // 저장된 제보로만 뉴스를 만든다
         ReflectionTestUtils.setField(report, "id", 9L);
         return report;
@@ -144,12 +146,71 @@ class NewsTest {
     }
 
     @Test
-    @DisplayName("뉴스는 삭제·수정할 수 없고 이미지 없이 발행한다")
-    void noDeleteOrImage() {
+    @DisplayName("뉴스는 수정할 수 없고 이미지 없이 발행한다")
+    void noUpdateOrImage() {
         assertThat(News.class.getMethods())
                 .extracting(Method::getName)
-                .noneMatch(name -> name.startsWith("delete") || name.startsWith("set")
+                .noneMatch(name -> name.startsWith("set")
                         || name.toLowerCase().contains("image"));
+    }
+
+    @Test
+    @DisplayName("제보자는 자신의 제보로 발행된 뉴스를 삭제할 수 있고, 삭제한 뉴스는 DELETED가 된다")
+    void deleteReportNews() {
+        News news = publishedReportNews();
+
+        news.delete(REPORTER_PLAYER_ID, REPORTER_PLAYER_ID);
+
+        assertThat(news.getStatus()).isEqualTo(NewsStatus.DELETED);
+    }
+
+    @Test
+    @DisplayName("제보 기반 AI 뉴스는 제보자 본인만 삭제할 수 있다")
+    void deleteReportNewsByOther() {
+        News news = publishedReportNews();
+
+        assertBiz(() -> news.delete(REPORTER_PLAYER_ID, 71L), ErrorCode.NEWS_NOT_REPORTER);
+        assertThat(news.getStatus()).isEqualTo(NewsStatus.PUBLISHED);
+    }
+
+    @Test
+    @DisplayName("공시 기반 AI 뉴스는 삭제할 수 없다")
+    void deleteDisclosureNews() {
+        News news = News.requestFrom(disclosure(), NOW);
+        news.complete(new NewsGenerationResult.Generated("제목", "본문", NewsSentiment.POSITIVE,
+                "요약"), NOW);
+
+        assertBiz(() -> news.delete(null, 70L), ErrorCode.NEWS_NOT_REPORTER);
+        assertThat(news.getStatus()).isEqualTo(NewsStatus.PUBLISHED);
+    }
+
+    @Test
+    @DisplayName("발행되지 않았거나 이미 삭제한 제보 뉴스는 삭제할 수 없다")
+    void deleteNotPublished() {
+        final News pending = News.requestFromReport(report(), NOW);
+        News skipped = News.requestFromReport(report(), NOW);
+        skipped.complete(new ReportNewsGenerationResult.Skipped(), NOW);
+        News failed = News.requestFromReport(report(), NOW);
+        failed.complete(new ReportNewsGenerationResult.Failed("x"), NOW);
+        News deleted = publishedReportNews();
+        deleted.delete(REPORTER_PLAYER_ID, REPORTER_PLAYER_ID);
+
+        for (News news : new News[] {pending, skipped, failed, deleted}) {
+            assertBiz(() -> news.delete(REPORTER_PLAYER_ID, REPORTER_PLAYER_ID),
+                    ErrorCode.NEWS_NOT_FOUND);
+        }
+    }
+
+    private static News publishedReportNews() {
+        News news = News.requestFromReport(report(), NOW);
+        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
+                NewsSentiment.NEGATIVE), NOW);
+        return news;
+    }
+
+    private static void assertBiz(Runnable call, ErrorCode errorCode) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(NaspiBizException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(errorCode));
     }
 
     private static Disclosure disclosure() {

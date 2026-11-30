@@ -59,6 +59,9 @@ class NewsQueryServiceTest {
     private NewsQueryService queryService;
 
     @Autowired
+    private NewsCommentService commentService;
+
+    @Autowired
     private TestEntityManager entityManager;
 
     @MockitoBean
@@ -296,6 +299,23 @@ class NewsQueryServiceTest {
             assertBiz(() -> queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, id),
                     ErrorCode.NEWS_NOT_FOUND);
         }
+    }
+
+    @Test
+    @DisplayName("제보자가 삭제한 제보 뉴스와 그 댓글은 목록·상세·댓글에서 조회되지 않는다")
+    void deletedReportNewsHidden() {
+        long id = reportNews(LEAGUE_ID, STOCK_ID, new ReportNewsGenerationResult.Generated(
+                "종목A, 소식", "본문 제보자 철수", NewsSentiment.POSITIVE), PUBLISHED_AT);
+        comment(id, VIEWER_PLAYER_ID, "댓글");
+        entityManager.find(News.class, id).delete(VIEWER_PLAYER_ID, VIEWER_PLAYER_ID);
+        entityManager.flush();
+
+        assertThat(queryService.findByStock(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, null, 20)
+                .items()).isEmpty();
+        assertBiz(() -> queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, id),
+                ErrorCode.NEWS_NOT_FOUND);
+        assertBiz(() -> commentService.findByTarget(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, id),
+                ErrorCode.NEWS_NOT_FOUND);
     }
 
     /** 제보와 제보 뉴스를 만든다. result가 null이면 생성 중(PENDING)으로 둔다. */

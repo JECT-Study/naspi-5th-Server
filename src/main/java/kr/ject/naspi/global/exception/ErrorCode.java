@@ -234,7 +234,10 @@ public enum ErrorCode {
     REPORT_OWN_STOCK("620", "자신이 상장한 종목에는 제보할 수 없습니다."),
 
     /** 진행 중이 아닌 리그(대기실)에 제보를 작성하려는 경우. */
-    REPORT_LEAGUE_NOT_STARTED("621", "진행 중인 리그에서만 제보를 작성할 수 있습니다.");
+    REPORT_LEAGUE_NOT_STARTED("621", "진행 중인 리그에서만 제보를 작성할 수 있습니다."),
+
+    /** 제보자가 아닌 플레이어가 뉴스를 삭제하려 하거나, 삭제할 수 없는 공시 기반 뉴스를 삭제하려는 경우. */
+    NEWS_NOT_REPORTER("622", "제보자만 뉴스를 삭제할 수 있습니다.");
 
     private final String code;
     private final String message;
