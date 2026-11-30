@@ -30,6 +30,7 @@ import kr.ject.naspi.order.application.TradeExecuted;
 import kr.ject.naspi.websocket.api.WebSocketConfig;
 import kr.ject.naspi.websocket.api.response.stock.StockResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -159,8 +160,9 @@ class StockTopicTest {
                 StockTopic.class.getMethod("onTradeExecuted", TradeExecuted.class));
 
         assertThat(listeners).allSatisfy(method -> assertThat(
-                method.getAnnotation(Async.class).value()).isEqualTo(StockTopic.PUBLISH_EXECUTOR));
-        Method pool = WebSocketConfig.class.getMethod(StockTopic.PUBLISH_EXECUTOR);
+                method.getAnnotation(Async.class).value())
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME));
+        Method pool = WebSocketConfig.class.getMethod(TopicPublishExecutor.BEAN_NAME);
         assertThat(pool.isAnnotationPresent(Bean.class)).isTrue();
         assertThat(Executor.class).isAssignableFrom(pool.getReturnType());
     }

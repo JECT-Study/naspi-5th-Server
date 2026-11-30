@@ -26,6 +26,7 @@ import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse;
 import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse.Player;
 import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse.Stock;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -97,8 +98,8 @@ class LeagueDetailTopicTest {
         assertThat(listener.getAnnotation(TransactionalEventListener.class).phase())
                 .isEqualTo(TransactionPhase.AFTER_COMMIT);
         assertThat(listener.getAnnotation(Async.class).value())
-                .isEqualTo(LeagueDetailTopic.PUBLISH_EXECUTOR);
-        Method pool = WebSocketConfig.class.getMethod(LeagueDetailTopic.PUBLISH_EXECUTOR);
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME);
+        Method pool = WebSocketConfig.class.getMethod(TopicPublishExecutor.BEAN_NAME);
         assertThat(pool.isAnnotationPresent(Bean.class)).isTrue();
         assertThat(Executor.class).isAssignableFrom(pool.getReturnType());
     }

@@ -11,6 +11,7 @@ import kr.ject.naspi.league.application.TradingDayChanged;
 import kr.ject.naspi.order.application.TradeExecuted;
 import kr.ject.naspi.websocket.api.response.alert.AlertResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import lombok.RequiredArgsConstructor;
@@ -49,9 +50,6 @@ public class AlertTopic {
     static final Pattern DESTINATION =
             Pattern.compile("^/topic/leagues/(\\d+)/players/(\\d+)/alerts$");
 
-    /** 발행을 실행할 웹소켓 발행 스레드 풀 ({@code WebSocketConfig#topicTaskScheduler}). */
-    static final String PUBLISH_EXECUTOR = "topicTaskScheduler";
-
     private final TopicSubscriptions subscriptions;
     private final AlertMessageQuery alertMessageQuery;
     private final TopicMessagePublisher publisher;
@@ -62,7 +60,7 @@ public class AlertTopic {
      *
      * @param event 체결 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTradeExecuted(TradeExecuted event) {
         long restingPlayerId = event.restingPlayerId();
@@ -75,7 +73,7 @@ public class AlertTopic {
      *
      * @param event 거래일 전환 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTradingDayChanged(TradingDayChanged event) {
         publish("거래일 전환", event.leagueId(), playerId -> true,
@@ -87,7 +85,7 @@ public class AlertTopic {
      *
      * @param event 뉴스 생성 결과 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onNewsGenerationCompleted(NewsGenerationCompleted event) {
         long authorPlayerId = event.authorPlayerId();

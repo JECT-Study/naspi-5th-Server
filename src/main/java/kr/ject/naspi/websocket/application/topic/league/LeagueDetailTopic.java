@@ -5,6 +5,7 @@ import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.market.application.StockListed;
 import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import lombok.RequiredArgsConstructor;
@@ -36,12 +37,6 @@ public class LeagueDetailTopic {
     /** 구독 경로. 리그에 입장한 회원만 구독. */
     static final Pattern DESTINATION = Pattern.compile("^/topic/leagues/(\\d+)/detail$");
 
-    /**
-     * 발행을 실행할 웹소켓 발행 스레드 풀 ({@code WebSocketConfig#topicTaskScheduler}).
-     * {@code AssetTopic.PUBLISH_EXECUTOR}와 같은 값.
-     */
-    static final String PUBLISH_EXECUTOR = "topicTaskScheduler";
-
     private final TopicSubscriptions subscriptions;
     private final LeagueDetailMessageQuery leagueDetailMessageQuery;
     private final TopicMessagePublisher publisher;
@@ -51,7 +46,7 @@ public class LeagueDetailTopic {
      *
      * @param event 종목 상장 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onStockListed(StockListed event) {
         publish("상장", event.leagueId());
