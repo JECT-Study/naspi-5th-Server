@@ -17,12 +17,15 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param tradingDay 원본 공시·제보를 작성한 거래일 번호 (1~7)
  * @param createdAt 뉴스 생성을 요청한 일시 (원본 공시·제보 작성 일시, KST)
  * @param publishedAt 발행 일시 (KST)
+ * @param reporterPlayerId 제보자 플레이어 ID. 공시 기반 뉴스면 null
+ * @param mine 조회한 플레이어가 제보자인지 (삭제 버튼 표시용). 공시 기반 뉴스면 항상 false
  * @param comments 댓글 수와 가장 먼저 등록된 댓글
  */
 public record NewsListItem(long newsId, long stockId, String stockName, NewsType newsType,
                            String title, String body,
                            NewsSentiment sentiment, int tradingDay, LocalDateTime createdAt,
-                           LocalDateTime publishedAt, CommentPreview comments)
+                           LocalDateTime publishedAt, Long reporterPlayerId, boolean mine,
+                           CommentPreview comments)
         implements FeedItem {
 
     @Override

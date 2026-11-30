@@ -1,5 +1,7 @@
 package kr.ject.naspi.contents.domain;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -22,4 +24,12 @@ public interface ReportRepository {
      * @return 제보
      */
     Optional<Report> findById(Long id);
+
+    /**
+     * 여러 제보를 ID로 한 번에 찾는다.
+     *
+     * @param ids 제보 ID 목록
+     * @return 찾은 제보 (순서 보장 없음), 없으면 빈 목록
+     */
+    List<Report> findAllByIdIn(Collection<Long> ids);
 }

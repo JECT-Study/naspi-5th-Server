@@ -22,6 +22,8 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param tradingDay 원본 공시를 작성한 거래일 번호 (1~7)
  * @param createdAt 뉴스 생성 요청 일시 (KST)
  * @param publishedAt 발행 일시 (KST)
+ * @param reporterPlayerId 제보자 플레이어 ID. 공시 기반 뉴스면 null
+ * @param mine 내가 제보한 뉴스인지 (삭제 버튼 표시용). 공시 기반 뉴스면 항상 false
  * @param commentCount 댓글 수
  * @param previewComment 미리보기 댓글 (가장 먼저 등록된 댓글). 없으면 null
  */
@@ -29,7 +31,8 @@ public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
                                    String stockName, NewsType newsType, String title,
                                    String body, NewsSentiment sentiment, int tradingDay,
                                    LocalDateTime createdAt, LocalDateTime publishedAt,
-                                   long commentCount, CommentResponse previewComment)
+                                   Long reporterPlayerId, boolean mine, long commentCount,
+                                   CommentResponse previewComment)
         implements FeedItemResponse {
 
     /**
@@ -42,7 +45,8 @@ public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
         return new NewsListItemResponse(item.type(), item.newsId(), item.stockId(),
                 item.stockName(), item.newsType(), item.title(), item.body(), item.sentiment(),
                 item.tradingDay(), item.createdAt(),
-                item.publishedAt(), item.comments().commentCount(),
+                item.publishedAt(), item.reporterPlayerId(), item.mine(),
+                item.comments().commentCount(),
                 CommentResponse.from(item.comments().previewComment()));
     }
 }

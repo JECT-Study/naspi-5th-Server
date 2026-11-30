@@ -54,6 +54,7 @@ class NewsQueryServiceTest {
     private static final long VIEWER_MEMBER_ID = 8L;
     private static final long OUTSIDER_MEMBER_ID = 9L;
     private static final long VIEWER_PLAYER_ID = 80L;
+    private static final long OTHER_REPORTER_PLAYER_ID = 81L;
 
     @Autowired
     private NewsQueryService queryService;
@@ -207,7 +208,7 @@ class NewsQueryServiceTest {
 
         assertThat(detail).usingRecursiveComparison().ignoringFields("comments")
                 .isEqualTo(new NewsDetail(id, STOCK_ID, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
-                        NewsSentiment.NEGATIVE, 2, NOW, PUBLISHED_AT, null,
+                        NewsSentiment.NEGATIVE, 2, NOW, PUBLISHED_AT, null, false, null,
                         new NewsDisclosure(disclosureId, "공시", "본문", NOW)));
         assertThat(detail.comments()).extracting(CommentItem::commentId)
                 .containsExactly(commentId);
@@ -282,6 +283,37 @@ class NewsQueryServiceTest {
         assertThat(detail.newsType()).isEqualTo(NewsType.REPORT);
         assertThat(detail.title()).isEqualTo("종목A, 소식");
         assertThat(detail.disclosure()).isNull();
+    }
+
+    @Test
+    @DisplayName("제보 뉴스는 제보자와 내가 제보한 뉴스인지를 함께 주고, 공시 뉴스는 제보자 없이 false로 준다")
+    void reporterAndMine() {
+        long disclosureNews = published(LEAGUE_ID, STOCK_ID, NewsSentiment.POSITIVE);
+        long mine = reportNews(LEAGUE_ID, STOCK_ID, new ReportNewsGenerationResult.Generated(
+                "종목A, 내 소식", "본문 제보자 철수", NewsSentiment.POSITIVE), PUBLISHED_AT);
+        Report othersReport = entityManager.persistAndFlush(Report.submit(LEAGUE_ID, STOCK_ID,
+                OTHER_REPORTER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
+        News othersNews = entityManager.persistAndFlush(News.requestFromReport(othersReport, NOW));
+        othersNews.complete(new ReportNewsGenerationResult.Generated("종목A, 남 소식",
+                "본문 제보자 영희", NewsSentiment.NEGATIVE), PUBLISHED_AT);
+        entityManager.flush();
+
+        NewsPage page = queryService.findByStock(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, null, 20);
+
+        assertThat(page.items())
+                .extracting(NewsListItem::newsId, NewsListItem::reporterPlayerId,
+                        NewsListItem::mine)
+                .containsExactlyInAnyOrder(tuple(disclosureNews, null, false),
+                        tuple(mine, VIEWER_PLAYER_ID, true),
+                        tuple(othersNews.getId(), OTHER_REPORTER_PLAYER_ID, false));
+        NewsDetail mineDetail = queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID,
+                mine);
+        assertThat(mineDetail.reporterPlayerId()).isEqualTo(VIEWER_PLAYER_ID);
+        assertThat(mineDetail.mine()).isTrue();
+        NewsDetail othersDetail = queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID,
+                othersNews.getId());
+        assertThat(othersDetail.reporterPlayerId()).isEqualTo(OTHER_REPORTER_PLAYER_ID);
+        assertThat(othersDetail.mine()).isFalse();
     }
 
     @Test

@@ -120,6 +120,8 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.data.tradingDay").value(2))
                 .andExpect(jsonPath("$.data.createdAt").exists())
                 .andExpect(jsonPath("$.data.publishedAt").exists())
+                .andExpect(jsonPath("$.data.reporterPlayerId").isEmpty())
+                .andExpect(jsonPath("$.data.mine").value(false))
                 .andExpect(jsonPath("$.data.commentCount").value(1))
                 .andExpect(jsonPath("$.data.previewComment").doesNotExist())
                 .andExpect(jsonPath("$.data.comments[0].authorName").value("나"))
@@ -127,6 +129,20 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.data.disclosure.disclosureId").value(20))
                 .andExpect(jsonPath("$.data.disclosure.title").value("공시 제목"))
                 .andExpect(jsonPath("$.data.disclosure.body").value("공시 본문"));
+    }
+
+    @Test
+    @DisplayName("제보 뉴스는 제보자 플레이어 ID와 내가 제보한 뉴스인지(삭제 버튼 표시용)를 준다")
+    void reportNewsReporter() throws Exception {
+        given(newsQueryService.getDetail(MEMBER_ID, 3L, 11L, 30L)).willReturn(new NewsDetail(
+                30L, 11L, NewsType.REPORT, "종목A, 소식", "본문 제보자 나", NewsSentiment.POSITIVE,
+                2, CREATED_AT, PUBLISHED_AT, 70L, true, List.of(), null));
+
+        mockMvc.perform(get(URL + "/30").with(loginMember()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.newsType").value("REPORT"))
+                .andExpect(jsonPath("$.data.reporterPlayerId").value(70))
+                .andExpect(jsonPath("$.data.mine").value(true));
     }
 
     @Test
@@ -207,13 +223,13 @@ class NewsControllerTest {
 
     private static NewsListItem item() {
         return new NewsListItem(30L, 11L, "종목A", NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, comments());
+                NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, null, false, comments());
     }
 
     private static NewsDetail newsDetail(NewsDisclosure disclosure) {
         return new NewsDetail(30L, 11L, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 2,
-                CREATED_AT, PUBLISHED_AT, List.of(comment()), disclosure);
+                CREATED_AT, PUBLISHED_AT, null, false, List.of(comment()), disclosure);
     }
 
     private static CommentPreview comments() {
