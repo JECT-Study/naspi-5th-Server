@@ -12,6 +12,8 @@ import kr.ject.naspi.contents.domain.DisclosureReactionType;
  * @param disclosureId 공시 ID
  * @param stockId 종목 ID
  * @param stockName 종목 이름
+ * @param stockColor 종목 프로필 색 번호 (1~10). 번호와 색의 매핑은 프론트가 맡는다. 색 배정 전에 상장된
+ *     기존 종목이면 null
  * @param title 제목
  * @param body 본문
  * @param tradingDay 작성한 거래일 번호 (1~7)
@@ -27,7 +29,7 @@ import kr.ject.naspi.contents.domain.DisclosureReactionType;
  * @param news 공시로 만든 AI 뉴스. 발행·생성 실패일 때만 있고, 생성 중·미생성이면 null
  */
 record DisclosureDetailResponse(long disclosureId, long stockId, String stockName,
-                                String title, String body,
+                                Integer stockColor, String title, String body,
                                 int tradingDay, LocalDateTime createdAt, long authorPlayerId,
                                 boolean mine, List<DisclosureImageResponse> images,
                                 long likeCount, long dislikeCount,
@@ -36,8 +38,8 @@ record DisclosureDetailResponse(long disclosureId, long stockId, String stockNam
 
     static DisclosureDetailResponse from(DisclosureDetail detail) {
         return new DisclosureDetailResponse(detail.disclosureId(), detail.stockId(),
-                detail.stockName(), detail.title(), detail.body(), detail.tradingDay(),
-                detail.createdAt(),
+                detail.stockName(), detail.stockColor(), detail.title(), detail.body(),
+                detail.tradingDay(), detail.createdAt(),
                 detail.authorPlayerId(), detail.mine(),
                 detail.images().stream().map(DisclosureImageResponse::from).toList(),
                 detail.reaction().likeCount(), detail.reaction().dislikeCount(),

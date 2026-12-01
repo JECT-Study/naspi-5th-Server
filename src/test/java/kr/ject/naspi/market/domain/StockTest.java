@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class StockTest {
 
     private static Stock newStock() {
-        return Stock.list(1L, 10L, StockName.of("나스피"), StockDescription.of("소개"));
+        return Stock.list(1L, 10L, StockName.of("나스피"), StockDescription.of("소개"), 1);
     }
 
     @Test
@@ -66,5 +66,19 @@ class StockTest {
         assertThatThrownBy(() -> stock.applyTrade(-100L))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(stock.getCurrentPrice()).isEqualTo(10_000L);
+    }
+
+    @Test
+    @DisplayName("종목 색 번호는 1~10만 허용한다")
+    void listColorOutOfRange() {
+        assertThatThrownBy(() -> listWithColor(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> listWithColor(11)).isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(listWithColor(1).getColor()).isEqualTo(1);
+        assertThat(listWithColor(10).getColor()).isEqualTo(10);
+    }
+
+    private static Stock listWithColor(int color) {
+        return Stock.list(1L, 10L, StockName.of("나스피"), StockDescription.of("소개"), color);
     }
 }

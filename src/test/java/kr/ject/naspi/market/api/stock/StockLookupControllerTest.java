@@ -52,8 +52,8 @@ class StockLookupControllerTest {
     @DisplayName("로그인한 회원은 리그 종목의 이름과 소개, 본인 종목 여부를 조회한다")
     void findAll() throws Exception {
         given(leagueStockLookupService.findAll(MEMBER_ID, 3L)).willReturn(List.of(
-                new MemberStock(11L, "철수전자", "성실함", "철수", true, quote()),
-                new MemberStock(12L, "영희물산", "꾸준함", null, false, null)));
+                new MemberStock(11L, "철수전자", "성실함", 1, "철수", true, quote()),
+                new MemberStock(12L, "영희물산", "꾸준함", 2, null, false, null)));
 
         mockMvc.perform(get(URL).with(loginMember()))
                 .andExpect(status().isOk())
@@ -64,14 +64,17 @@ class StockLookupControllerTest {
                 .andExpect(jsonPath("$.data[0].description").value("성실함"))
                 .andExpect(jsonPath("$.data[0].listerName").value("철수"))
                 .andExpect(jsonPath("$.data[0].mine").value(true))
-                .andExpect(jsonPath("$.data[1].mine").value(false));
+                .andExpect(jsonPath("$.data[0].stockColor").value(1))
+                .andExpect(jsonPath("$.data[1].mine").value(false))
+                .andExpect(jsonPath("$.data[1].stockColor").value(2));
     }
 
     @Test
     @DisplayName("종목 목록·상세는 현재가, 기준가, 상·하한가, 등락액, 등락률, 거래량을 포함한다")
     void quoteFields() throws Exception {
         given(leagueStockLookupService.findAll(MEMBER_ID, 3L))
-                .willReturn(List.of(new MemberStock(11L, "철수전자", "성실함", "철수", true, quote())));
+                .willReturn(List.of(
+                        new MemberStock(11L, "철수전자", "성실함", 3, "철수", true, quote())));
 
         mockMvc.perform(get(URL).with(loginMember()))
                 .andExpect(jsonPath("$.data[0].currentPrice").value(12_500))
@@ -89,7 +92,7 @@ class StockLookupControllerTest {
     @DisplayName("대기실의 종목은 시세 필드가 null이다")
     void waitingRoomNullQuote() throws Exception {
         given(leagueStockLookupService.findOne(MEMBER_ID, 3L, 12L))
-                .willReturn(new MemberStock(12L, "영희물산", "꾸준함", "영희", false, null));
+                .willReturn(new MemberStock(12L, "영희물산", "꾸준함", 4, "영희", false, null));
 
         mockMvc.perform(get(URL + "/12").with(loginMember()))
                 .andExpect(jsonPath("$.data.currentPrice").value((Object) null))
@@ -116,14 +119,25 @@ class StockLookupControllerTest {
     @DisplayName("로그인한 회원은 종목 하나의 이름과 소개를 조회한다")
     void findOne() throws Exception {
         given(leagueStockLookupService.findOne(MEMBER_ID, 3L, 11L))
-                .willReturn(new MemberStock(11L, "철수전자", "성실함", "철수", true, quote()));
+                .willReturn(new MemberStock(11L, "철수전자", "성실함", 5, "철수", true, quote()));
 
         mockMvc.perform(get(URL + "/11").with(loginMember()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("000"))
                 .andExpect(jsonPath("$.data.stockId").value(11))
                 .andExpect(jsonPath("$.data.name").value("철수전자"))
+                .andExpect(jsonPath("$.data.stockColor").value(5))
                 .andExpect(jsonPath("$.data.mine").value(true));
+    }
+
+    @Test
+    @DisplayName("색 배정 전에 상장된 기존 종목은 종목 색 번호가 null이다")
+    void stockColorNullForLegacyStock() throws Exception {
+        given(leagueStockLookupService.findOne(MEMBER_ID, 3L, 13L))
+                .willReturn(new MemberStock(13L, "옛종목", "소개", null, "민수", false, null));
+
+        mockMvc.perform(get(URL + "/13").with(loginMember()))
+                .andExpect(jsonPath("$.data.stockColor").value((Object) null));
     }
 
     @Test

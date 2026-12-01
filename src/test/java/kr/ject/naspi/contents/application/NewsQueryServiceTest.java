@@ -70,8 +70,8 @@ class NewsQueryServiceTest {
     @BeforeEach
     void setUp() {
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
-                new LeagueStock(STOCK_ID, "종목A", "소개", 70L, null),
-                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 71L, null)));
+                new LeagueStock(STOCK_ID, "종목A", "소개", 1, 70L, null),
+                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 2, 71L, null)));
         given(leagueQueryService.requireAccessiblePlayer(VIEWER_MEMBER_ID, LEAGUE_ID))
                 .willReturn(VIEWER_PLAYER_ID);
         given(leagueQueryService.requireAccessiblePlayer(OUTSIDER_MEMBER_ID, LEAGUE_ID))
@@ -91,6 +91,8 @@ class NewsQueryServiceTest {
                 .containsExactly(NewsSentiment.POSITIVE, NewsSentiment.NEGATIVE);
         assertThat(page1.items()).extracting(NewsListItem::stockName)
                 .containsOnly("종목A");
+        assertThat(page1.items()).extracting(NewsListItem::stockColor)
+                .containsOnly(1);
         assertThat(page1.items()).extracting(NewsListItem::newsType)
                 .containsOnly(NewsType.DISCLOSURE);
         assertThat(page1.nextCursor()).isNotNull();

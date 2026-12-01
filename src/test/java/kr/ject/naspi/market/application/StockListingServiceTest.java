@@ -6,16 +6,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.function.IntUnaryOperator;
+import java.util.random.RandomGenerator;
 import kr.ject.naspi.global.config.ClockConfig;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeagueApplicationTestConfig;
+import kr.ject.naspi.league.application.LeagueQueryService;
+import kr.ject.naspi.league.application.LeagueService;
 import kr.ject.naspi.league.domain.InviteCode;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueName;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.market.domain.Stock;
+import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
 import kr.ject.naspi.market.domain.StockRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -52,6 +58,15 @@ class StockListingServiceTest {
 
     @Autowired
     private TestEntityManager entityManager;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    private LeagueService leagueService;
+
+    @Autowired
+    private LeagueQueryService leagueQueryService;
 
     private int inviteSequence = 1;
 
@@ -286,5 +301,97 @@ class StockListingServiceTest {
         service.listHostStock(LEAGUE_ID, 11L, "나스피", "소개");
 
         assertThat(stockRepository.findAllByLeagueId(LEAGUE_ID)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("상장 시 1~10 중 하나의 색이 배정된다")
+    void listAssignsColor() {
+        League league = waitingRoom(NOW.minusDays(1));
+        enter(league, 10L);
+
+        long stockId = service.list(league.getId(), 10L, "나스피", "소개");
+
+        assertThat(entityManager.find(Stock.class, stockId).getColor()).isBetween(1, 10);
+    }
+
+    @Test
+    @DisplayName("리그 생성 중 방장 종목도 상장 시 색이 배정된다")
+    void listHostStockAssignsColor() {
+        League league = waitingRoom(NOW.minusDays(1));
+        Player host = enter(league, 10L);
+
+        long stockId = service.listHostStock(league.getId(), host.getId(), "나스피", "소개");
+
+        assertThat(entityManager.find(Stock.class, stockId).getColor()).isBetween(1, 10);
+    }
+
+    @Test
+    @DisplayName("같은 리그에서 앞서 상장한 종목의 색은 다시 배정하지 않는다")
+    void listSkipsUsedColors() {
+        StockListingService firstUnused = serviceWith(bound -> 0);
+        for (long player = 1; player <= 3; player++) {
+            firstUnused.listHostStock(LEAGUE_ID, player, "종목" + player, "소개");
+        }
+        for (long player = 4; player <= 9; player++) {
+            service.listHostStock(LEAGUE_ID, player, "종목" + player, "소개");
+        }
+        entityManager.flush();
+
+        assertThat(stockRepository.findAllByLeagueId(LEAGUE_ID))
+                .extracting(Stock::getColor)
+                .contains(1, 2, 3)
+                .doesNotHaveDuplicates();
+        long lastStockId = service.listHostStock(LEAGUE_ID, 10L, "종목10", "소개");
+        assertThat(stockRepository.findAllByLeagueId(LEAGUE_ID))
+                .extracting(Stock::getColor)
+                .containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+        assertThat(entityManager.find(Stock.class, lastStockId).getColor()).isBetween(1, 10);
+    }
+
+    @Test
+    @DisplayName("다른 리그의 종목 색은 배정에 영향을 주지 않는다")
+    void listOtherLeagueColorIndependent() {
+        for (int color = 1; color <= 9; color++) {
+            entityManager.persist(Stock.list(2L, 100L + color, StockName.of("다른" + color),
+                    StockDescription.of("소개"), color));
+        }
+        entityManager.flush();
+
+        long stockId = serviceWith(bound -> 0).listHostStock(LEAGUE_ID, 10L, "나스피", "소개");
+
+        assertThat(entityManager.find(Stock.class, stockId).getColor()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("대기실 퇴장으로 종목이 삭제되면 그 색을 같은 리그에서 다시 배정할 수 있다")
+    void delistReleasesColor() {
+        StockListingService firstUnused = serviceWith(bound -> 0);
+        for (long player = 1; player <= 9; player++) {
+            firstUnused.listHostStock(LEAGUE_ID, player, "종목" + player, "소개");
+        }
+        // 플레이어 4의 종목이 색 4를 쓰고 있다. 남은 색은 10뿐이다.
+        service.delist(LEAGUE_ID, 4L);
+        entityManager.flush();
+
+        long stockId = firstUnused.listHostStock(LEAGUE_ID, 10L, "새종목", "소개");
+
+        assertThat(entityManager.find(Stock.class, stockId).getColor()).isEqualTo(4);
+    }
+
+    /** {@code nextInt(bound)}가 정해진 값을 돌려주는 난수로 만든 서비스. */
+    private StockListingService serviceWith(IntUnaryOperator index) {
+        RandomGenerator random = new RandomGenerator() {
+            @Override
+            public long nextLong() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public int nextInt(int bound) {
+                return index.applyAsInt(bound);
+            }
+        };
+        return new StockListingService(stockRepository, eventPublisher, leagueService,
+                leagueQueryService, random);
     }
 }

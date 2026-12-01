@@ -45,9 +45,11 @@ public class StockLookupController {
                     - 해당 리그에 입장한 회원(대기자 포함)만 조회할 수 있다.
 
                     **성공 시** HTTP 200, `code` `"000"`, `data`에 종목 배열 \
-                    (`stockId`, `name`, `description`, `listerName`, `mine`, 시세 필드). \
+                    (`stockId`, `name`, `description`, `stockColor`, `listerName`, `mine`, 시세 필드). \
                     `mine`이 `true`인 항목이 로그인한 회원 본인의 종목이다 \
                     ("내 종목"/"친구 종목" 구분, 소개 수정 아이콘 노출에 쓴다). \
+                    `stockColor`는 종목 프로필 색 번호(1~10)이고 번호와 색의 매핑은 프론트가 맡는다. \
+                    색 배정 전에 상장된 기존 종목이면 `null`이다. \
                     `listerName`은 상장자 이름이고, 시작된 리그에서 탈퇴한 상장자면 `"탈퇴한 사용자"`다. 종목 이름·소개는 탈퇴 후에도 그대로다. \
                     상장된 종목이 없으면 빈 배열.
                     시세 필드는 `currentPrice`(현재가), `basePrice`(기준가: 직전 거래일 종가, 첫 거래일은 시초가), \
@@ -94,8 +96,10 @@ public class StockLookupController {
                     - 해당 리그에 입장한 회원(대기자 포함)만 조회할 수 있다.
 
                     **성공 시** HTTP 200, `code` `"000"`, `data`에 종목 \
-                    (`stockId`, `name`, `description`, `listerName`, `mine`, 시세 필드). \
+                    (`stockId`, `name`, `description`, `stockColor`, `listerName`, `mine`, 시세 필드). \
                     `mine`이 `true`이면 로그인한 회원 본인의 종목이다 (소개 수정 아이콘 노출에 쓴다). \
+                    `stockColor`는 종목 프로필 색 번호(1~10)이고 번호와 색의 매핑은 프론트가 맡는다. \
+                    색 배정 전에 상장된 기존 종목이면 `null`이다. \
                     `listerName`은 상장자 이름이고, 시작된 리그에서 탈퇴한 상장자면 `"탈퇴한 사용자"`다. 종목 이름·소개는 탈퇴 후에도 그대로다.
                     시세 필드는 `currentPrice`(현재가), `basePrice`(기준가: 직전 거래일 종가, 첫 거래일은 시초가), \
                     `upperLimitPrice`(상한가), `lowerLimitPrice`(하한가), `changeAmount`(기준가 대비 등락액), \

@@ -208,7 +208,8 @@ public class AssetQueryService {
     }
 
     private static HoldingAsset toHoldingAsset(HoldingValuation holding, LeagueStock stock) {
-        return new HoldingAsset(holding.stockId(), stock.name(), holding.treasuryStock(),
+        return new HoldingAsset(holding.stockId(), stock.name(), stock.color(),
+                holding.treasuryStock(),
                 holding.quantity(), holding.reservedQuantity(), holding.orderableQuantity(),
                 holding.evaluationPrice(), holding.averagePrice(), holding.valuation(),
                 holding.profit(), holding.returnRate());

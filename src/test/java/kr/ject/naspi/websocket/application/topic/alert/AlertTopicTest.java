@@ -222,7 +222,7 @@ class AlertTopicTest {
 
     private void listStock() {
         given(stockQueryService.findAllByLeagueId(LEAGUE)).willReturn(List.of(
-                new LeagueStock(STOCK, "진영전자", "소개", 30L, 10_500L)));
+                new LeagueStock(STOCK, "진영전자", "소개", 1, 30L, 10_500L)));
     }
 
     private void subscribe(long leagueId, long... playerIds) {

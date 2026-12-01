@@ -40,10 +40,17 @@ class FinalEvaluationPriceUseCaseTest {
 
     private long listerSeq = 9_000L;
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long stock(long leagueId) {
         listerSeq++;
         Stock stock = Stock.list(leagueId, listerSeq, StockName.of("종목" + listerSeq),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         return entityManager.persistAndFlush(stock).getId();
     }
 

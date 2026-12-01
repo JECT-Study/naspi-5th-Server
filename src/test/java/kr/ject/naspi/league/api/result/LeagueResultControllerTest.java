@@ -65,7 +65,8 @@ class LeagueResultControllerTest {
                 List.of(new ResultPlayer(9L, 1, "방장", false, 126_000_000L, 100_000_000L,
                                 26_000_000L, new BigDecimal("26.0"),
                                 new ListedStock(11L, "나스피"),
-                                List.of(new ResultHolding(11L, "나스피", 2_500L, 26_000_000L))),
+                                List.of(new ResultHolding(11L, "나스피", 3, 2_500L,
+                                        26_000_000L))),
                         new ResultPlayer(10L, 2, "탈퇴한 사용자", true, 90_000_000L,
                                 90_000_000L, -10_000_000L, new BigDecimal("-10.0"),
                                 new ListedStock(12L, "손님전자"), List.of())),
@@ -82,6 +83,7 @@ class LeagueResultControllerTest {
                 .andExpect(jsonPath("$.data.stocks[0].stockId").value(11))
                 .andExpect(jsonPath("$.data.stocks[0].name").value("나스피"))
                 .andExpect(jsonPath("$.data.stocks[0].finalEvaluationPrice").value(10_400))
+                .andExpect(jsonPath("$.data.stocks[0].stockColor").doesNotExist())
                 .andExpect(jsonPath("$.data.players[0].playerId").value(9))
                 .andExpect(jsonPath("$.data.players[0].rank").value(1))
                 .andExpect(jsonPath("$.data.players[0].name").value("방장"))
@@ -92,8 +94,10 @@ class LeagueResultControllerTest {
                 .andExpect(jsonPath("$.data.players[0].returnRate").value(26.0))
                 .andExpect(jsonPath("$.data.players[0].stock.stockId").value(11))
                 .andExpect(jsonPath("$.data.players[0].stock.name").value("나스피"))
+                .andExpect(jsonPath("$.data.players[0].stock.stockColor").doesNotExist())
                 .andExpect(jsonPath("$.data.players[0].holdings[0].stockId").value(11))
                 .andExpect(jsonPath("$.data.players[0].holdings[0].stockName").value("나스피"))
+                .andExpect(jsonPath("$.data.players[0].holdings[0].stockColor").value(3))
                 .andExpect(jsonPath("$.data.players[0].holdings[0].quantity").value(2_500))
                 .andExpect(jsonPath("$.data.players[0].holdings[0].valuation").value(26_000_000))
                 .andExpect(jsonPath("$.data.players[1].name").value("탈퇴한 사용자"))

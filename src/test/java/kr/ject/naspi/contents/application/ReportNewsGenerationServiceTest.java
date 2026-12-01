@@ -80,8 +80,8 @@ class ReportNewsGenerationServiceTest {
     @BeforeEach
     void setUp() {
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
-                new LeagueStock(STOCK_ID - 1, "다른 종목", "소개", 69L, null),
-                new LeagueStock(STOCK_ID, "철수전자", "소개", 70L, null)));
+                new LeagueStock(STOCK_ID - 1, "다른 종목", "소개", 1, 69L, null),
+                new LeagueStock(STOCK_ID, "철수전자", "소개", 2, 70L, null)));
         given(leagueQueryService.getPlayerNames(LEAGUE_ID, List.of(REPORTER_PLAYER_ID)))
                 .willReturn(Map.of(REPORTER_PLAYER_ID, "영희"));
         given(imageStorage.signedUrl(anyString(), any()))

@@ -206,7 +206,7 @@ class LeagueEndConcurrencyTest {
             league.start(players, STARTED_AT);
             tradingDayRepository.saveAll(TradingDay.of(league.getId(), league.tradingSchedule()));
             Stock stock = Stock.list(league.getId(), players.get(0).getId(),
-                    StockName.of("가나다"), StockDescription.of("소개"));
+                    StockName.of("가나다"), StockDescription.of("소개"), 1);
             stock.open();
             entityManager.persist(stock);
             entityManager.flush();

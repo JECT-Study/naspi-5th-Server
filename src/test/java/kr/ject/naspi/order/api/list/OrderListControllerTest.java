@@ -56,7 +56,7 @@ class OrderListControllerTest {
     @DisplayName("status=pending은 대기 목록으로 번역하고 0인 수량은 null로 응답한다")
     void pending() throws Exception {
         given(orderQueryService.getOrders(MEMBER_ID, LEAGUE_ID, OrderListType.PENDING, null))
-                .willReturn(List.of(new OrderSummary(11L, 5L, "종목", OrderSide.SELL,
+                .willReturn(List.of(new OrderSummary(11L, 5L, "종목", 1, OrderSide.SELL,
                         OrderType.LIMIT, AT, 10, 11_000L, 3L, 7L, null, 11_000L, false)));
 
         mockMvc.perform(get(URL).param("status", "pending").with(loginMember()))
@@ -64,6 +64,7 @@ class OrderListControllerTest {
                 .andExpect(jsonPath("$.code").value("000"))
                 .andExpect(jsonPath("$.data.orders[0].orderId").value(11))
                 .andExpect(jsonPath("$.data.orders[0].stockName").value("종목"))
+                .andExpect(jsonPath("$.data.orders[0].stockColor").value(1))
                 .andExpect(jsonPath("$.data.orders[0].side").value("SELL"))
                 .andExpect(jsonPath("$.data.orders[0].type").value("LIMIT"))
                 .andExpect(jsonPath("$.data.orders[0].quantity").value(10))

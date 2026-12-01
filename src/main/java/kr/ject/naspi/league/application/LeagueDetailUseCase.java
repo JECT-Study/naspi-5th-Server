@@ -71,6 +71,6 @@ public class LeagueDetailUseCase {
         if (stock == null) {
             return null;
         }
-        return new PlayerStock(stock.stockId(), stock.name(), stock.description());
+        return new PlayerStock(stock.stockId(), stock.name(), stock.description(), stock.color());
     }
 }

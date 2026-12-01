@@ -261,7 +261,7 @@ class MemberWithdrawalOrderConcurrencyTest {
             Player lister = enterListed(id, 9_000_000L + sequence);
             league.start(List.of(first, second, lister), NOW);
             Stock stock = Stock.list(id, lister.getId(), StockName.of("종목"),
-                    StockDescription.of("소개"));
+                    StockDescription.of("소개"), 1);
             stock.open();
             entityManager.persist(stock);
             entityManager.flush();

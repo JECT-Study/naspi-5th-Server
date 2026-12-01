@@ -2,7 +2,9 @@ package kr.ject.naspi.contents.application;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.ject.naspi.contents.domain.Disclosure;
 import kr.ject.naspi.contents.domain.DisclosureRepository;
@@ -122,17 +124,21 @@ public class DisclosureQueryService {
         Map<Long, DisclosureReactionSummary> reactions =
                 reactionService.summarizeAll(ids, playerId);
         Map<Long, CommentPreview> comments = commentService.previews(leagueId, ids, playerId);
-        Map<Long, String> stockNames = stockQueryService.findAllByLeagueId(leagueId).stream()
-                .collect(Collectors.toMap(LeagueStock::stockId, LeagueStock::name));
+        Map<Long, LeagueStock> stocks = stockQueryService.findAllByLeagueId(leagueId).stream()
+                .collect(Collectors.toMap(LeagueStock::stockId, Function.identity()));
 
         return disclosures.stream()
-                .map(d -> new DisclosureListItem(d.getId(), d.getStockId(),
-                        stockNames.get(d.getStockId()),
-                        d.getTitle().getValue(), d.getBody().getValue(), d.getTradingDay(),
-                        d.getCreatedAt(), d.getAuthorPlayerId(),
-                        d.getAuthorPlayerId() == playerId,
-                        images.getOrDefault(d.getId(), List.of()),
-                        reactions.get(d.getId()), comments.get(d.getId())))
+                .map(d -> {
+                    LeagueStock stock = stocks.get(d.getStockId());
+                    return new DisclosureListItem(d.getId(), d.getStockId(),
+                            stock == null ? null : stock.name(),
+                            stock == null ? null : stock.color(),
+                            d.getTitle().getValue(), d.getBody().getValue(), d.getTradingDay(),
+                            d.getCreatedAt(), d.getAuthorPlayerId(),
+                            d.getAuthorPlayerId() == playerId,
+                            images.getOrDefault(d.getId(), List.of()),
+                            reactions.get(d.getId()), comments.get(d.getId()));
+                })
                 .toList();
     }
 
@@ -155,7 +161,10 @@ public class DisclosureQueryService {
                         && found.getStockId() == stockId)
                 .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.DISCLOSURE_NOT_FOUND));
-        return new DisclosureDetail(d.getId(), d.getStockId(), stockName(leagueId, stockId),
+        Optional<LeagueStock> stock = findStock(leagueId, stockId);
+        return new DisclosureDetail(d.getId(), d.getStockId(),
+                stock.map(LeagueStock::name).orElse(null),
+                stock.map(LeagueStock::color).orElse(null),
                 d.getTitle().getValue(), d.getBody().getValue(), d.getTradingDay(),
                 d.getCreatedAt(), d.getAuthorPlayerId(), d.getAuthorPlayerId() == playerId,
                 imageService.issueUrls(d.getId()),
@@ -167,12 +176,10 @@ public class DisclosureQueryService {
                         .orElse(null));
     }
 
-    private String stockName(long leagueId, long stockId) {
+    private Optional<LeagueStock> findStock(long leagueId, long stockId) {
         return stockQueryService.findAllByLeagueId(leagueId).stream()
                 .filter(stock -> stock.stockId() == stockId)
-                .map(LeagueStock::name)
-                .findFirst()
-                .orElse(null);
+                .findFirst();
     }
 
     /** 리그 참여자만 공시를 볼 수 있다. 종료 시각이 지난 리그는 결과 페이지 외에 접근할 수 없어 조회할 수 없다. */

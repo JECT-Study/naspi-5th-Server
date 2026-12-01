@@ -53,7 +53,7 @@ class MyAssetControllerTest {
         given(myAssetQueryService.getMyAsset(MEMBER_ID, 3L)).willReturn(new PlayerAsset(30L,
                 50_000_000, 1_000_000, 49_000_000, 52_500_000, 102_500_000, 2_500_000,
                 new BigDecimal("2.5"),
-                List.of(new HoldingAsset(11L, "나스피", true, 2_500, 0, 1_500, 12_000,
+                List.of(new HoldingAsset(11L, "나스피", 1, true, 2_500, 0, 1_500, 12_000,
                         10_000, 30_000_000, 5_000_000,
                         new BigDecimal("20.0")))));
 
@@ -67,6 +67,7 @@ class MyAssetControllerTest {
                 .andExpect(jsonPath("$.data.totalProfit").value(2_500_000))
                 .andExpect(jsonPath("$.data.totalReturnRate").value(2.5))
                 .andExpect(jsonPath("$.data.holdings[0].stockName").value("나스피"))
+                .andExpect(jsonPath("$.data.holdings[0].stockColor").value(1))
                 .andExpect(jsonPath("$.data.holdings[0].treasuryStock").value(true))
                 .andExpect(jsonPath("$.data.holdings[0].quantity").value(2_500))
                 .andExpect(jsonPath("$.data.holdings[0].averagePrice").value(10_000))

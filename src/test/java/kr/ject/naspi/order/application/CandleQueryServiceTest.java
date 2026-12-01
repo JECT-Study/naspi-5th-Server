@@ -202,7 +202,7 @@ class CandleQueryServiceTest {
         player.completeListing(STARTED_AT.minusHours(1));
         long playerId = entityManager.persistAndGetId(player, Long.class);
         long waitingStock = entityManager.persistAndGetId(Stock.list(waiting.getId(), playerId,
-                StockName.of("대기 종목"), StockDescription.of("소개")), Long.class);
+                StockName.of("대기 종목"), StockDescription.of("소개"), 10), Long.class);
         entityManager.flush();
         entityManager.clear();
 
@@ -279,9 +279,16 @@ class CandleQueryServiceTest {
                 .setParameter("s", stockId).setParameter("d", tradingDay).getSingleResult();
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long openStock(long listerPlayer, String name) {
         Stock stock = Stock.list(leagueId, listerPlayer, StockName.of(name),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         stock.open();
         long id = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(leagueId, id, 1, 10_000));

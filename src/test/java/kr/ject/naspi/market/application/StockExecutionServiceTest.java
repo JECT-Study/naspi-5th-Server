@@ -130,7 +130,7 @@ class StockExecutionServiceTest {
     }
 
     private Stock newStock() {
-        return Stock.list(LEAGUE_ID, 10L, StockName.of("가나다"), StockDescription.of("소개"));
+        return Stock.list(LEAGUE_ID, 10L, StockName.of("가나다"), StockDescription.of("소개"), 1);
     }
 
     private List<StockDailyPrice> dailyPrices(long stockId) {

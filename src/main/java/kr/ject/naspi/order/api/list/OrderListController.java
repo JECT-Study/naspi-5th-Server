@@ -53,6 +53,7 @@ class OrderListController {
                     **성공 시** HTTP 200, `code` `"000"`, `data.orders`에 주문 배열 (없으면 빈 배열). \
                     각 주문은 다음 값.
                     - `orderId`, `stockId`, `stockName`: 주문·종목 정보
+                    - `stockColor`: 종목 프로필 색 번호(1~10), 색 배정 전 기존 종목이면 `null`
                     - `side`: `BUY`(매수) / `SELL`(매도)
                     - `type`: `LIMIT`(지정가) / `MARKET`(시장가)
                     - `orderedAt`: 접수 일시

@@ -193,9 +193,16 @@ class AssetReservationServiceTest {
         return entityManager.persistAndGetId(account, Long.class);
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long listStock(long leagueId, long listerPlayerId) {
         Stock stock = Stock.list(leagueId, listerPlayerId, StockName.of("종목" + listerPlayerId),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         return entityManager.persistAndGetId(stock, Long.class);
     }
 
