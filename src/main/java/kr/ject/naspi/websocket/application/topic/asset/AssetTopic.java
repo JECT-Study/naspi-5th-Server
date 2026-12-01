@@ -14,6 +14,7 @@ import kr.ject.naspi.order.application.OrderPlaced;
 import kr.ject.naspi.order.application.TradeExecuted;
 import kr.ject.naspi.websocket.api.response.asset.AssetResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import lombok.RequiredArgsConstructor;
@@ -54,10 +55,6 @@ public class AssetTopic {
     static final Pattern DESTINATION =
             Pattern.compile("^/topic/leagues/(\\d+)/players/(\\d+)/assets$");
 
-    /** 발행을 실행할 웹소켓 발행 스레드 풀 ({@code WebSocketConfig#topicTaskScheduler}). */
-    // TODO: StockTopic.PUBLISH_EXECUTOR와 중복, 공통 상수로 합친다
-    static final String PUBLISH_EXECUTOR = "topicTaskScheduler";
-
     private final TopicSubscriptions subscriptions;
     private final AssetMessageQuery assetMessageQuery;
     private final TopicMessagePublisher publisher;
@@ -67,7 +64,7 @@ public class AssetTopic {
      *
      * @param event 현재가 변경 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @EventListener
     public void onCurrentPricesChanged(CurrentPricesChanged event) {
         event.leagueIds().stream()
@@ -80,7 +77,7 @@ public class AssetTopic {
      *
      * @param event 체결 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTradeExecuted(TradeExecuted event) {
         publish("체결", event.leagueId(),
@@ -92,7 +89,7 @@ public class AssetTopic {
      *
      * @param event 주문 접수 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onOrderPlaced(OrderPlaced event) {
         publish("주문 접수", event.leagueId(), List.of(event.playerId()));
@@ -103,7 +100,7 @@ public class AssetTopic {
      *
      * @param event 주문 종료 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onOrderCanceled(OrderCanceled event) {
         publish("주문 종료(" + event.reason() + ")", event.leagueId(), List.of(event.playerId()));

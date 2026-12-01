@@ -112,14 +112,10 @@ naspi:
     scheduler-pool-size: 2
     # 주기 발행 토픽별 간격. 여기에 없는 토픽은 주기 발행하지 않는다 (이벤트 발행만 사용)
     # 예) topics.ranking.interval: 10s
-    # TODO: 아래 토픽은 실제 발행 구현 전까지 더미 응답을 주기적으로 보낸다. 구현하면 주기를 조정하거나 지운다
     topics:
-      # 캔들 차트 (CandleChartTopic)
+      # 캔들 차트 (CandleChartTopic). 체결 때 발행하고, 체결이 없어도 봉 구간이 넘어가면 새 봉을 보내도록 주기 발행한다
       candles:
-        interval: 5s
-      # 알림 (AlertTopic)
-      alerts:
-        interval: 10s
+        interval: 1m
   # 카카오 어드민 키 API (KakaoAdminProperties). 회원 탈퇴 시 카카오 연결 끊기에 쓴다. 타임아웃은 기본값을 쓴다
   # 카카오 개발자 콘솔의 어드민 키 > 호출 허용 IP 에 서버 출구 IP 를 등록해야 한다 (미등록 시 -401)
   kakao:

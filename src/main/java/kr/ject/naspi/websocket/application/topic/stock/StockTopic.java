@@ -6,6 +6,7 @@ import kr.ject.naspi.market.application.CurrentPricesChanged;
 import kr.ject.naspi.order.application.TradeExecuted;
 import kr.ject.naspi.websocket.api.response.stock.StockResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import lombok.RequiredArgsConstructor;
@@ -40,12 +41,6 @@ public class StockTopic {
     /** 구독 경로. 리그에 입장한 회원만 구독. */
     static final Pattern DESTINATION = Pattern.compile("^/topic/leagues/(\\d+)/stocks$");
 
-    /**
-     * 발행을 실행할 웹소켓 발행 스레드 풀 ({@code WebSocketConfig#topicTaskScheduler}).
-     * {@code AssetTopic.PUBLISH_EXECUTOR}와 같은 값.
-     */
-    static final String PUBLISH_EXECUTOR = "topicTaskScheduler";
-
     private final TopicSubscriptions subscriptions;
     private final StockMessageQuery stockMessageQuery;
     private final TopicMessagePublisher publisher;
@@ -55,7 +50,7 @@ public class StockTopic {
      *
      * @param event 현재가 변경 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @EventListener
     public void onCurrentPricesChanged(CurrentPricesChanged event) {
         event.leagueIds().stream()
@@ -68,7 +63,7 @@ public class StockTopic {
      *
      * @param event 체결 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTradeExecuted(TradeExecuted event) {
         publish("체결", event.leagueId());

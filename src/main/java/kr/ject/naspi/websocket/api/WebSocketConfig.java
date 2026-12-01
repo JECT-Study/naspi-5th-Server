@@ -4,6 +4,7 @@ import java.util.List;
 import kr.ject.naspi.common.security.CorsProperties;
 import kr.ject.naspi.websocket.application.PeriodicTopic;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.application.TopicScheduler;
 import kr.ject.naspi.websocket.application.TopicSubscriptionAuthorizer;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
@@ -99,12 +100,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     }
 
     /**
-     * 웹소켓 발행 전용 스레드 풀. 주기 발행과 이벤트 리스너의 비동기 발행({@code @Async("topicTaskScheduler")})이
-     * 함께 쓴다. 다른 곳에서 {@link TaskScheduler}로 주입받지 않도록 후보에서 뺀다.
+     * 웹소켓 발행 전용 스레드 풀. 주기 발행과 이벤트 리스너의 비동기 발행
+     * ({@code @Async(TopicPublishExecutor.BEAN_NAME)})이 함께 쓴다. 다른 곳에서 {@link TaskScheduler}로 주입받지
+     * 않도록 후보에서 뺀다.
      *
      * @return 주기 발행 스케줄러
      */
-    @Bean(autowireCandidate = false)
+    @Bean(name = TopicPublishExecutor.BEAN_NAME, autowireCandidate = false)
     public ThreadPoolTaskScheduler topicTaskScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();  // Spring이 관리하는 스케줄러와 분리
         scheduler.setPoolSize(properties.schedulerPoolSize());              // 주기 발행 토픽이 많으면 늘린다

@@ -34,6 +34,7 @@ import kr.ject.naspi.order.domain.CancelReason;
 import kr.ject.naspi.websocket.api.WebSocketConfig;
 import kr.ject.naspi.websocket.api.response.asset.AssetResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -175,8 +176,9 @@ class AssetTopicTest {
                 AssetTopic.class.getMethod("onOrderCanceled", OrderCanceled.class));
 
         assertThat(listeners).allSatisfy(method -> assertThat(
-                method.getAnnotation(Async.class).value()).isEqualTo(AssetTopic.PUBLISH_EXECUTOR));
-        Method pool = WebSocketConfig.class.getMethod(AssetTopic.PUBLISH_EXECUTOR);
+                method.getAnnotation(Async.class).value())
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME));
+        Method pool = WebSocketConfig.class.getMethod(TopicPublishExecutor.BEAN_NAME);
         assertThat(pool.isAnnotationPresent(Bean.class)).isTrue();
         assertThat(Executor.class).isAssignableFrom(pool.getReturnType());
     }

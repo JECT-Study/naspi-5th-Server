@@ -33,6 +33,7 @@ import kr.ject.naspi.websocket.api.response.alert.AlertResponse;
 import kr.ject.naspi.websocket.api.response.alert.AlertType;
 import kr.ject.naspi.websocket.application.PeriodicTopic;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -148,7 +149,8 @@ class AlertTopicTest {
 
         assertThat(PeriodicTopic.class.isAssignableFrom(AlertTopic.class)).isFalse();
         assertThat(listeners).allSatisfy(method -> assertThat(
-                method.getAnnotation(Async.class).value()).isEqualTo(AlertTopic.PUBLISH_EXECUTOR));
+                method.getAnnotation(Async.class).value())
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME));
         assertThat(listeners).allSatisfy(method -> assertThat(
                 method.getAnnotation(TransactionalEventListener.class).phase())
                 .isEqualTo(TransactionPhase.AFTER_COMMIT));

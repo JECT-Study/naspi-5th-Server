@@ -43,10 +43,11 @@ class TopicResponseSpecTest {
                     Set.of("mine")),
             new Pair(LeagueDetailResponse.class, LeagueDetailResponse.class,
                     "kr.ject.naspi.league.api.lobby.LeagueDetailResponse", Set.of("asOf"),
-                    Set.of("players[].me")));
+                    Set.of("players[].me")),
+            new Pair(CandleChartResponse.class, CandleChartResponse.Candle.class,
+                    "kr.ject.naspi.order.api.candle.CandleResponse", Set.of(), Set.of()));
 
-    private static final Set<Class<?>> WITHOUT_REST =
-            Set.of(CandleChartResponse.class, AlertResponse.class);
+    private static final Set<Class<?>> WITHOUT_REST = Set.of(AlertResponse.class);
 
     @Test
     @DisplayName("토픽 메시지의 필드 이름·타입은 대응하는 REST 응답과 같다 (허용된 차이 제외)")
