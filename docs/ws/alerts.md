@@ -115,7 +115,7 @@ destination:/topic/leagues/1/players/12/alerts
 
 | **alertType** | **설명** | **message** | **url** |
 | --- | --- | --- | --- |
-| TRADE_EXECUTED | 대기 중이던 내 주문이 체결됨 | `{종목 이름} {매수\|매도} 주문이 체결됐어요.` | `/leagues/{leagueId}/stocks/{stockId}` |
+| TRADE_EXECUTED | 대기 중이던 내 주문이 체결됨 | `{종목 이름} {매수\|매도} 주문이 체결됐어요.` | `/leagues/{leagueId}/stocks/{stockId}/mine` |
 | ORDER_EXPIRED | 새 거래일이 시작되어 대기 중이던 내 주문이 만료됨 | `새 거래일이 시작돼 대기 중인 주문이 취소됐어요.` | `null` |
 | TRADING_DAY_CHANGED | 새 거래일이 시작됨 (만료된 내 주문 없음) | `새 거래일이 시작됐어요.` | `null` |
 | NEWS_PUBLISHED | 내 공시·제보로 AI 뉴스가 게시됨 | 제보: `제보를 바탕으로 뉴스가 게시되었어요.`<br>공시: `공시를 바탕으로 뉴스가 게시되었어요.` | `null` |
@@ -136,7 +136,7 @@ message-id:a1b2c3-0
   "payload": {
     "alertType": "TRADE_EXECUTED",
     "message": "진영전자 매도 주문이 체결됐어요.",
-    "url": "/leagues/1/stocks/3",
+    "url": "/leagues/1/stocks/3/mine",
     "newsType": null,
     "newsId": null
   },

@@ -10,7 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import kr.ject.naspi.common.text.TextLength;
@@ -37,9 +36,6 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class News {
-
-    /** 같은 뉴스를 다시 생성 요청할 수 있는 최소 간격. */
-    public static final Duration REGENERATION_INTERVAL = Duration.ofMinutes(1);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -189,19 +185,15 @@ public class News {
     /**
      * 실패한 뉴스의 수동 재생성을 요청한다. 생성 중 상태로 되돌린다.
      *
-     * <p>정책: 자동 재시도까지 실패(FAILED)한 뉴스만 다시 생성할 수 있다. 결정(CNT-07): 뉴스당 1분에 한 번만
-     * 요청할 수 있고, 직전 요청으로부터 정확히 1분이 지난 시각부터 허용한다.
+     * <p>정책: 자동 재시도까지 실패(FAILED)한 뉴스만 다시 생성할 수 있다. 생성 중(PENDING)인 뉴스는 다시
+     * 생성할 수 없다.
      *
      * @param now 요청 일시
-     * @throws NaspiBizException 실패한 뉴스가 아니거나, 직전 요청 후 1분이 지나지 않은 경우
+     * @throws NaspiBizException 실패한 뉴스가 아닌 경우 (생성 중 포함)
      */
     public void requestRegeneration(LocalDateTime now) {
         if (status != NewsStatus.FAILED) {
             throw new NaspiBizException(ErrorCode.NEWS_NOT_REGENERATABLE);
-        }
-        if (regenerationRequestedAt != null
-                && now.isBefore(regenerationRequestedAt.plus(REGENERATION_INTERVAL))) {
-            throw new NaspiBizException(ErrorCode.NEWS_REGENERATION_TOO_SOON);
         }
         this.status = NewsStatus.PENDING;
         this.regenerationRequestedAt = Objects.requireNonNull(now, "now");

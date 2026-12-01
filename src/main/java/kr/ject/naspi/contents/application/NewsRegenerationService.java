@@ -18,8 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 실패한 AI 뉴스의 수동 재생성 요청.
  *
  * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 공시 기반 AI 뉴스"): 자동 재시도까지 모두 실패하면
- * 공시 작성자가 수동으로 다시 생성할 수 있다. 공시가 삭제되지 않았고 리그가 진행 중일 때만 가능하다. 결정
- * (docs/issues/v1/contents.md CNT-07): 뉴스당 1분에 한 번만 요청할 수 있다.
+ * 공시 작성자가 수동으로 다시 생성할 수 있다. 공시가 삭제되지 않았고 리그가 진행 중일 때만 가능하며, 이미
+ * 생성 중인 뉴스는 다시 생성할 수 없다.
  *
  * <p>요청은 뉴스를 생성 중(PENDING)으로 되돌리고, 커밋 후 비동기로 {@link NewsGenerationService}가 생성한다
  * (자동 재시도 포함). 같은 뉴스의 동시 요청은 비관적 락으로 직렬화해 AI를 두 번 부르지 않는다.
@@ -66,7 +66,7 @@ public class NewsRegenerationService {
      * @param disclosureId 공시 ID
      * @return 재생성을 요청한 뉴스 (생성 중 상태)
      * @throws NaspiBizException 리그가 진행 중이 아니거나, 리그에 입장하지 않았거나, 공시가 없거나 삭제됐거나,
-     *         작성자가 아니거나, 뉴스가 없거나 실패한 뉴스가 아니거나, 1분 안에 다시 요청한 경우
+     *         작성자가 아니거나, 뉴스가 없거나, 실패한 뉴스가 아닌 경우 (생성 중 포함)
      */
     public RegeneratedNews regenerate(long memberId, long leagueId, long stockId,
                                       long disclosureId) {

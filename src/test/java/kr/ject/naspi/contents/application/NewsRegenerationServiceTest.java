@@ -98,8 +98,8 @@ class NewsRegenerationServiceTest {
     }
 
     @Test
-    @DisplayName("실패한 뉴스가 아니면 다시 생성할 수 없다")
-    void notFailed() {
+    @DisplayName("이미 생성 중인 뉴스는 다시 생성할 수 없다")
+    void inProgress() {
         Disclosure disclosure = disclosure();
         entityManager.persistAndFlush(News.requestFrom(disclosure, NOW));
 
@@ -146,17 +146,12 @@ class NewsRegenerationServiceTest {
     }
 
     @Test
-    @DisplayName("재생성 요청 후 1분이 지나지 않으면 다시 요청할 수 없다 (정확히 1분이면 허용)")
-    void tooSoon() {
+    @DisplayName("재생성 요청 간격 제한이 없어 직전 요청 직후에도 실패한 뉴스는 다시 생성할 수 있다")
+    void noInterval() {
         Disclosure disclosure = disclosure();
         News news = failedNews(disclosure);
-        // 시계는 NOW 고정이므로 직전 요청 시각을 과거로 둔다
-        ReflectionTestUtils.setField(news, "regenerationRequestedAt", NOW.minusSeconds(59));
+        ReflectionTestUtils.setField(news, "regenerationRequestedAt", NOW);
 
-        assertBiz(() -> service.regenerate(AUTHOR, LEAGUE_ID, STOCK_ID, disclosure.getId()),
-                ErrorCode.NEWS_REGENERATION_TOO_SOON);
-
-        ReflectionTestUtils.setField(news, "regenerationRequestedAt", NOW.minusSeconds(60));
         assertThat(service.regenerate(AUTHOR, LEAGUE_ID, STOCK_ID, disclosure.getId()).status())
                 .isEqualTo(NewsStatus.PENDING);
     }

@@ -47,7 +47,7 @@ class AlertMessageQuery {
      * 대기 주문 체결 알림을 만든다.
      *
      * @param event 체결 이벤트
-     * @return {@code {종목 이름} {매수|매도} 주문이 체결됐어요.}, 이동 경로는 종목 화면
+     * @return {@code {종목 이름} {매수|매도} 주문이 체결됐어요.}, 이동 경로는 종목의 내 주식 화면
      * @throws IllegalStateException 리그에 체결 종목이 없는 경우
      */
     public AlertResponse tradeExecuted(TradeExecuted event) {
@@ -58,9 +58,9 @@ class AlertMessageQuery {
                 .orElseThrow(() -> new IllegalStateException("리그에 체결 종목이 없습니다. leagueId="
                         + event.leagueId() + ", stockId=" + event.stockId()));
         String side = event.buyResting() ? "매수" : "매도";
+        String url = "/leagues/" + event.leagueId() + "/stocks/" + event.stockId() + "/mine";
         return new AlertResponse(AlertType.TRADE_EXECUTED,
-                stockName + " " + side + " 주문이 체결됐어요.",
-                "/leagues/" + event.leagueId() + "/stocks/" + event.stockId(), null, null);
+                stockName + " " + side + " 주문이 체결됐어요.", url, null, null);
     }
 
     /**
