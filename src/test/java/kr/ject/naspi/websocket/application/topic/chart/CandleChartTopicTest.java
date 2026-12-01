@@ -60,10 +60,10 @@ class CandleChartTopicTest {
     @BeforeEach
     void setUp() {
         given(stockQueryService.findAllByLeagueId(1L)).willReturn(List.of(
-                new LeagueStock(3L, "진영전자", "소개", 30L, 10_000L),
-                new LeagueStock(4L, "민영식품", "소개", 31L, 10_000L)));
+                new LeagueStock(3L, "진영전자", "소개", null, 30L, 10_000L),
+                new LeagueStock(4L, "민영식품", "소개", null, 31L, 10_000L)));
         given(stockQueryService.findAllByLeagueId(2L)).willReturn(List.of(
-                new LeagueStock(5L, "다른리그", "소개", 40L, 10_000L)));
+                new LeagueStock(5L, "다른리그", "소개", null, 40L, 10_000L)));
     }
 
     @Test

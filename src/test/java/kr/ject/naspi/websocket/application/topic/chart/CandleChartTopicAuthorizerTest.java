@@ -67,6 +67,6 @@ class CandleChartTopicAuthorizerTest {
     }
 
     private static LeagueStock stock(long stockId) {
-        return new LeagueStock(stockId, "종목", "소개", 30L, 10_000L);
+        return new LeagueStock(stockId, "종목", "소개", null, 30L, 10_000L);
     }
 }
