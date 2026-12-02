@@ -38,7 +38,7 @@
 - 현재 구현 대상 버전은 `docs/policies/CURRENT`에 적혀 있다 (`scripts/policy-version.sh`). 이하 `<ver>`.
 - 기능 구현 전에 [docs/policies/README.md](docs/policies/README.md)와 해당 모듈의 `docs/policies/<ver>/domain/{모듈}.md`를 읽는다.
 - 정책 원본은 `docs/policies/<ver>/policy.md` 하나다. 이전 버전 폴더는 동결되어 수정하지 않는다. `domain/*.md`는 여기서 생성되므로 직접 수정하지 않는다. 정책을 바꾸면 `policy.md`를 고친다. 커밋할 때 훅이 domain 파일을 자동 생성하고, 이슈 초안·ERD 영향 분석이 필요하면 커밋을 멈춘다 → `/sync-docs` 3~7단계 수행 후 `scripts/mark-docs-reviewed.sh`로 기록하고 다시 커밋한다.
-- `docs/policies/roadmap.md`는 현재 버전 이후 참고용이므로 구현하지 않는다 (매매봇, 일일 요약 뉴스 등). 새 버전 시작은 `/sync-docs new v<N>`.
+- `docs/policies/roadmap.md`는 현재 버전 이후 참고용이므로 구현하지 않는다 (유동성 봇 외 추가 매매봇, 일일 요약 뉴스 등). 새 버전 시작은 `/sync-docs new v<N>`.
 - 정책에 없거나 모호한 결정은 임의로 정하지 말고 질문한다.
 - 정책과 코드가 어긋나면 정책서가 기준이다. 정책 변경이 필요하면 코드보다 문서를 먼저 고치자고 제안한다.
 
@@ -54,6 +54,7 @@
 | `asset` | 현금·보유 주식, 예약/해제/정산, 초기 자산 배분, 자사주 최소 유지분 |
 | `order` | 주문 접수, 호가창, 매칭·체결, 미체결 만료/취소 |
 | `contents` | 공시, 공시 기반 AI 뉴스, 댓글, 호재/악재 반응 |
+| `bot` | 매매봇. 현재는 리그별 유동성 봇 1개 (초기 주문, 30분 주기 주문 갱신). 봇 종류가 늘어나면 이 모듈에 전략을 추가한다 |
 | `websocket` | 실시간 메시지 발행 (STOMP `/ws`, `/topic/**`). 도메인 이벤트·주기 조회 결과를 토픽으로 발행 |
 | `global` | 애플리케이션 전역 처리: 예외 (`ErrorCode`, `NaspiRuntimeException`, `NaspiBizException`, `GlobalExceptionHandler`) |
 | `common` | 여러 모듈이 공통으로 쓰는 코드: 응답 형식 (`Result`), 보안 설정 (`SecurityConfig`) |
@@ -76,12 +77,12 @@
 
 ### 경계 규칙
 
-- 의존 방향: `member ← league ← market ← asset ← order`, `contents → league, market`. 상위 모듈(화살표 왼쪽) 참조는 가능하고, 하위 모듈 참조(반대 방향 import)는 금지한다.
+- 의존 방향: `member ← league ← market ← asset ← order ← bot`, `contents → league, market`. 상위 모듈(화살표 왼쪽) 참조는 가능하고, 하위 모듈 참조(반대 방향 import)는 금지한다.
 - `application` 계층의 Service는 상위 모듈만 참조한다. 하위 모듈을 참조해야 하는 경우는 Service 대신 UseCase(`{module}/application/XxxUseCase`)로 작성하며, UseCase는 상위 모듈과 하위 모듈을 모두 참조할 수 있다.
 - `websocket`은 최상위 소비자다 (`websocket → 도메인 모듈`). 어떤 모듈도 `websocket`을 import하지 않는다. 도메인 이벤트를 듣고 각 모듈 `application`으로 조회해 발행한다. 내부 구조는 다른 모듈과 같은 `api/application/domain/infra`이고, 토픽별 구현은 `application/topic/{도메인}/`에 둔다. 새 토픽은 기존 코드 수정 없이 리스너·`PeriodicTopic`·`TopicSubscriptionAuthorizer` 빈 추가로 만든다. 현재 내장 브로커라 단일 서버 전제이며, 다중 서버 시 `TopicMessagePublisher`를 Redis Pub/Sub 구현으로 교체한다.
 - 다른 모듈의 `domain`/`infra`를 직접 참조하지 않고 해당 모듈의 `application` 서비스를 통해 접근한다.
 - 하위 모듈의 후속 처리가 필요한 흐름(리그 시작, 회원 탈퇴, 거래일 전환, 리그 종료)은 그 흐름을 시작하는 모듈의 UseCase가 하위 모듈 `application`을 직접 호출한다. 하위 모듈이 상위 모듈의 이벤트를 구독하는 방식(역방향 이벤트)은 쓰지 않는다. Spring 이벤트는 `websocket` 발행과 모듈 내부 비동기 처리에만 쓴다. 목록은 정책서 README 참고.
-- 자산(현금·주식)의 소유자는 `Member`가 아니라 리그 참여자(`Player`)다. 리그마다 자산이 분리되며, v2의 봇도 참여자로 추가된다.
+- 자산(현금·주식)의 소유자는 `Member`가 아니라 리그 참여자(`Player`)다. 리그마다 자산이 분리되며, 봇도 `Player`(유형 봇, 회원 없음)로 리그에 추가되어 자산을 가진다. 봇은 대기실·참여 인원·상장·순위·결과 공개 대상이 아니다.
 - `global`과 `common`에는 도메인 로직을 두지 않는다. 여러 모듈이 쓰는 도메인 개념은 소유 모듈에 두고 `application`을 통해 노출한다 (예: 거래일 계산은 `league`, 가격·호가 단위는 `market`).
 - 새 공통 코드를 어디에 둘지 애매하면 임의로 정하지 말고 질문한다.
 - 버전별 패키지(`v1`, `v2`)를 만들지 않는다.

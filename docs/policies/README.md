@@ -4,7 +4,7 @@
 
 기능을 구현하기 전에 현재 버전의 모듈 정책 파일을 확인한다.
 버전마다 폴더(`v1/`, `v2/` ...)에 정책서 전체본을 둔다. 이전 버전은 동결되어 수정하지 않으며, 새 버전은 `/sync-docs new v<N>`으로 시작한다.
-[roadmap.md](roadmap.md)는 이후 버전(매매봇, 추가 뉴스 유형 등)을 포함한 전체 기획 참고용이며 구현 대상이 아니다. 현재 버전과 roadmap이 다르면 현재 버전을 따른다.
+[roadmap.md](roadmap.md)는 이후 버전(유동성 봇 외 추가 매매봇, 추가 뉴스 유형 등)을 포함한 전체 기획 참고용이며 구현 대상이 아니다. 현재 버전과 roadmap이 다르면 현재 버전을 따른다.
 
 ## v1 모듈별 정책
 
@@ -19,11 +19,12 @@
 | `asset` | [v1/domain/asset.md](v1/domain/asset.md) | 초기 자산 배분, 주문 가능 자산·예약·정산, 자사주 최소 유지분 |
 | `order` | [v1/domain/order.md](v1/domain/order.md) | 지정가·시장가 주문, 체결 원칙, 자전거래 금지, 미체결 만료·취소 |
 | `contents` | [v1/domain/contents.md](v1/domain/contents.md) | 공시, 공시 기반 AI 뉴스, 댓글 |
+| `bot` | [v1/domain/bot.md](v1/domain/bot.md) | 유동성 봇 구성, 초기 주문, 주기 주문 갱신, 자전거래 예외 |
 
 ## 모듈 간 의존 방향
 
 ```
-member ← league ← market ← asset ← order
+member ← league ← market ← asset ← order ← bot
                      ↖ contents
 ```
 
@@ -33,7 +34,7 @@ member ← league ← market ← asset ← order
 
 | 흐름 | 시작 (UseCase) | 후속 처리 |
 |---|---|---|
-| 리그 시작 | league (`LeagueStartUseCase`) | asset: 초기 자산 배분 / market: 시초가 적용 |
+| 리그 시작 | league (`LeagueStartUseCase`) | league: 유동성 봇 플레이어 생성 / asset: 초기 자산 배분 (봇 포함) / market: 시초가 적용 / bot: 초기 주문 접수·예약 (거래 개시 전, BOT-01) |
 | 회원 탈퇴 | member (`MemberWithdrawalUseCase`) | league: 대기실 퇴장, 시작된 리그 플레이어에 탈퇴 일시 기록 / order: 미체결 주문 취소 (예약 해제 포함) → asset: 현금 폐기 (`AssetWithdrawalService`, 주문 취소 뒤 순서 보장) / market: 처리 없음 (상장 종목은 그대로 남아 계속 거래, MKT-09) |
 | 거래일 전환 (매일 09:00 KST) | league (`TradingDayChangeUseCase`) | market: 종가 확정·기준가 적용 / asset: 확정 종가로 총자산 집계 (AST-08) → league: 거래일별 자산 집계 저장 (LEA-18, 탈퇴자 포함) / order: 미체결 만료 |
 | 리그 종료 (매분 확인, 종료 시각 도달 리그) | league (`LeagueEndUseCase`) | league: 밀린 거래일 전환 보정 / market: 7일차 종가 확정 / order: 미체결 전체 취소 (예약 해제 포함) / market: 종료 평가 가격 (MKT-07) / asset: 총자산 집계 (AST-08) / league: 7일차 거래일별 자산 집계 저장 (LEA-18, 같은 집계 재사용, 탈퇴자 포함) / league: 결과 산정·스냅샷 저장 (LEA-13, 종료 전 탈퇴자 제외) → 종료 상태 전환·초대 코드 폐기 |

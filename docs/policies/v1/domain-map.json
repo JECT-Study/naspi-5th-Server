@@ -44,6 +44,13 @@
       "title": "공시·뉴스 정책 (v1)",
       "sections": ["공시", "뉴스 - 공시 기반 AI 뉴스", "뉴스 - 제보 기반 AI 뉴스", "뉴스 생성 알림", "댓글 (공통)"],
       "notes": []
+    },
+    {
+      "module": "bot",
+      "file": "bot.md",
+      "title": "유동성 봇 정책 (v1)",
+      "sections": ["구성 및 적용 범위", "거래 원칙"],
+      "notes": ["봇 초기 자산 배분은 [asset.md](asset.md#초기-자산-배분), 리그 시작 시 초기 주문은 [league.md](league.md#리그-시작-및-운영), 주문·체결 규칙은 [order.md](order.md) 참고"]
     }
   ],
   "replacements": [
