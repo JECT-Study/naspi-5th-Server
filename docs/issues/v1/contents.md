@@ -126,7 +126,7 @@
 - 결정: AI 모델 설정은 공시 기반 뉴스와 공유한다 (`naspi.ai.openrouter.model`)
 
 ### CNT-13 참여자는 다른 참여자의 종목에 제보를 작성하고, 제보가 저장되면 AI 뉴스가 생성된다
-- Jira: ND-119
+- Jira: ND-119, ND-139
 - 정책: [contents.md#뉴스---제보-기반-ai-뉴스](../../policies/v1/domain/contents.md#뉴스---제보-기반-ai-뉴스)
 - 선행: CNT-12, CNT-05, CNT-08, CNT-11
 - 내용: 제보 저장 후 공시와 같은 흐름으로 뉴스 생성 (저장 트랜잭션에서 `PENDING` 뉴스 저장 → 커밋 후 비동기 생성 → `PUBLISHED`·`SKIPPED`·`FAILED`)
@@ -146,7 +146,7 @@
 - 결정: 제보 원문 조회는 이번 범위가 아니다 (정책서 "별도로 정한다"). 뉴스 수동 재시도는 CNT-15, 제보 뉴스 삭제는 CNT-16
 
 ### CNT-15 제보자는 자동 재시도까지 실패한 제보 뉴스를 다시 생성 요청할 수 있다
-- Jira:
+- Jira: ND-133
 - 정책: [contents.md#뉴스---제보-기반-ai-뉴스](../../policies/v1/domain/contents.md#뉴스---제보-기반-ai-뉴스)
 - 선행: CNT-13, CNT-14
 - 완료 조건
@@ -158,7 +158,7 @@
   - 리그 상태 제한 (공시 수동 재생성 CNT-07처럼 진행 중인 리그만 허용할지)
 
 ### CNT-16 제보자는 자신의 제보 뉴스를 삭제할 수 있다
-- Jira:
+- Jira: ND-134
 - 정책: [contents.md#뉴스---제보-기반-ai-뉴스](../../policies/v1/domain/contents.md#뉴스---제보-기반-ai-뉴스)
 - 선행: CNT-13, CNT-09
 - 완료 조건
