@@ -253,6 +253,19 @@ class AssetValuationTest {
         assertThat(valuation.totalReturnRate()).isEqualTo(new BigDecimal(expected));
     }
 
+    @ParameterizedTest(name = "총자산 {0}원 → 총자산 수익률 {1}%")
+    @CsvSource({
+        "112345000, 12.3",
+        "112350000, 12.4",
+        "87650000, -12.4",
+        "87655000, -12.3",
+        "100000000, 0.0",
+    })
+    @DisplayName("총자산 수익률은 (총자산 − 1억 원) ÷ 1억 원 × 100을 소수점 둘째 자리에서 반올림하고, 음수는 절댓값 기준으로 반올림한다")
+    void totalReturnRateOfTotalAsset(long totalAsset, String expected) {
+        assertThat(AssetValuation.totalReturnRate(totalAsset)).isEqualTo(new BigDecimal(expected));
+    }
+
     @Test
     @DisplayName("보유 종목의 평가 가격이 없으면 평가할 수 없다")
     void missingPrice() {
