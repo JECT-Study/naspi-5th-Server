@@ -26,7 +26,7 @@ class TopicEnvelopeJsonTest {
     @DisplayName("WebSocket 메시지의 시각(발행 시각, 봉 시작 시각)은 REST와 같은 KST 일시 문자열로 내려준다")
     void writesTimesLikeRest() {
         CandleChartResponse candles = new CandleChartResponse("종목", List.of(new Series(
-                CandleInterval.MINUTE_10, List.of(new Candle(TIME, 1, 1, 1, 1, 0)))));
+                CandleInterval.MINUTE_10, List.of(new Candle(TIME, 1, 1, 1, 1, 0)))), TIME);
 
         String json = jsonMapper.writeValueAsString(new TopicEnvelope("T", candles, TIME));
 

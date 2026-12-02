@@ -1,5 +1,7 @@
 package kr.ject.naspi.websocket.application.topic.chart;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -64,6 +66,7 @@ public class CandleChartTopic implements PeriodicTopic {
     private final CandleQueryService candleQueryService;
     private final StockQueryService stockQueryService;
     private final TopicMessagePublisher publisher;
+    private final Clock clock;
 
     @Override
     public String name() {
@@ -117,6 +120,7 @@ public class CandleChartTopic implements PeriodicTopic {
      */
     private Optional<TopicMessage> message(String trigger, long leagueId, long stockId) {
         try {
+            LocalDateTime asOf = LocalDateTime.now(clock);
             List<Series> series = Arrays.stream(CandleInterval.values())
                     .map(interval -> new Series(interval, recentCandles(leagueId, stockId,
                             interval)))
@@ -127,7 +131,7 @@ public class CandleChartTopic implements PeriodicTopic {
             }
             return Optional.of(new TopicMessage(destination(leagueId, stockId),
                     CandleChartResponse.TYPE,
-                    new CandleChartResponse(stockName(leagueId, stockId), series)));
+                    new CandleChartResponse(stockName(leagueId, stockId), series, asOf)));
         } catch (NaspiBizException e) {
             // 리그·종목이 없어진 경우 등 데이터 불일치
             log.warn("캔들 발행 실패 (캔들 계산 불가): trigger={}, leagueId={}, stockId={}, code={}",

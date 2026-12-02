@@ -112,6 +112,7 @@ destination:/topic/leagues/1/stocks/1/candles
 | series[].candles[].lowPrice | Long | 저가 (원) | |
 | series[].candles[].closePrice | Long | 종가 (원) | 구간 마지막 체결가. 체결이 없으면 직전 봉 종가 |
 | series[].candles[].volume | Long | 거래량 (주) | 체결이 없으면 0 |
+| asOf | String | 값을 계산한 시각 (KST) | REST와 같은 일시 형식 |
 
 봉 시작 시각 기준 (KST)
 
@@ -157,7 +158,8 @@ message-id:a1b2c3-0
           { "startedAt": "2026-11-09T09:00:00", "openPrice": 10100, "highPrice": 10300, "lowPrice": 10000, "closePrice": 10200, "volume": 57 }
         ]
       }
-    ]
+    ],
+    "asOf": "2026-11-09T14:32:05.120456"
   },
   "publishedAt": "2026-11-09T14:32:05.123"
 }^@
@@ -166,7 +168,7 @@ message-id:a1b2c3-0
 ### 메시지 처리 방법
 
 - 메시지는 바뀐 부분이 아니라 **그 시점의 상태**를 담습니다. 이전 메시지와 비교해 변경분을 계산하지 않습니다.
-- 네트워크 상황에 따라 순서가 뒤바뀔 수 있으므로, `publishedAt`이 마지막으로 반영한 메시지보다 이른 메시지는 버립니다.
+- 네트워크 상황에 따라 순서가 뒤바뀔 수 있으므로, **`asOf`가 마지막으로 반영한 메시지보다 이른 메시지는 버립니다.** REST 응답에는 `asOf`가 없으므로 REST 값 다음에 오는 첫 메시지는 그대로 반영합니다.
 - 연결이 끊긴 동안의 메시지는 다시 받을 수 없습니다. (재)연결 직후에는 REST API로 현재 상태를 받고, 이후 메시지를 반영합니다.
 - 받은 캔들 2개를 `startedAt` 기준으로 차트 데이터에 합칩니다. 같은 `startedAt`의 캔들이 있으면 **덮어쓰고**, 없으면 **뒤에 추가**합니다.
 - 봉 구간이 넘어가도 위 합치기 규칙대로 처리하면 됩니다.
@@ -322,6 +324,7 @@ export type Candle = {
 type CandleChartPayload = {
   stockName: string;
   series: { interval: CandleInterval; candles: Candle[] }[];
+  asOf: string; // 계산 시각 (KST)
 };
 ```
 
@@ -350,9 +353,13 @@ export function useCandleChart(
 
   useEffect(() => {
     setCandles(initialCandles);
+    let lastAsOf = 0;
     return subscribeTopic<CandleChartPayload>(
       `/topic/leagues/${leagueId}/stocks/${stockId}/candles`,
       (payload) => {
+        const asOf = Date.parse(payload.asOf);
+        if (asOf < lastAsOf) return; // 늦게 도착한 이전 메시지는 버린다
+        lastAsOf = asOf;
         const series = payload.series.find((s) => s.interval === interval);
         if (series) setCandles((prev) => mergeCandles(prev, series.candles));
       },

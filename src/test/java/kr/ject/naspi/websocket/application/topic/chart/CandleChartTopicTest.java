@@ -10,7 +10,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -54,8 +56,11 @@ class CandleChartTopicTest {
     private final CandleQueryService candleQueryService = mock(CandleQueryService.class);
     private final StockQueryService stockQueryService = mock(StockQueryService.class);
     private final TopicMessagePublisher publisher = mock(TopicMessagePublisher.class);
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 9, 14, 32);
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private final Clock clock = Clock.fixed(NOW.atZone(KST).toInstant(), KST);
     private final CandleChartTopic topic = new CandleChartTopic(subscriptions, candleQueryService,
-            stockQueryService, publisher);
+            stockQueryService, publisher, clock);
 
     @BeforeEach
     void setUp() {
@@ -84,7 +89,7 @@ class CandleChartTopicTest {
     }
 
     @Test
-    @DisplayName("체결되면 해당 종목 구독자에게 봉 단위별 전체 캔들의 마지막 2개와 종목명을 발행한다")
+    @DisplayName("체결되면 해당 종목 구독자에게 봉 단위별 전체 캔들의 마지막 2개와 종목명, 계산 시각을 발행한다")
     void publishRecentCandlesOnTradeExecuted() {
         subscribe(1L, CANDLES);
         givenCandles(1L, 3L);
@@ -99,7 +104,7 @@ class CandleChartTopicTest {
                         new Series(CandleInterval.HOUR_1, List.of(
                                 new Candle(LocalDateTime.of(2026, 11, 9, 14, 0), 10_000, 10_300,
                                         9_900, 10_300, 9))),
-                        new Series(CandleInterval.DAY_1, List.of())))));
+                        new Series(CandleInterval.DAY_1, List.of())), NOW)));
     }
 
     @Test
