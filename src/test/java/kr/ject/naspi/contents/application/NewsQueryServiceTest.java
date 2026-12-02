@@ -3,6 +3,8 @@ package kr.ject.naspi.contents.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
 import java.time.Clock;
@@ -13,6 +15,8 @@ import kr.ject.naspi.contents.domain.CommentContent;
 import kr.ject.naspi.contents.domain.Disclosure;
 import kr.ject.naspi.contents.domain.DisclosureBody;
 import kr.ject.naspi.contents.domain.DisclosureTitle;
+import kr.ject.naspi.contents.domain.ImageFormat;
+import kr.ject.naspi.contents.domain.ImageStorage;
 import kr.ject.naspi.contents.domain.News;
 import kr.ject.naspi.contents.domain.NewsComment;
 import kr.ject.naspi.contents.domain.NewsGenerationResult;
@@ -20,6 +24,7 @@ import kr.ject.naspi.contents.domain.NewsSentiment;
 import kr.ject.naspi.contents.domain.NewsType;
 import kr.ject.naspi.contents.domain.Report;
 import kr.ject.naspi.contents.domain.ReportBody;
+import kr.ject.naspi.contents.domain.ReportImage;
 import kr.ject.naspi.contents.domain.ReportNewsGenerationResult;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
@@ -41,7 +46,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @ActiveProfiles("test")
 @DataJpaTest
-@Import({NewsQueryService.class, NewsCommentService.class, NewsQueryServiceTest.Config.class})
+@Import({NewsQueryService.class, NewsCommentService.class, ImageService.class,
+        NewsQueryServiceTest.Config.class})
 class NewsQueryServiceTest {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -71,6 +77,9 @@ class NewsQueryServiceTest {
     @MockitoBean
     private StockQueryService stockQueryService;
 
+    @MockitoBean
+    private ImageStorage imageStorage;
+
     @BeforeEach
     void setUp() {
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
@@ -80,6 +89,8 @@ class NewsQueryServiceTest {
                 .willReturn(VIEWER_PLAYER_ID);
         given(leagueQueryService.requireAccessiblePlayer(OUTSIDER_MEMBER_ID, LEAGUE_ID))
                 .willThrow(new NaspiBizException(ErrorCode.FORBIDDEN));
+        given(imageStorage.signedUrl(anyString(), any()))
+                .willAnswer(invocation -> "https://signed/" + invocation.getArgument(0));
     }
 
     @Test
@@ -208,7 +219,7 @@ class NewsQueryServiceTest {
 
         assertThat(detail).usingRecursiveComparison().ignoringFields("comments")
                 .isEqualTo(new NewsDetail(id, STOCK_ID, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
-                        NewsSentiment.NEGATIVE, 2, NOW, PUBLISHED_AT, null, false, null,
+                        NewsSentiment.NEGATIVE, 2, NOW, PUBLISHED_AT, null, false, List.of(), null,
                         new NewsDisclosure(disclosureId, "공시", "본문", NOW)));
         assertThat(detail.comments()).extracting(CommentItem::commentId)
                 .containsExactly(commentId);
@@ -348,6 +359,42 @@ class NewsQueryServiceTest {
                 ErrorCode.NEWS_NOT_FOUND);
         assertBiz(() -> commentService.findByTarget(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, id),
                 ErrorCode.NEWS_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("제보 뉴스는 제보 첨부 이미지를 첨부 순서대로 목록·상세에 함께 주고, 공시 뉴스와 이미지 없는 제보 뉴스는 빈 목록이다")
+    void reportNewsImages() {
+        long disclosureNews = published(LEAGUE_ID, STOCK_ID, NewsSentiment.POSITIVE);
+        long withImages = reportNews(LEAGUE_ID, STOCK_ID, new ReportNewsGenerationResult.Generated(
+                "종목A, 사진 소식", "본문 제보자 철수", NewsSentiment.POSITIVE), PUBLISHED_AT);
+        long reportId = entityManager.find(News.class, withImages).getReportId();
+        reportImage(reportId, 1, "k-second");
+        reportImage(reportId, 0, "k-first");
+        long withoutImages = reportNews(LEAGUE_ID, STOCK_ID,
+                new ReportNewsGenerationResult.Generated("종목A, 글 소식", "본문 제보자 철수",
+                        NewsSentiment.POSITIVE), PUBLISHED_AT);
+
+        NewsPage page = queryService.findByStock(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, null, 20);
+
+        assertThat(page.items()).extracting(NewsListItem::newsId,
+                        item -> item.images().stream().map(ImageUrl::signedUrl).toList())
+                .containsExactlyInAnyOrder(tuple(disclosureNews, List.of()),
+                        tuple(withImages, List.of("https://signed/k-first",
+                                "https://signed/k-second")),
+                        tuple(withoutImages, List.of()));
+        assertThat(queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, withImages)
+                .images()).extracting(ImageUrl::signedUrl, ImageUrl::expiresAt)
+                .containsExactly(tuple("https://signed/k-first", NOW.plusMinutes(5)),
+                        tuple("https://signed/k-second", NOW.plusMinutes(5)));
+        assertThat(queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, withoutImages)
+                .images()).isEmpty();
+        assertThat(queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, disclosureNews)
+                .images()).isEmpty();
+    }
+
+    private void reportImage(long reportId, int sortOrder, String objectKey) {
+        entityManager.persistAndFlush(ReportImage.attach(LEAGUE_ID, reportId, sortOrder,
+                objectKey, "a.png", ImageFormat.PNG, 9, NOW));
     }
 
     /** 제보와 제보 뉴스를 만든다. result가 null이면 생성 중(PENDING)으로 둔다. */

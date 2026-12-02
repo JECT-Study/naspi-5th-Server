@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import kr.ject.naspi.contents.domain.Image;
@@ -283,6 +284,34 @@ class ImageServiceTest {
         assertThat(imageService.issueReportUrls(REPORT_ID)).containsExactly(
                 new ImageUrl(11L, "https://signed/1", NOW.plusMinutes(5)),
                 new ImageUrl(12L, "https://signed/2", NOW.plusMinutes(5)));
+    }
+
+    @Test
+    @DisplayName("여러 제보의 이미지 서명 URL을 제보별 첨부 순서대로 발급하고, 빈 목록이면 조회하지 않는다")
+    void issueReportUrlsBatch() {
+        ReportImage first = reportImage(11L, 1L, 0, "k1");
+        ReportImage second = reportImage(12L, 1L, 1, "k2");
+        ReportImage other = reportImage(13L, 2L, 0, "k3");
+        given(reportImageRepository.findAllByReportIdInOrderByReportIdAscSortOrderAsc(
+                List.of(1L, 2L))).willReturn(List.of(first, second, other));
+        given(imageStorage.signedUrl(anyString(), eq(Duration.ofMinutes(5))))
+                .willAnswer(invocation -> "https://signed/" + invocation.getArgument(0));
+
+        assertThat(imageService.issueReportUrls(List.of(1L, 2L))).isEqualTo(Map.of(
+                1L, List.of(new ImageUrl(11L, "https://signed/k1", NOW.plusMinutes(5)),
+                        new ImageUrl(12L, "https://signed/k2", NOW.plusMinutes(5))),
+                2L, List.of(new ImageUrl(13L, "https://signed/k3", NOW.plusMinutes(5)))));
+        assertThat(imageService.issueReportUrls(List.<Long>of())).isEmpty();
+        then(reportImageRepository).should(times(1))
+                .findAllByReportIdInOrderByReportIdAscSortOrderAsc(any());
+    }
+
+    private static ReportImage reportImage(long id, long reportId, int sortOrder,
+                                           String objectKey) {
+        ReportImage image = ReportImage.attach(LEAGUE_ID, reportId, sortOrder, objectKey,
+                "a.png", ImageFormat.PNG, 9, NOW);
+        ReflectionTestUtils.setField(image, "id", id);
+        return image;
     }
 
     private static Image stored(long id, int sortOrder) {

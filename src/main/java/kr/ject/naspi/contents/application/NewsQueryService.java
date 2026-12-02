@@ -22,7 +22,8 @@ import org.springframework.stereotype.Service;
  *
  * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 공시 기반 AI 뉴스", "뉴스 - 제보 기반 AI 뉴스"): 뉴스는
  * 종목에 연결되고, 공시가 삭제돼도 발행된 뉴스는 유지된다. 제보 뉴스는 제보자만 삭제할 수 있으므로 제보자와 본인
- * 여부를 함께 준다. 발행(PUBLISHED)된 뉴스만 보이고(삭제한 뉴스 제외), 리그 참여자만 볼 수 있으며
+ * 여부를 함께 주고, 제보 첨부 이미지는 제보 뉴스와 함께 공개한다(목록·상세 모두).
+ * 발행(PUBLISHED)된 뉴스만 보이고(삭제한 뉴스 제외), 리그 참여자만 볼 수 있으며
  * 종료된 리그도 조회할 수 있다. 결정 (docs/issues/v1/contents.md CNT-08): 목록에는 댓글 수와 가장 먼저 등록된 댓글을,
  * 상세에는 댓글 전체를 주고, 원본 공시는 상세에만 준다. 삭제된 공시 원문은 조회할 수 없으므로
  * 원본 공시가 삭제됐으면 공시 없이 만든 뉴스처럼 비워 둔다.
@@ -42,6 +43,7 @@ public class NewsQueryService {
     private final DisclosureRepository disclosureRepository;
     private final StockQueryService stockQueryService;
     private final ReportRepository reportRepository;
+    private final ImageService imageService;
 
     /**
      * 뉴스 조회 서비스를 만든다.
@@ -52,18 +54,21 @@ public class NewsQueryService {
      * @param disclosureRepository 공시 저장소
      * @param stockQueryService 종목 이름 조회
      * @param reportRepository 제보 뉴스의 제보자 조회
+     * @param imageService 제보 이미지 서명 URL 발급
      */
     public NewsQueryService(NewsRepository newsRepository, NewsCommentService commentService,
                             LeagueQueryService leagueQueryService,
                             DisclosureRepository disclosureRepository,
                             StockQueryService stockQueryService,
-                            ReportRepository reportRepository) {
+                            ReportRepository reportRepository,
+                            ImageService imageService) {
         this.newsRepository = newsRepository;
         this.commentService = commentService;
         this.leagueQueryService = leagueQueryService;
         this.disclosureRepository = disclosureRepository;
         this.stockQueryService = stockQueryService;
         this.reportRepository = reportRepository;
+        this.imageService = imageService;
     }
 
     /**
@@ -108,6 +113,9 @@ public class NewsQueryService {
         Map<Long, String> stockNames = stockQueryService.findAllByLeagueId(leagueId).stream()
                 .collect(Collectors.toMap(LeagueStock::stockId, LeagueStock::name));
         Map<Long, Long> reporters = reporterPlayerIds(news);
+        // 이미지도 뉴스마다 따로 조회하지 않고 페이지의 제보 단위로 한 번에 읽는다
+        Map<Long, List<ImageUrl>> images = imageService.issueReportUrls(
+                news.stream().map(News::getReportId).filter(Objects::nonNull).toList());
 
         return news.stream()
                 .map(n -> {
@@ -116,7 +124,10 @@ public class NewsQueryService {
                             stockNames.get(n.getStockId()), n.getType(), n.getTitle(),
                             n.getBody(), n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
                             n.getPublishedAt(), reporterPlayerId,
-                            isMine(reporterPlayerId, playerId), comments.get(n.getId()));
+                            isMine(reporterPlayerId, playerId),
+                            n.getReportId() == null ? List.of()
+                                    : images.getOrDefault(n.getReportId(), List.of()),
+                            comments.get(n.getId()));
                 })
                 .toList();
     }
@@ -142,7 +153,7 @@ public class NewsQueryService {
     }
 
     /**
-     * 발행된 뉴스 상세를 조회한다. 원본 공시를 함께 준다.
+     * 발행된 뉴스 상세를 조회한다. 원본 공시(공시 기반)나 첨부 이미지(제보 기반)를 함께 준다.
      *
      * @param memberId 조회하는 회원 ID
      * @param leagueId 리그 ID
@@ -164,6 +175,8 @@ public class NewsQueryService {
         return new NewsDetail(n.getId(), n.getStockId(), n.getType(), n.getTitle(), n.getBody(),
                 n.getSentiment(), n.getTradingDay(), n.getCreatedAt(), n.getPublishedAt(),
                 reporterPlayerId, isMine(reporterPlayerId, playerId),
+                n.getReportId() == null ? List.of()
+                        : imageService.issueReportUrls(n.getReportId()),
                 commentService.findAll(leagueId, n.getId(), playerId),
                 findDisclosure(n));
     }

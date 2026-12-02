@@ -21,6 +21,7 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param publishedAt 발행 일시 (KST)
  * @param reporterPlayerId 제보자 플레이어 ID. 공시 기반 뉴스면 null
  * @param mine 내가 제보한 뉴스인지 (삭제 버튼 표시용). 공시 기반 뉴스면 항상 false
+ * @param images 제보 첨부 이미지 (첨부 순서). 공시 기반 뉴스이거나 이미지가 없으면 빈 목록
  * @param commentCount 댓글 수
  * @param comments 댓글 전체 (오래된 순). 댓글이 없으면 빈 목록
  * @param disclosure 원본 공시. 공시 없이 만든 뉴스이거나 공시가 삭제됐으면 null
@@ -28,14 +29,16 @@ import kr.ject.naspi.contents.domain.NewsType;
 record NewsDetailResponse(long newsId, long stockId, NewsType newsType, String title, String body,
                           NewsSentiment sentiment, int tradingDay, LocalDateTime createdAt,
                           LocalDateTime publishedAt, Long reporterPlayerId, boolean mine,
-                          long commentCount,
+                          List<NewsImageResponse> images, long commentCount,
                           List<CommentResponse> comments, NewsDisclosureResponse disclosure) {
 
     static NewsDetailResponse from(NewsDetail detail) {
         return new NewsDetailResponse(detail.newsId(), detail.stockId(), detail.newsType(),
                 detail.title(), detail.body(), detail.sentiment(), detail.tradingDay(),
                 detail.createdAt(), detail.publishedAt(), detail.reporterPlayerId(),
-                detail.mine(), detail.comments().size(),
+                detail.mine(),
+                detail.images().stream().map(NewsImageResponse::from).toList(),
+                detail.comments().size(),
                 detail.comments().stream().map(CommentResponse::from).toList(),
                 NewsDisclosureResponse.from(detail.disclosure()));
     }

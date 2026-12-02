@@ -1,6 +1,7 @@
 package kr.ject.naspi.contents.application;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import kr.ject.naspi.contents.domain.NewsSentiment;
 import kr.ject.naspi.contents.domain.NewsType;
 
@@ -19,13 +20,14 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param publishedAt 발행 일시 (KST)
  * @param reporterPlayerId 제보자 플레이어 ID. 공시 기반 뉴스면 null
  * @param mine 조회한 플레이어가 제보자인지 (삭제 버튼 표시용). 공시 기반 뉴스면 항상 false
+ * @param images 제보 첨부 이미지 서명 URL (첨부 순서). 공시 기반 뉴스이거나 이미지가 없으면 빈 목록
  * @param comments 댓글 수와 가장 먼저 등록된 댓글
  */
 public record NewsListItem(long newsId, long stockId, String stockName, NewsType newsType,
                            String title, String body,
                            NewsSentiment sentiment, int tradingDay, LocalDateTime createdAt,
                            LocalDateTime publishedAt, Long reporterPlayerId, boolean mine,
-                           CommentPreview comments)
+                           List<ImageUrl> images, CommentPreview comments)
         implements FeedItem {
 
     @Override

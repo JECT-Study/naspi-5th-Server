@@ -20,6 +20,7 @@ import kr.ject.naspi.common.security.LoginMember;
 import kr.ject.naspi.common.security.SecurityConfig;
 import kr.ject.naspi.contents.application.CommentItem;
 import kr.ject.naspi.contents.application.CommentPreview;
+import kr.ject.naspi.contents.application.ImageUrl;
 import kr.ject.naspi.contents.application.NewsDetail;
 import kr.ject.naspi.contents.application.NewsDisclosure;
 import kr.ject.naspi.contents.application.NewsListItem;
@@ -132,17 +133,22 @@ class NewsControllerTest {
     }
 
     @Test
-    @DisplayName("제보 뉴스는 제보자 플레이어 ID와 내가 제보한 뉴스인지(삭제 버튼 표시용)를 준다")
+    @DisplayName("제보 뉴스는 제보자 플레이어 ID, 내가 제보한 뉴스인지(삭제 버튼 표시용), 첨부 이미지 서명 URL을 준다")
     void reportNewsReporter() throws Exception {
         given(newsQueryService.getDetail(MEMBER_ID, 3L, 11L, 30L)).willReturn(new NewsDetail(
                 30L, 11L, NewsType.REPORT, "종목A, 소식", "본문 제보자 나", NewsSentiment.POSITIVE,
-                2, CREATED_AT, PUBLISHED_AT, 70L, true, List.of(), null));
+                2, CREATED_AT, PUBLISHED_AT, 70L, true,
+                List.of(new ImageUrl(5L, "https://signed/5", PUBLISHED_AT.plusMinutes(5))),
+                List.of(), null));
 
         mockMvc.perform(get(URL + "/30").with(loginMember()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.newsType").value("REPORT"))
                 .andExpect(jsonPath("$.data.reporterPlayerId").value(70))
-                .andExpect(jsonPath("$.data.mine").value(true));
+                .andExpect(jsonPath("$.data.mine").value(true))
+                .andExpect(jsonPath("$.data.images[0].imageId").value(5))
+                .andExpect(jsonPath("$.data.images[0].signedUrl").value("https://signed/5"))
+                .andExpect(jsonPath("$.data.images[0].expiresAt").exists());
     }
 
     @Test
@@ -223,13 +229,14 @@ class NewsControllerTest {
 
     private static NewsListItem item() {
         return new NewsListItem(30L, 11L, "종목A", NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, null, false, comments());
+                NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, null, false, List.of(),
+                comments());
     }
 
     private static NewsDetail newsDetail(NewsDisclosure disclosure) {
         return new NewsDetail(30L, 11L, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 2,
-                CREATED_AT, PUBLISHED_AT, null, false, List.of(comment()), disclosure);
+                CREATED_AT, PUBLISHED_AT, null, false, List.of(), List.of(comment()), disclosure);
     }
 
     private static CommentPreview comments() {
