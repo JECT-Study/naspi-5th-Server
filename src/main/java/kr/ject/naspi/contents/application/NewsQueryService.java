@@ -3,6 +3,7 @@ package kr.ject.naspi.contents.application;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.ject.naspi.contents.domain.DisclosureRepository;
 import kr.ject.naspi.contents.domain.News;
@@ -110,8 +111,8 @@ public class NewsQueryService {
 
         // 댓글은 뉴스마다 따로 조회하지 않고 페이지 단위로 한 번에 읽는다
         Map<Long, CommentPreview> comments = commentService.previews(leagueId, ids, playerId);
-        Map<Long, String> stockNames = stockQueryService.findAllByLeagueId(leagueId).stream()
-                .collect(Collectors.toMap(LeagueStock::stockId, LeagueStock::name));
+        Map<Long, LeagueStock> stocks = stockQueryService.findAllByLeagueId(leagueId).stream()
+                .collect(Collectors.toMap(LeagueStock::stockId, Function.identity()));
         Map<Long, Long> reporters = reporterPlayerIds(news);
         // 이미지도 뉴스마다 따로 조회하지 않고 페이지의 제보 단위로 한 번에 읽는다
         Map<Long, List<ImageUrl>> images = imageService.issueReportUrls(
@@ -119,9 +120,11 @@ public class NewsQueryService {
 
         return news.stream()
                 .map(n -> {
+                    LeagueStock stock = stocks.get(n.getStockId());
                     Long reporterPlayerId = reporters.get(n.getId());
                     return new NewsListItem(n.getId(), n.getStockId(),
-                            stockNames.get(n.getStockId()), n.getType(), n.getTitle(),
+                            stock == null ? null : stock.name(),
+                            stock == null ? null : stock.color(), n.getType(), n.getTitle(),
                             n.getBody(), n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
                             n.getPublishedAt(), reporterPlayerId,
                             isMine(reporterPlayerId, playerId),
@@ -170,11 +173,16 @@ public class NewsQueryService {
                         && found.getStockId() == stockId)
                 .filter(found -> found.getStatus() == NewsStatus.PUBLISHED)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.NEWS_NOT_FOUND));
+        String stockName = stockQueryService.findAllByLeagueId(leagueId).stream()
+                .filter(stock -> stock.stockId() == n.getStockId())
+                .map(LeagueStock::name)
+                .findFirst()
+                .orElse(null);
         Long reporterPlayerId = n.getReportId() == null ? null
                 : reportRepository.findById(n.getReportId()).orElseThrow().getReporterPlayerId();
-        return new NewsDetail(n.getId(), n.getStockId(), n.getType(), n.getTitle(), n.getBody(),
-                n.getSentiment(), n.getTradingDay(), n.getCreatedAt(), n.getPublishedAt(),
-                reporterPlayerId, isMine(reporterPlayerId, playerId),
+        return new NewsDetail(n.getId(), n.getStockId(), stockName, n.getType(), n.getTitle(),
+                n.getBody(), n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
+                n.getPublishedAt(), reporterPlayerId, isMine(reporterPlayerId, playerId),
                 n.getReportId() == null ? List.of()
                         : imageService.issueReportUrls(n.getReportId()),
                 commentService.findAll(leagueId, n.getId(), playerId),

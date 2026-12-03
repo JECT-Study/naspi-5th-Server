@@ -1,5 +1,6 @@
 package kr.ject.naspi.asset.application;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -97,6 +98,20 @@ public class AssetQueryService {
                 .map(account -> evaluate(leagueId, account,
                         holdingsByPlayer.getOrDefault(account.getPlayerId(), List.of()), stocks))
                 .toList();
+    }
+
+    /**
+     * 총자산으로 총자산 수익률(%)을 계산한다. 거래일별 자산 집계처럼 이미 산정한 총자산의 수익률이 필요할 때
+     * 쓴다 (일일 랭킹, LEA-19). DB에 접근하지 않는다.
+     *
+     * <p>정책 (docs/policies/v1/domain/asset.md "자산 조회"): {@code 총자산 수익률(%) = (총자산 - 1억 원) ÷ 1억 원
+     * × 100}, 소수점 둘째 자리에서 반올림하며 음수는 절댓값 기준으로 반올림한다.
+     *
+     * @param totalAsset 총자산 (원)
+     * @return 소수점 첫째 자리까지의 총자산 수익률
+     */
+    public BigDecimal totalReturnRateOf(long totalAsset) {
+        return AssetValuation.totalReturnRate(totalAsset);
     }
 
     /**
@@ -208,7 +223,8 @@ public class AssetQueryService {
     }
 
     private static HoldingAsset toHoldingAsset(HoldingValuation holding, LeagueStock stock) {
-        return new HoldingAsset(holding.stockId(), stock.name(), holding.treasuryStock(),
+        return new HoldingAsset(holding.stockId(), stock.name(), stock.color(),
+                holding.treasuryStock(),
                 holding.quantity(), holding.reservedQuantity(), holding.orderableQuantity(),
                 holding.evaluationPrice(), holding.averagePrice(), holding.valuation(),
                 holding.profit(), holding.returnRate());

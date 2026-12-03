@@ -147,7 +147,8 @@ class MemberWithdrawalUseCaseTest {
         long withdrawer = players.get(0).getId();
         long other = players.get(1).getId();
         long lister = players.get(2).getId();
-        Stock stock = Stock.list(leagueId, lister, StockName.of("종목"), StockDescription.of("소개"));
+        Stock stock = Stock.list(leagueId, lister, StockName.of("종목"),
+                StockDescription.of("소개"), 1);
         stock.open();
         long stockId = entityManager.persistAndGetId(stock, Long.class);
         for (long player : new long[] {withdrawer, other, lister}) {

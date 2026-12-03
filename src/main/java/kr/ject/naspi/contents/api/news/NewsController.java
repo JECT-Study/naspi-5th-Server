@@ -150,7 +150,7 @@ public class NewsController {
      * @param stockId 종목 ID
      * @param disclosureId 공시 ID
      * @return 재생성을 요청한 뉴스 ID와 상태
-     * @throws NaspiBizException 작성자가 아니거나, 실패한 뉴스가 아니거나, 1분 안에 다시 요청한 경우 등
+     * @throws NaspiBizException 작성자가 아니거나, 실패한 뉴스가 아닌 경우(생성 중 포함) 등
      */
     @Operation(
             summary = "뉴스 다시 생성",
@@ -163,7 +163,7 @@ public class NewsController {
                     - 로그인 세션 쿠키가 필요하다. \
                     `credentials: 'include'`(axios: `withCredentials: true`)로 호출한다.
                     - 공시 작성자만, 삭제되지 않은 공시에서, 진행 중인 리그에서만 요청할 수 있다.
-                    - 같은 뉴스는 1분에 한 번만 요청할 수 있다. 요청 본문은 없다.
+                    - 이미 생성 중(`PENDING`)인 뉴스는 다시 요청할 수 없다. 요청 본문은 없다.
 
                     **성공 시** HTTP 200, `code` `"000"`, `data`에 `newsId`, `status`(`PENDING`).
 
@@ -173,7 +173,6 @@ public class NewsController {
                     |---|---|---|---|
                     | 200 | `"611"` | 공시 작성자가 아님 | 버튼 숨김 |
                     | 200 | `"612"` | 생성에 실패한 뉴스가 아님 (생성 중·발행·미생성) | 공시 상세 새로고침 |
-                    | 200 | `"613"` | 직전 요청 후 1분이 지나지 않음 | 잠시 후 다시 시도 안내 |
                     | 200 | `"614"` | 리그 시작 전 (대기실) | 버튼 비활성화 |
                     | 200 | `"212"` | 이미 종료된 리그 (종료 시각 이후 포함) | 안내 후 리그 결과로 |
                     | 200 | `"607"` | 공시가 없거나 삭제됨 (다른 리그·종목의 공시 포함) | 목록으로 |

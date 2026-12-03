@@ -78,8 +78,8 @@ class DisclosureQueryServiceTest {
     @BeforeEach
     void setUp() {
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
-                new LeagueStock(STOCK_ID, "종목A", "소개", 70L, null),
-                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 71L, null)));
+                new LeagueStock(STOCK_ID, "종목A", "소개", 1, 70L, null),
+                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 2, 71L, null)));
         given(leagueQueryService.requireAccessiblePlayer(AUTHOR_MEMBER_ID, LEAGUE_ID))
                 .willReturn(AUTHOR_PLAYER_ID);
         given(leagueQueryService.requireAccessiblePlayer(VIEWER_MEMBER_ID, LEAGUE_ID))
@@ -106,6 +106,8 @@ class DisclosureQueryServiceTest {
                 .containsExactly(newer, older);
         DisclosureListItem first = page.items().get(0);
         assertThat(first.title()).isEqualTo("두 번째 공시");
+        assertThat(first.stockName()).isEqualTo("종목A");
+        assertThat(first.stockColor()).isEqualTo(1);
         assertThat(first.body()).isEqualTo("본문");
         assertThat(first.tradingDay()).isEqualTo(2);
         assertThat(first.createdAt()).isEqualTo(NOW);
@@ -222,6 +224,7 @@ class DisclosureQueryServiceTest {
                 id);
 
         assertThat(detail.stockName()).isEqualTo("종목A");
+        assertThat(detail.stockColor()).isEqualTo(1);
         assertThat(detail.title()).isEqualTo("상세 공시");
         assertThat(detail.body()).isEqualTo("본문");
         assertThat(detail.tradingDay()).isEqualTo(3);

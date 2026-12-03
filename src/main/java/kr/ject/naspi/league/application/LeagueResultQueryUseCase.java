@@ -97,15 +97,16 @@ public class LeagueResultQueryUseCase {
         Map<Long, Player> players = playerRepository.findAllByLeagueId(leagueId).stream()
                 .collect(Collectors.toMap(Player::getId, Function.identity()));
         List<LeagueStock> leagueStocks = stockQueryService.findAllByLeagueId(leagueId);
-        Map<Long, String> stockNames = leagueStocks.stream()
-                .collect(Collectors.toMap(LeagueStock::stockId, LeagueStock::name));
+        Map<Long, LeagueStock> stocksById = leagueStocks.stream()
+                .collect(Collectors.toMap(LeagueStock::stockId, Function.identity()));
         Map<Long, LeagueStock> stocksByLister = leagueStocks.stream()
                 .collect(Collectors.toMap(LeagueStock::listerPlayerId, Function.identity()));
 
         List<ResultStock> stocks = leagueResultStockRepository
                 .findAllByLeagueResultId(result.getId()).stream()
                 .map(stock -> new ResultStock(stock.getStockId(),
-                        stockNames.get(stock.getStockId()), stock.getFinalEvaluationPrice()))
+                        nameOf(stocksById.get(stock.getStockId())),
+                        stock.getFinalEvaluationPrice()))
                 .sorted(Comparator.comparingLong(ResultStock::stockId))
                 .toList();
 
@@ -117,7 +118,7 @@ public class LeagueResultQueryUseCase {
                         .thenComparing(LeagueResultPlayer::getPlayerId))
                 .map(row -> toResultPlayer(row, playerOf(players, row), viewer,
                         stocksByLister.get(row.getPlayerId()),
-                        holdingsByRow.getOrDefault(row.getId(), List.of()), stockNames))
+                        holdingsByRow.getOrDefault(row.getId(), List.of()), stocksById))
                 .toList();
 
         List<DailyAsset> myDailyAssets = dailyAssetSnapshotRepository
@@ -132,12 +133,15 @@ public class LeagueResultQueryUseCase {
 
     private static ResultPlayer toResultPlayer(LeagueResultPlayer row, Player player,
             Player viewer, LeagueStock listedStock, List<LeagueResultHolding> holdings,
-            Map<Long, String> stockNames) {
+            Map<Long, LeagueStock> stocksById) {
         List<ResultHolding> resultHoldings = holdings.stream()
                 .sorted(Comparator.comparing(LeagueResultHolding::getStockId))
-                .map(holding -> new ResultHolding(holding.getStockId(),
-                        stockNames.get(holding.getStockId()), holding.getQuantity(),
-                        holding.getValuation()))
+                .map(holding -> {
+                    LeagueStock stock = stocksById.get(holding.getStockId());
+                    return new ResultHolding(holding.getStockId(), nameOf(stock),
+                            stock == null ? null : stock.color(), holding.getQuantity(),
+                            holding.getValuation());
+                })
                 .toList();
         return new ResultPlayer(row.getPlayerId(), row.getFinalRank(),
                 displayNameOf(row, player), row.getPlayerId().equals(viewer.getId()),
@@ -163,5 +167,9 @@ public class LeagueResultQueryUseCase {
                     + row.getPlayerId());
         }
         return player;
+    }
+
+    private static String nameOf(LeagueStock stock) {
+        return stock == null ? null : stock.name();
     }
 }

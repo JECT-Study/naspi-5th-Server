@@ -150,9 +150,16 @@ class DailyAssetSnapshotUseCaseTest {
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long stock(long listerPlayerId, String name) {
         Stock stock = Stock.list(LEAGUE_ID, listerPlayerId, StockName.of(name),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         stock.open();
         return entityManager.persistAndGetId(stock, Long.class);
     }

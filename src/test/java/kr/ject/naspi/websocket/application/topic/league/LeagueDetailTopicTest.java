@@ -26,6 +26,7 @@ import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse;
 import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse.Player;
 import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse.Stock;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -97,8 +98,8 @@ class LeagueDetailTopicTest {
         assertThat(listener.getAnnotation(TransactionalEventListener.class).phase())
                 .isEqualTo(TransactionPhase.AFTER_COMMIT);
         assertThat(listener.getAnnotation(Async.class).value())
-                .isEqualTo(LeagueDetailTopic.PUBLISH_EXECUTOR);
-        Method pool = WebSocketConfig.class.getMethod(LeagueDetailTopic.PUBLISH_EXECUTOR);
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME);
+        Method pool = WebSocketConfig.class.getMethod(TopicPublishExecutor.BEAN_NAME);
         assertThat(pool.isAnnotationPresent(Bean.class)).isTrue();
         assertThat(Executor.class).isAssignableFrom(pool.getReturnType());
     }
@@ -155,9 +156,9 @@ class LeagueDetailTopicTest {
     static LeagueDetailResponse response() {
         return new LeagueDetailResponse(1L, "리그", "ABC1234", JOINED_AT.plusDays(7), false, null,
                 List.of(new Player(30L, "수빈", true, true, JOINED_AT, JOINED_AT,
-                                new Stock(99L, "수빈전자", "소개")),
+                                new Stock(99L, "수빈전자", "소개", 1)),
                         new Player(31L, "민준", false, true, JOINED_AT.plusMinutes(1), AS_OF,
-                                new Stock(100L, "민준건설", "소개2"))),
+                                new Stock(100L, "민준건설", "소개2", 2))),
                 AS_OF);
     }
 

@@ -90,7 +90,7 @@
 - 목적: 사용자가 요청하지 않았는데 바뀐 주문 상태(대기 주문 체결, 거래일 갱신에 따른 만료)를 해당 플레이어에게 알린다
 - 정책: [order.md#주문-알림](../../policies/v1/domain/order.md#주문-알림)
 - 작업 내용: `/topic/leagues/{leagueId}/players/{playerId}/alerts` (`AlertTopic`)의 주기 더미 발행을 도메인 이벤트 구독(커밋 이후)으로 바꾼다. 구조는 내 자산 토픽(`AssetTopic`)과 같게 하고 payload(`AlertResponse`)만 다르다. 대응 REST 없음. 선행: ORD-03, ORD-09
-  - `TRADE_EXECUTED`: `TradeExecuted` → 대기 주문 주인 (체결된 대기 주문 1건당 1회, 신규 주문자 제외). 문구 `{종목 이름} {매수|매도} 주문이 체결됐어요.`, `url` `/leagues/{leagueId}/stocks/{stockId}`
+  - `TRADE_EXECUTED`: `TradeExecuted` → 대기 주문 주인 (체결된 대기 주문 1건당 1회, 신규 주문자 제외). 문구 `{종목 이름} {매수|매도} 주문이 체결됐어요.`, `url` `/leagues/{leagueId}/stocks/{stockId}/mine`
   - `ORDER_EXPIRED`: 거래일 전환 이벤트 → 주문이 만료된 구독자. 문구 `새 거래일이 시작돼 대기 중인 주문이 취소됐어요.`, `url` 없음
   - `TRADING_DAY_CHANGED`: 거래일 전환 이벤트 → 만료된 주문이 없는 구독자. 문구 `새 거래일이 시작됐어요.`, `url` 없음
   - 종목명 등 표시 정보는 각 모듈 application 조회로 얻는다
@@ -112,18 +112,21 @@
 - Jira: ND-110
 - 목적: 종목 상세 차트가 실제 체결 데이터로 봉을 그리게 한다
 - 작업 내용: `/topic/leagues/{leagueId}/stocks/{stockId}/candles` (`CandleChartTopic`)를 체결 데이터 기반으로 바꾼다. 대응 REST: [WS-06](#ws-06-과거-캔들-조회-api-추가) 과거 캔들 조회 — 봉 단위 하나의 `Candle` 배열을 주므로 토픽의 `series[].candles[]` 항목과 필드를 같게 맞춘다. 선행: ORD-03(체결 기록), LEA-11(거래일 계산), WS-06(봉 집계 조회)
-  - 체결 기록으로 봉 단위(10분·1시간·1일)별 시가·고가·저가·종가·거래량을 집계하는 market 조회를 만든다. 1일봉 구간은 league의 거래일 계산을 쓴다
-  - 봉 단위별 최근 2개(이전 봉·현재 봉)를 보내고, `TradeExecuted`나 현재가 변경 때 해당 종목 구독자에게 발행한다
+  - 봉 집계는 WS-06의 order `CandleQueryService#getCandles(leagueId, stockId, interval)`(접근 확인 없는 웹소켓용)를 봉 단위마다 호출하고 마지막 2개를 쓴다. order는 수정하지 않는다
+  - 봉 단위별 최근 2개(이전 봉·현재 봉)를 보내고, `TradeExecuted` 커밋 후 해당 종목 구독자에게 발행한다. 체결 없이 봉 구간이 넘어가는 것은 1분 주기 발행으로 반영한다
   - 랜덤 더미 생성과 메모리 상태(`RecentCandles`)를 지운다
   - `CandleChartTopicAuthorizer`가 해당 리그 입장자만 구독을 허용하게 한다
 - 완료 조건 (확인 방법)
-  - [ ] 과거 캔들 REST 응답 항목과 토픽 메시지 `candles[]` 항목의 JSON 필드가 같다 — `./gradlew test --tests "kr.ject.naspi.websocket.application.topic.chart.*"`
-  - [ ] 체결 데이터로 봉 단위별 시·고·저·종가와 거래량이 맞게 집계된다 — `./gradlew test --tests "kr.ject.naspi.market.*Candle*"`
-  - [ ] 체결이 없는 구간은 직전 종가로 열린 거래량 0의 봉이다 — 같은 테스트
-  - [ ] 리그에 입장하지 않은 회원은 구독할 수 없다 — `./gradlew test --tests "kr.ject.naspi.websocket.application.topic.chart.*"`
-  - [ ] 랜덤 더미와 `TODO` 주석이 없다 — `grep -rn "Random\|DUMMY\|TODO" src/main/java/kr/ject/naspi/websocket/application/topic/chart`
-- 결정 필요
-  - 체결 기록 저장 위치와 집계 방식 (체결마다 봉 테이블 갱신 vs 조회 시 집계). ERD 반영 필요
+  - [x] 과거 캔들 REST 응답 항목과 토픽 메시지 `candles[]` 항목의 JSON 필드가 같다 — `./gradlew test --tests "kr.ject.naspi.websocket.application.topic.chart.*" --tests "kr.ject.naspi.websocket.api.response.TopicResponseSpecTest"`
+  - [x] 체결 데이터로 봉 단위별 시·고·저·종가와 거래량이 맞게 집계된다 — `./gradlew test --tests "kr.ject.naspi.order.*Candle*"`
+  - [x] 체결이 없는 구간은 직전 종가로 열린 거래량 0의 봉이다 — 같은 테스트
+  - [x] 리그에 입장하지 않은 회원은 구독할 수 없다 — `./gradlew test --tests "kr.ject.naspi.websocket.application.topic.chart.*"`
+  - [x] 랜덤 더미와 `TODO` 주석이 없다 — `grep -rn "Random\|DUMMY\|TODO" src/main/java/kr/ject/naspi/websocket/application/topic/chart`
+- 결정
+  - 봉 테이블 없이 조회 시 체결 기록(`trade`)으로 집계한다 (WS-06과 같은 방식). 스키마 변경 없음
+  - 현재가 변경(`CurrentPricesChanged`)은 체결로만 생기므로 따로 구독하지 않는다. 대신 체결 없이 봉 구간이 넘어가는 것을 보내려고 1분 주기 발행(`naspi.websocket.topics.candles.interval`)을 둔다
+  - 구독 권한은 과거 캔들 REST와 같다: 리그 입장자(`findAccessiblePlayerId`, 종료 시각 전)이고 리그에 있는 종목. 시작 전 리그는 구독할 수 있으나 봉이 없어 발행하지 않는다
+  - 다른 토픽과 같이 계산 시각 `asOf`를 WS 메시지에만 붙인다 (REST 응답에는 없음). 비동기 발행으로 순서가 바뀌면 이전 메시지가 현재 봉을 덮어쓸 수 있으므로 클라이언트는 `asOf`로 이른 메시지를 버린다
 
 ### WS-06 과거 캔들 조회 API 추가
 - Jira: ND-113

@@ -30,6 +30,7 @@ import kr.ject.naspi.order.application.TradeExecuted;
 import kr.ject.naspi.websocket.api.WebSocketConfig;
 import kr.ject.naspi.websocket.api.response.stock.StockResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -159,8 +160,9 @@ class StockTopicTest {
                 StockTopic.class.getMethod("onTradeExecuted", TradeExecuted.class));
 
         assertThat(listeners).allSatisfy(method -> assertThat(
-                method.getAnnotation(Async.class).value()).isEqualTo(StockTopic.PUBLISH_EXECUTOR));
-        Method pool = WebSocketConfig.class.getMethod(StockTopic.PUBLISH_EXECUTOR);
+                method.getAnnotation(Async.class).value())
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME));
+        Method pool = WebSocketConfig.class.getMethod(TopicPublishExecutor.BEAN_NAME);
         assertThat(pool.isAnnotationPresent(Bean.class)).isTrue();
         assertThat(Executor.class).isAssignableFrom(pool.getReturnType());
     }
@@ -212,7 +214,7 @@ class StockTopicTest {
 
     static StockResponse response() {
         return new StockResponse(List.of(
-                new StockResponse.Stock(1L, "수빈전자", "소개", "수빈", 12_500L, 10_000L, 13_000L,
+                new StockResponse.Stock(1L, "수빈전자", "소개", 1, "수빈", 12_500L, 10_000L, 13_000L,
                         7_000L, 2_500L, new BigDecimal("25.0"), 5L)), AS_OF);
     }
 

@@ -1,14 +1,17 @@
 package kr.ject.naspi.market.application;
 
+import java.util.Random;
+import java.util.random.RandomGenerator;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeagueQueryService;
 import kr.ject.naspi.league.application.LeagueService;
 import kr.ject.naspi.market.domain.Stock;
+import kr.ject.naspi.market.domain.StockColor;
 import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
 import kr.ject.naspi.market.domain.StockRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,16 +20,35 @@ import org.springframework.transaction.annotation.Transactional;
  * 종목 상장.
  *
  * <p>정책 (docs/policies/v1/domain/market.md "종목 상장"): 각 사용자는 하나의 리그에서 하나의 종목만
- * 상장할 수 있고, 이름과 소개는 필수이며, 이름은 같은 리그 안에서 중복될 수 없다.
+ * 상장할 수 있고, 이름과 소개는 필수이며, 이름은 같은 리그 안에서 중복될 수 없다. 상장 시 같은 리그에서 아직
+ * 쓰지 않은 프로필 색 하나를 랜덤 배정한다.
  */
 @Service
-@RequiredArgsConstructor
 public class StockListingService {
 
     private final StockRepository stockRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final LeagueService leagueService;
     private final LeagueQueryService leagueQueryService;
+    private final RandomGenerator random;
+
+    @Autowired
+    public StockListingService(StockRepository stockRepository,
+            ApplicationEventPublisher eventPublisher, LeagueService leagueService,
+            LeagueQueryService leagueQueryService) {
+        // 색 배정은 보안과 무관하므로 일반 난수로 충분하다.
+        this(stockRepository, eventPublisher, leagueService, leagueQueryService, new Random());
+    }
+
+    StockListingService(StockRepository stockRepository,
+            ApplicationEventPublisher eventPublisher, LeagueService leagueService,
+            LeagueQueryService leagueQueryService, RandomGenerator random) {
+        this.stockRepository = stockRepository;
+        this.eventPublisher = eventPublisher;
+        this.leagueService = leagueService;
+        this.leagueQueryService = leagueQueryService;
+        this.random = random;
+    }
 
     /**
      * 대기실에서 회원이 종목을 상장하고 {@link StockListed}를 발행한다. 상장을 마친 대기자는 참여자가 된다.
@@ -79,8 +101,12 @@ public class StockListingService {
             throw new NaspiBizException(ErrorCode.STOCK_NAME_DUPLICATED);
         }
 
+        // 리그 행 잠금(대기실 상장) 또는 리그 생성 트랜잭션(방장 상장) 안이라 경합이 없다. 혹시 겹치면 DB 제약이 막는다.
+        int color = StockColor.pickUnused(stockRepository.findAllByLeagueId(leagueId).stream()
+                .map(Stock::getColor)
+                .toList(), random);
         Stock stock = stockRepository.save(
-                Stock.list(leagueId, listerPlayerId, stockName, stockDescription));
+                Stock.list(leagueId, listerPlayerId, stockName, stockDescription, color));
         eventPublisher.publishEvent(new StockListed(stock.getId(), leagueId, listerPlayerId));
         return stock.getId();
     }

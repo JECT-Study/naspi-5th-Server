@@ -57,7 +57,7 @@ class LeagueDetailControllerTest {
         given(leagueDetailUseCase.getDetail(MEMBER_ID, 3L)).willReturn(new LeagueDetail(3L,
                 "우리 리그", "ABC1234", NOW.plusDays(7), false, null,
                 List.of(new DetailPlayer(9L, "방장", false, true, true, NOW, NOW,
-                                new PlayerStock(11L, "나스피", "소개")),
+                                new PlayerStock(11L, "나스피", "소개", 1)),
                         new DetailPlayer(10L, "손님", true, false, false, NOW, null, null))));
 
         mockMvc.perform(get("/api/leagues/3/detail").with(loginMember()))
@@ -73,6 +73,7 @@ class LeagueDetailControllerTest {
                 .andExpect(jsonPath("$.data.players[0].host").value(true))
                 .andExpect(jsonPath("$.data.players[0].listed").value(true))
                 .andExpect(jsonPath("$.data.players[0].stock.name").value("나스피"))
+                .andExpect(jsonPath("$.data.players[0].stock.stockColor").value(1))
                 .andExpect(jsonPath("$.data.players[1].name").value("손님"))
                 .andExpect(jsonPath("$.data.players[1].listed").value(false))
                 .andExpect(jsonPath("$.data.players[1].stock").isEmpty());
@@ -87,7 +88,7 @@ class LeagueDetailControllerTest {
         given(leagueDetailUseCase.getDetail(MEMBER_ID, 3L)).willReturn(new LeagueDetail(3L,
                 "우리 리그", null, null, false, tradingDay,
                 List.of(new DetailPlayer(9L, "방장", true, true, true, NOW, NOW,
-                        new PlayerStock(11L, "나스피", "소개")))));
+                        new PlayerStock(11L, "나스피", "소개", 2)))));
 
         mockMvc.perform(get("/api/leagues/3/detail").with(loginMember()))
                 .andExpect(status().isOk())

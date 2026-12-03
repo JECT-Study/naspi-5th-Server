@@ -10,8 +10,9 @@ import java.util.List;
  *
  * @param stockName 종목명
  * @param series 봉 단위별 캔들 목록
+ * @param asOf 계산 시각 (KST). 표시 중인 값보다 이른 메시지는 무시한다
  */
-public record CandleChartResponse(String stockName, List<Series> series) {
+public record CandleChartResponse(String stockName, List<Series> series, LocalDateTime asOf) {
 
     /** 메시지 종류 ({@code TopicEnvelope.type}). */
     public static final String TYPE = "CANDLE_CHART";

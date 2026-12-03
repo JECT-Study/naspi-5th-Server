@@ -105,8 +105,23 @@ class LeagueStockLookupServiceTest {
         long other = list(1L, 11L, "남종목", "남 소개");
 
         assertThat(service.findOne(MEMBER_ID, 1L, mine))
-                .isEqualTo(new MemberStock(mine, "내종목", "내 소개", "나", true, null));
+                .isEqualTo(new MemberStock(mine, "내종목", "내 소개", 1, "나", true, null));
         assertThat(service.findOne(MEMBER_ID, 1L, other).mine()).isFalse();
+    }
+
+    @Test
+    @DisplayName("종목 목록·개별 조회에 종목 색 번호를 준다")
+    void stockColor() {
+        joined();
+        long mine = list(1L, PLAYER_ID, "내종목", "내 소개");
+        long other = list(1L, 11L, "남종목", "남 소개");
+
+        assertThat(service.findAll(MEMBER_ID, 1L)).extracting(MemberStock::color)
+                .containsExactly(1, 2);
+        assertThat(service.findOne(MEMBER_ID, 1L, other).color()).isEqualTo(2);
+        assertThat(service.findAllInLeague(1L)).extracting(LeagueStockView::color)
+                .containsExactly(1, 2);
+        assertThat(mine).isLessThan(other);
     }
 
     @Test
@@ -261,8 +276,8 @@ class LeagueStockLookupServiceTest {
         list(2L, 20L, "다른리그", "소개");
 
         assertThat(service.findAllInLeague(1L)).containsExactly(
-                new LeagueStockView(first, "내종목", "내 소개", "나", null),
-                new LeagueStockView(second, "남종목", "남 소개", "친구", null));
+                new LeagueStockView(first, "내종목", "내 소개", 1, "나", null),
+                new LeagueStockView(second, "남종목", "남 소개", 2, "친구", null));
     }
 
     @Test
@@ -285,7 +300,7 @@ class LeagueStockLookupServiceTest {
 
         assertThat(view.get(0).quote()).isNotNull();
         assertThat(view).containsExactlyElementsOf(member.stream()
-                .map(s -> new LeagueStockView(s.stockId(), s.name(), s.description(),
+                .map(s -> new LeagueStockView(s.stockId(), s.name(), s.description(), s.color(),
                         s.listerName(), s.quote()))
                 .toList());
     }
@@ -335,9 +350,16 @@ class LeagueStockLookupServiceTest {
                 LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 1, 0, 0));
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long list(long leagueId, long listerPlayerId, String name, String description) {
         Stock stock = stockRepository.save(Stock.list(leagueId, listerPlayerId,
-                StockName.of(name), StockDescription.of(description)));
+                StockName.of(name), StockDescription.of(description), nextColor()));
         entityManager.flush();
         return stock.getId();
     }

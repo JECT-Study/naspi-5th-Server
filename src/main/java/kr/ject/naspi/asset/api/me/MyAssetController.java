@@ -50,7 +50,8 @@ class MyAssetController {
                     - `totalAsset`: 총자산, `totalProfit`: 총자산 평가 손익 (총자산 - 1억 원)
                     - `totalReturnRate`: 총자산 수익률(%), 소수점 첫째 자리까지 (예: `2.5`, `-12.4`)
                     - `holdings`: 보유 수량이 있는 종목, 종목 ID 순
-                      - `stockName`, `treasuryStock`(내 종목 여부), `quantity`(보유 수량), \
+                      - `stockName`, `stockColor`(종목 프로필 색 번호 1~10, 색 배정 전 기존 종목이면 `null`), \
+                    `treasuryStock`(내 종목 여부), `quantity`(보유 수량), \
                     `orderableQuantity`(매도 가능 수량), `currentPrice`
                       - `averagePrice`: 평균 매입가(평단가, 이동평균법), 원 미만 절사 (예: `11000`)
                       - `valuation`(평가 금액), `profit`(평가 손익 = 평가 금액 - 매입 금액), \

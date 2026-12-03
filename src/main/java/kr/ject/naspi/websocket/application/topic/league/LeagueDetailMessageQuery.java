@@ -53,6 +53,6 @@ class LeagueDetailMessageQuery {
         return new Player(player.playerId(), player.name(), player.host(), player.listed(),
                 player.joinedAt(), player.listedAt(),
                 stock == null ? null : new Stock(stock.stockId(), stock.name(),
-                        stock.description()));
+                        stock.description(), stock.stockColor()));
     }
 }

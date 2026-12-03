@@ -101,7 +101,7 @@ class TradingDayChangeConcurrencyTest {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         long leagueId = tx.execute(status -> {
             long id = startedLeague("FFFFFFF");
-            Stock stock = Stock.list(id, 10L, StockName.of("가나다"), StockDescription.of("소개"));
+            Stock stock = Stock.list(id, 10L, StockName.of("가나다"), StockDescription.of("소개"), 1);
             stock.open();
             entityManager.persist(stock);
             entityManager.flush();

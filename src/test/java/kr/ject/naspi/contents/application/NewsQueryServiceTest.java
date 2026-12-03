@@ -83,8 +83,8 @@ class NewsQueryServiceTest {
     @BeforeEach
     void setUp() {
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
-                new LeagueStock(STOCK_ID, "종목A", "소개", 70L, null),
-                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 71L, null)));
+                new LeagueStock(STOCK_ID, "종목A", "소개", 1, 70L, null),
+                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 2, 71L, null)));
         given(leagueQueryService.requireAccessiblePlayer(VIEWER_MEMBER_ID, LEAGUE_ID))
                 .willReturn(VIEWER_PLAYER_ID);
         given(leagueQueryService.requireAccessiblePlayer(OUTSIDER_MEMBER_ID, LEAGUE_ID))
@@ -106,6 +106,8 @@ class NewsQueryServiceTest {
                 .containsExactly(NewsSentiment.POSITIVE, NewsSentiment.NEGATIVE);
         assertThat(page1.items()).extracting(NewsListItem::stockName)
                 .containsOnly("종목A");
+        assertThat(page1.items()).extracting(NewsListItem::stockColor)
+                .containsOnly(1);
         assertThat(page1.items()).extracting(NewsListItem::newsType)
                 .containsOnly(NewsType.DISCLOSURE);
         assertThat(page1.nextCursor()).isNotNull();
@@ -209,7 +211,7 @@ class NewsQueryServiceTest {
     }
 
     @Test
-    @DisplayName("뉴스 상세는 목록 항목의 필드(제목, 본문, 호재/악재, 거래일·작성·발행 일시, 댓글 수)에 댓글 전체와 원본 공시를 더해 준다")
+    @DisplayName("뉴스 상세는 목록 항목의 필드(종목 이름, 제목, 본문, 호재/악재, 거래일·작성·발행 일시, 댓글 수)에 댓글 전체와 원본 공시를 더해 준다")
     void detail() {
         long id = published(LEAGUE_ID, STOCK_ID, NewsSentiment.NEGATIVE);
         long disclosureId = entityManager.find(News.class, id).getDisclosureId();
@@ -218,8 +220,9 @@ class NewsQueryServiceTest {
         NewsDetail detail = queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, id);
 
         assertThat(detail).usingRecursiveComparison().ignoringFields("comments")
-                .isEqualTo(new NewsDetail(id, STOCK_ID, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
-                        NewsSentiment.NEGATIVE, 2, NOW, PUBLISHED_AT, null, false, List.of(), null,
+                .isEqualTo(new NewsDetail(id, STOCK_ID, "종목A", NewsType.DISCLOSURE, "뉴스 제목",
+                        "뉴스 본문", NewsSentiment.NEGATIVE, 2, NOW, PUBLISHED_AT, null, false,
+                        List.of(), null,
                         new NewsDisclosure(disclosureId, "공시", "본문", NOW)));
         assertThat(detail.comments()).extracting(CommentItem::commentId)
                 .containsExactly(commentId);

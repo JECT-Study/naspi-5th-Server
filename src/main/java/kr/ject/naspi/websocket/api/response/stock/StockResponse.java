@@ -33,6 +33,7 @@ public record StockResponse(List<Stock> stocks, LocalDateTime asOf) {
      * @param stockId 종목 ID
      * @param name 종목 이름
      * @param description 종목 소개
+     * @param stockColor 종목 프로필 색 번호(1~10). 색 배정 전에 상장된 기존 종목이면 {@code null}
      * @param listerName 상장자 이름. 시작된 리그에서 탈퇴한 상장자면 '탈퇴한 사용자'
      * @param currentPrice 현재가
      * @param basePrice 기준가. 직전 거래일 종가, 첫 거래일은 시초가
@@ -42,7 +43,8 @@ public record StockResponse(List<Stock> stocks, LocalDateTime asOf) {
      * @param changeRate 기준가 대비 등락률(%). 소수점 첫째 자리
      * @param volume 현재 거래일 거래량 (주)
      */
-    public record Stock(long stockId, String name, String description, String listerName,
+    public record Stock(long stockId, String name, String description, Integer stockColor,
+            String listerName,
             Long currentPrice, Long basePrice, Long upperLimitPrice, Long lowerLimitPrice,
             Long changeAmount, BigDecimal changeRate, Long volume) {
     }

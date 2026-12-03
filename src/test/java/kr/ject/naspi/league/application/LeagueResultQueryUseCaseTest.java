@@ -117,8 +117,8 @@ class LeagueResultQueryUseCaseTest {
         assertThat(top.returnRate()).isEqualByComparingTo(firstRow.getFinalReturnRate());
         assertThat(top.stock()).isEqualTo(new ListedStock(stockA, "에이전자"));
         assertThat(top.holdings()).containsExactly(
-                new ResultHolding(stockA, "에이전자", 2_500, 26_000_000),
-                new ResultHolding(stockB, "비상사", 1_250, 11_250_000));
+                new ResultHolding(stockA, "에이전자", 1, 2_500, 26_000_000),
+                new ResultHolding(stockB, "비상사", 2, 1_250, 11_250_000));
         assertThat(view.players().get(1).holdings()).isEmpty();
         assertThat(view.players().get(1).stock()).isEqualTo(new ListedStock(stockB, "비상사"));
     }
@@ -214,7 +214,7 @@ class LeagueResultQueryUseCaseTest {
                         tuple(withdrawnLater.getId(), 3, Player.WITHDRAWN_DISPLAY_NAME,
                                 90_000_000L));
         assertThat(view.players().get(0).holdings())
-                .containsExactly(new ResultHolding(stockId, "탈퇴종목", 3_000, 30_000_000));
+                .containsExactly(new ResultHolding(stockId, "탈퇴종목", 1, 3_000, 30_000_000));
         // 저장된 표시 이름은 그대로다
         assertThat(entityManager.getEntityManager().createQuery(
                         "select p.displayName from LeagueResultPlayer p where p.playerId = :p",
@@ -354,9 +354,16 @@ class LeagueResultQueryUseCaseTest {
         return entityManager.persist(player);
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long stock(League league, Player lister, String name) {
         Stock stock = Stock.list(league.getId(), lister.getId(), StockName.of(name),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         return entityManager.persistAndGetId(stock, Long.class);
     }
 

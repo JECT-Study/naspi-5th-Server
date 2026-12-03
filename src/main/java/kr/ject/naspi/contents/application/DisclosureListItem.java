@@ -9,6 +9,7 @@ import java.util.List;
  * @param disclosureId 공시 ID
  * @param stockId 종목 ID
  * @param stockName 종목 이름
+ * @param stockColor 종목 프로필 색 번호 (1~10). 색 배정 전에 상장된 기존 종목이면 {@code null}
  * @param title 제목
  * @param body 본문
  * @param tradingDay 작성한 거래일 번호 (1~7)
@@ -20,7 +21,7 @@ import java.util.List;
  * @param comments 댓글 수와 가장 먼저 등록된 댓글
  */
 public record DisclosureListItem(long disclosureId, long stockId, String stockName,
-                                 String title, String body,
+                                 Integer stockColor, String title, String body,
                                  int tradingDay, LocalDateTime createdAt, long authorPlayerId,
                                  boolean mine, List<ImageUrl> images,
                                  DisclosureReactionSummary reaction, CommentPreview comments)

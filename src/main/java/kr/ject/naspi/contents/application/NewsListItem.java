@@ -11,6 +11,7 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param newsId 뉴스 ID
  * @param stockId 종목 ID
  * @param stockName 종목 이름
+ * @param stockColor 종목 프로필 색 번호 (1~10). 색 배정 전에 상장된 기존 종목이면 {@code null}
  * @param newsType 뉴스 유형 (공시 기반 DISCLOSURE, 사용자 제보 기반 REPORT)
  * @param title 제목
  * @param body 본문
@@ -23,7 +24,8 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param images 제보 첨부 이미지 서명 URL (첨부 순서). 공시 기반 뉴스이거나 이미지가 없으면 빈 목록
  * @param comments 댓글 수와 가장 먼저 등록된 댓글
  */
-public record NewsListItem(long newsId, long stockId, String stockName, NewsType newsType,
+public record NewsListItem(long newsId, long stockId, String stockName, Integer stockColor,
+                           NewsType newsType,
                            String title, String body,
                            NewsSentiment sentiment, int tradingDay, LocalDateTime createdAt,
                            LocalDateTime publishedAt, Long reporterPlayerId, boolean mine,

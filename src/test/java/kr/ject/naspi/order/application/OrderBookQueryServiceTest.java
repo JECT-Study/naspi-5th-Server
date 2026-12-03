@@ -103,7 +103,7 @@ class OrderBookQueryServiceTest {
         sellerPlayer = players.get(1);
         buyerPlayer = players.get(2);
         Stock stock = Stock.list(leagueId, listerPlayer, StockName.of("종목"),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), 1);
         stock.open();
         stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(leagueId, stockId, 1, 10_000));

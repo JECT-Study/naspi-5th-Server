@@ -85,7 +85,7 @@ public class StockQueryService {
     }
 
     private static LeagueStock toLeagueStock(StockSnapshot stock) {
-        return new LeagueStock(stock.stockId(), stock.name(), stock.description(),
+        return new LeagueStock(stock.stockId(), stock.name(), stock.description(), stock.color(),
                 stock.listerPlayerId(), stock.currentPrice());
     }
 }

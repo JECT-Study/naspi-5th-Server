@@ -95,8 +95,19 @@ public record AssetValuation(
         long totalProfit = Math.subtractExact(totalAsset, InitialAllocation.INITIAL_TOTAL_ASSET);
         return new AssetValuation(account.getPlayerId(), account.getDeposit(),
                 account.getReservedDeposit(), account.orderableDeposit(), stockValuation,
-                totalAsset, totalProfit,
-                returnRate(totalProfit, InitialAllocation.INITIAL_TOTAL_ASSET), valuations);
+                totalAsset, totalProfit, totalReturnRate(totalAsset), valuations);
+    }
+
+    /**
+     * 총자산 수익률(%)을 계산한다. {@code (총자산 - 1억 원) ÷ 1억 원 × 100}을 소수점 둘째 자리에서 반올림하며,
+     * 음수는 절댓값 기준으로 반올림한다 (-12.35% → -12.4%).
+     *
+     * @param totalAsset 총자산 (원)
+     * @return 소수점 첫째 자리까지의 총자산 수익률
+     */
+    public static BigDecimal totalReturnRate(long totalAsset) {
+        return returnRate(Math.subtractExact(totalAsset, InitialAllocation.INITIAL_TOTAL_ASSET),
+                InitialAllocation.INITIAL_TOTAL_ASSET);
     }
 
     /**

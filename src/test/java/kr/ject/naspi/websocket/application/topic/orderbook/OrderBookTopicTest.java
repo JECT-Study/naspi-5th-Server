@@ -37,6 +37,7 @@ import kr.ject.naspi.order.domain.CancelReason;
 import kr.ject.naspi.websocket.api.response.orderbook.OrderBookResponse;
 import kr.ject.naspi.websocket.api.response.orderbook.OrderBookResponse.Level;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -194,7 +195,7 @@ class OrderBookTopicTest {
 
         assertThat(listeners).allSatisfy(method -> assertThat(
                 method.getAnnotation(Async.class).value())
-                .isEqualTo(OrderBookTopic.PUBLISH_EXECUTOR));
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME));
     }
 
     @Test
@@ -250,7 +251,7 @@ class OrderBookTopicTest {
     }
 
     private static LeagueStock stock(long stockId) {
-        return new LeagueStock(stockId, "종목", "소개", 30L, 10_000L);
+        return new LeagueStock(stockId, "종목", "소개", 1, 30L, 10_000L);
     }
 
     private static TradeExecuted trade(long leagueId, long stockId) {

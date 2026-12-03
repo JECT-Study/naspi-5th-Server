@@ -58,7 +58,8 @@ public class LeagueResultController {
                       - `returnRate`: 최종 수익률 (%, 소수 첫째 자리)
                       - `stock`: 참여자가 상장한 종목 (`stockId`, `name`). \
                     보유 종목의 자사주 여부는 이 `stockId`와 비교해 판단한다
-                      - `holdings`: 종목별 보유 (`stockId`, `stockName`, `quantity` 주, \
+                      - `holdings`: 종목별 보유 (`stockId`, `stockName`, \
+                    `stockColor`(종목 프로필 색 번호 1~10, 색 배정 전 기존 종목이면 `null`), `quantity` 주, \
                     `valuation` 원 = 수량 × 종료 평가 가격). 보유 수량이 있는 종목만, 종목 ID 순
                     - `myDailyAssets`: 본인의 거래일별 자산 추이 (거래일 오름차순). \
                     `tradingDay`(1~7), `cash`, `stockValuation`(보유 주식 평가금액, 그 거래일 종가 기준. \

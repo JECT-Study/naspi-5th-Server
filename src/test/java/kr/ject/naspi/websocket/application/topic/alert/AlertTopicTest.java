@@ -33,6 +33,7 @@ import kr.ject.naspi.websocket.api.response.alert.AlertResponse;
 import kr.ject.naspi.websocket.api.response.alert.AlertType;
 import kr.ject.naspi.websocket.application.PeriodicTopic;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.DisplayName;
@@ -67,7 +68,7 @@ class AlertTopicTest {
         topic.onTradeExecuted(trade(false));
 
         verify(publisher).publish(message(SELLER, new AlertResponse(AlertType.TRADE_EXECUTED,
-                "진영전자 매도 주문이 체결됐어요.", "/leagues/1/stocks/100", null, null)));
+                "진영전자 매도 주문이 체결됐어요.", "/leagues/1/stocks/100/mine", null, null)));
         verify(publisher, times(1)).publish(any());
     }
 
@@ -80,7 +81,7 @@ class AlertTopicTest {
         topic.onTradeExecuted(trade(true));
 
         verify(publisher).publish(message(BUYER, new AlertResponse(AlertType.TRADE_EXECUTED,
-                "진영전자 매수 주문이 체결됐어요.", "/leagues/1/stocks/100", null, null)));
+                "진영전자 매수 주문이 체결됐어요.", "/leagues/1/stocks/100/mine", null, null)));
         verify(publisher, never()).publish(argThat(
                 m -> m.destination().equals(AlertTopic.destination(LEAGUE, SELLER))));
     }
@@ -148,7 +149,8 @@ class AlertTopicTest {
 
         assertThat(PeriodicTopic.class.isAssignableFrom(AlertTopic.class)).isFalse();
         assertThat(listeners).allSatisfy(method -> assertThat(
-                method.getAnnotation(Async.class).value()).isEqualTo(AlertTopic.PUBLISH_EXECUTOR));
+                method.getAnnotation(Async.class).value())
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME));
         assertThat(listeners).allSatisfy(method -> assertThat(
                 method.getAnnotation(TransactionalEventListener.class).phase())
                 .isEqualTo(TransactionPhase.AFTER_COMMIT));
@@ -222,7 +224,7 @@ class AlertTopicTest {
 
     private void listStock() {
         given(stockQueryService.findAllByLeagueId(LEAGUE)).willReturn(List.of(
-                new LeagueStock(STOCK, "진영전자", "소개", 30L, 10_500L)));
+                new LeagueStock(STOCK, "진영전자", "소개", 1, 30L, 10_500L)));
     }
 
     private void subscribe(long leagueId, long... playerIds) {

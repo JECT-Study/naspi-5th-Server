@@ -31,6 +31,7 @@ record MyAssetResponse(long playerId, long deposit, long orderableDeposit, long 
      *
      * @param stockId 종목 ID
      * @param stockName 종목 이름
+     * @param stockColor 종목 프로필 색 번호 (1~10). 색 배정 전에 상장된 기존 종목이면 {@code null}
      * @param treasuryStock 자사주(내 종목) 여부
      * @param quantity 보유 수량 (예약 수량 포함)
      * @param orderableQuantity 매도 주문 가능 수량
@@ -40,12 +41,13 @@ record MyAssetResponse(long playerId, long deposit, long orderableDeposit, long 
      * @param profit 평가 손익 (평가 금액 - 매입 금액)
      * @param returnRate 수익률(%). 소수점 첫째 자리까지
      */
-    record Holding(long stockId, String stockName, boolean treasuryStock, long quantity,
-            long orderableQuantity, long currentPrice, long averagePrice,
+    record Holding(long stockId, String stockName, Integer stockColor, boolean treasuryStock,
+            long quantity, long orderableQuantity, long currentPrice, long averagePrice,
             long valuation, long profit, BigDecimal returnRate) {
 
         static Holding from(HoldingAsset holding) {
-            return new Holding(holding.stockId(), holding.stockName(), holding.treasuryStock(),
+            return new Holding(holding.stockId(), holding.stockName(), holding.stockColor(),
+                    holding.treasuryStock(),
                     holding.quantity(), holding.orderableQuantity(), holding.currentPrice(),
                     holding.averagePrice(), holding.valuation(), holding.profit(),
                     holding.returnRate());

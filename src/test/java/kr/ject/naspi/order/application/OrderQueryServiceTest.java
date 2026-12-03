@@ -2,6 +2,7 @@ package kr.ject.naspi.order.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -103,7 +104,7 @@ class OrderQueryServiceTest {
         sellerPlayer = players.get(1);
         buyerPlayer = players.get(2);
         Stock stock = Stock.list(leagueId, listerPlayer, StockName.of("종목"),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), 1);
         stock.open();
         stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(leagueId, stockId, 1, 10_000));
@@ -311,6 +312,7 @@ class OrderQueryServiceTest {
                 .containsExactly(pendingBuy, partialSell, pendingSell);
         OrderSummary buy = list.get(0);
         assertThat(buy.stockName()).isEqualTo("종목");
+        assertThat(buy.stockColor()).isEqualTo(1);
         assertThat(buy.side()).isEqualTo(OrderSide.BUY);
         assertThat(buy.price()).isEqualTo(9_000L);
         assertThat(buy.quantity()).isEqualTo(3);
@@ -420,7 +422,7 @@ class OrderQueryServiceTest {
         long otherLister = entityManager.persistAndGetId(
                 Player.enter(leagueId, 4L, NOW.minusDays(1)), Long.class);
         Stock otherListed = Stock.list(leagueId, otherLister, StockName.of("다른종목"),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), 2);
         otherListed.open();
         long otherStock = entityManager.persistAndGetId(otherListed, Long.class);
         entityManager.persist(StockDailyPrice.open(leagueId, otherStock, 1, 10_000));
@@ -434,7 +436,8 @@ class OrderQueryServiceTest {
         entityManager.clear();
 
         assertThat(queryService.getOrders(SELLER_MEMBER, leagueId, OrderListType.PENDING,
-                otherStock)).extracting(OrderSummary::orderId).containsExactly(other.orderId());
+                otherStock)).extracting(OrderSummary::orderId, OrderSummary::stockColor)
+                .containsExactly(tuple(other.orderId(), 2));
         assertThat(queryService.getOrders(SELLER_MEMBER, leagueId, OrderListType.PENDING, null))
                 .hasSize(2);
         assertThatThrownBy(() -> queryService.getOrders(SELLER_MEMBER, leagueId,

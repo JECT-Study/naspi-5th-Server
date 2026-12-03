@@ -18,6 +18,7 @@ import kr.ject.naspi.order.application.TradeExecuted;
 import kr.ject.naspi.websocket.api.response.orderbook.OrderBookResponse;
 import kr.ject.naspi.websocket.api.response.orderbook.OrderBookResponse.Level;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
+import kr.ject.naspi.websocket.application.TopicPublishExecutor;
 import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import lombok.RequiredArgsConstructor;
@@ -56,9 +57,6 @@ public class OrderBookTopic {
     static final Pattern DESTINATION =
             Pattern.compile("^/topic/leagues/(\\d+)/stocks/(\\d+)/orderbook$");
 
-    /** 발행을 실행할 웹소켓 발행 스레드 풀 ({@code WebSocketConfig#topicTaskScheduler}). */
-    static final String PUBLISH_EXECUTOR = "topicTaskScheduler";
-
     private final TopicSubscriptions subscriptions;
     private final OrderBookQueryService orderBookQueryService;
     private final TopicMessagePublisher publisher;
@@ -69,7 +67,7 @@ public class OrderBookTopic {
      *
      * @param event 체결 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTradeExecuted(TradeExecuted event) {
         publish("체결", event.leagueId(), stockId -> stockId == event.stockId());
@@ -80,7 +78,7 @@ public class OrderBookTopic {
      *
      * @param event 주문 접수 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onOrderPlaced(OrderPlaced event) {
         publish("주문 접수", event.leagueId(), stockId -> stockId == event.stockId());
@@ -91,7 +89,7 @@ public class OrderBookTopic {
      *
      * @param event 주문 종료 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onOrderCanceled(OrderCanceled event) {
         if (event.leagueEnded()) {
@@ -106,7 +104,7 @@ public class OrderBookTopic {
      *
      * @param event 현재가 변경 이벤트
      */
-    @Async(PUBLISH_EXECUTOR)
+    @Async(TopicPublishExecutor.BEAN_NAME)
     @EventListener
     public void onCurrentPricesChanged(CurrentPricesChanged event) {
         event.leagueIds().stream()

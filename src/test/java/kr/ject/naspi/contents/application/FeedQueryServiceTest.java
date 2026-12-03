@@ -87,8 +87,8 @@ class FeedQueryServiceTest {
     @BeforeEach
     void setUp() {
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
-                new LeagueStock(STOCK_ID, "종목A", "소개", 70L, null),
-                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 71L, null)));
+                new LeagueStock(STOCK_ID, "종목A", "소개", 1, 70L, null),
+                new LeagueStock(OTHER_STOCK_ID, "종목B", "소개", 2, 71L, null)));
         given(leagueQueryService.requireAccessiblePlayer(VIEWER_MEMBER_ID, LEAGUE_ID))
                 .willReturn(VIEWER_PLAYER_ID);
         given(leagueQueryService.requireAccessiblePlayer(OUTSIDER_MEMBER_ID, LEAGUE_ID))
@@ -178,10 +178,12 @@ class FeedQueryServiceTest {
         assertThat(news.newsId()).isEqualTo(otherNews);
         assertThat(news.stockId()).isEqualTo(OTHER_STOCK_ID);
         assertThat(news.stockName()).isEqualTo("종목B");
+        assertThat(news.stockColor()).isEqualTo(2);
         DisclosureListItem disclosure = (DisclosureListItem) page.items().get(2);
         assertThat(disclosure.disclosureId()).isEqualTo(mine.getId());
         assertThat(disclosure.stockId()).isEqualTo(STOCK_ID);
         assertThat(disclosure.stockName()).isEqualTo("종목A");
+        assertThat(disclosure.stockColor()).isEqualTo(1);
     }
 
     @Test

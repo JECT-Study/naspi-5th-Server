@@ -17,10 +17,14 @@ import lombok.NoArgsConstructor;
  *
  * <p>리그·상장자는 FK 없이 ID로만 참조한다. 같은 리그 안에서 이름은 중복될 수 없고,
  * 상장자(플레이어)는 하나의 종목만 상장할 수 있다. 서비스가 먼저 검증하고 DB 제약이 동시 요청을 막는다.
+ * 프로필 색 번호도 같은 리그 안에서 중복될 수 없다.
  */
 @Entity
 @Table(name = "stock",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"league_id", "name"}))
+        uniqueConstraints = {
+            @UniqueConstraint(columnNames = {"league_id", "name"}),
+            @UniqueConstraint(name = "uk_stock_league_color", columnNames = {"league_id", "color"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Stock {
@@ -53,12 +57,19 @@ public class Stock {
     @Column(name = "current_price")
     private Long currentPrice;
 
+    /**
+     * 프로필 배경 색 번호 (1~10, {@link StockColor}). 색 배정 전에 상장된 기존 종목은 {@code null}이다.
+     */
+    @Column(name = "color")
+    private Integer color;
+
     private Stock(long leagueId, long listerPlayerId, StockName name,
-            StockDescription description) {
+            StockDescription description, int color) {
         this.leagueId = leagueId;
         this.listerPlayerId = listerPlayerId;
         this.name = name;
         this.description = description;
+        this.color = color;
     }
 
     /**
@@ -68,11 +79,14 @@ public class Stock {
      * @param listerPlayerId 상장자 플레이어 ID
      * @param name 종목 이름
      * @param description 종목 소개
+     * @param color 프로필 색 번호 (1~10). 같은 리그 안 중복 검사는 호출하는 쪽이 맡는다
      * @return 상장된 종목
+     * @throws IllegalArgumentException 색 번호가 1~10 범위를 벗어난 경우
      */
     public static Stock list(long leagueId, long listerPlayerId, StockName name,
-            StockDescription description) {
-        return new Stock(leagueId, listerPlayerId, name, description);
+            StockDescription description, int color) {
+        StockColor.validate(color);
+        return new Stock(leagueId, listerPlayerId, name, description, color);
     }
 
     /**

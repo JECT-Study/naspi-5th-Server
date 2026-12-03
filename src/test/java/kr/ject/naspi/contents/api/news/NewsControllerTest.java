@@ -85,6 +85,7 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.data.items[0].type").value("NEWS"))
                 .andExpect(jsonPath("$.data.items[0].newsId").value(30))
                 .andExpect(jsonPath("$.data.items[0].stockName").value("종목A"))
+                .andExpect(jsonPath("$.data.items[0].stockColor").value(1))
                 .andExpect(jsonPath("$.data.items[0].newsType").value("DISCLOSURE"))
                 .andExpect(jsonPath("$.data.items[0].sentiment").value("POSITIVE"))
                 .andExpect(jsonPath("$.data.items[0].commentCount").value(3))
@@ -105,7 +106,7 @@ class NewsControllerTest {
     }
 
     @Test
-    @DisplayName("뉴스 상세는 목록 항목의 필드(제목, 본문, 호재/악재, 발행 정보, 댓글 수)에 댓글 전체와 연결된 공시를 더해 준다")
+    @DisplayName("뉴스 상세는 목록 항목의 필드(종목 이름, 제목, 본문, 호재/악재, 발행 정보, 댓글 수)에 댓글 전체와 연결된 공시를 더해 준다")
     void detail() throws Exception {
         given(newsQueryService.getDetail(MEMBER_ID, 3L, 11L, 30L))
                 .willReturn(newsDetail(new NewsDisclosure(20L, "공시 제목", "공시 본문", CREATED_AT)));
@@ -114,6 +115,8 @@ class NewsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.newsId").value(30))
                 .andExpect(jsonPath("$.data.stockId").value(11))
+                .andExpect(jsonPath("$.data.stockName").value("종목A"))
+                .andExpect(jsonPath("$.data.stockColor").doesNotExist())
                 .andExpect(jsonPath("$.data.newsType").value("DISCLOSURE"))
                 .andExpect(jsonPath("$.data.title").value("뉴스 제목"))
                 .andExpect(jsonPath("$.data.body").value("뉴스 본문"))
@@ -136,7 +139,7 @@ class NewsControllerTest {
     @DisplayName("제보 뉴스는 제보자 플레이어 ID, 내가 제보한 뉴스인지(삭제 버튼 표시용), 첨부 이미지 서명 URL을 준다")
     void reportNewsReporter() throws Exception {
         given(newsQueryService.getDetail(MEMBER_ID, 3L, 11L, 30L)).willReturn(new NewsDetail(
-                30L, 11L, NewsType.REPORT, "종목A, 소식", "본문 제보자 나", NewsSentiment.POSITIVE,
+                30L, 11L, "종목A", NewsType.REPORT, "종목A, 소식", "본문 제보자 나", NewsSentiment.POSITIVE,
                 2, CREATED_AT, PUBLISHED_AT, 70L, true,
                 List.of(new ImageUrl(5L, "https://signed/5", PUBLISHED_AT.plusMinutes(5))),
                 List.of(), null));
@@ -228,13 +231,13 @@ class NewsControllerTest {
     }
 
     private static NewsListItem item() {
-        return new NewsListItem(30L, 11L, "종목A", NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
+        return new NewsListItem(30L, 11L, "종목A", 1, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, null, false, List.of(),
                 comments());
     }
 
     private static NewsDetail newsDetail(NewsDisclosure disclosure) {
-        return new NewsDetail(30L, 11L, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
+        return new NewsDetail(30L, 11L, "종목A", NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 2,
                 CREATED_AT, PUBLISHED_AT, null, false, List.of(), List.of(comment()), disclosure);
     }

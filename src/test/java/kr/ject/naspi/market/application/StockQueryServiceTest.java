@@ -43,11 +43,11 @@ class StockQueryServiceTest {
         list(2L, 20L, "가나다");
 
         assertThat(service.findAllByLeagueId(1L))
-                .extracting(LeagueStock::stockId, LeagueStock::name,
+                .extracting(LeagueStock::stockId, LeagueStock::name, LeagueStock::color,
                         LeagueStock::listerPlayerId, LeagueStock::currentPrice)
                 .containsExactly(
-                        tuple(first, "가나다", 10L, null),
-                        tuple(second, "라마바", 11L, null));
+                        tuple(first, "가나다", 1, 10L, null),
+                        tuple(second, "라마바", 2, 11L, null));
     }
 
     @Test
@@ -55,11 +55,11 @@ class StockQueryServiceTest {
     void findAllByLeagueIdFromCache() {
         long stockId = list(1L, 10L, "가나다");
         cache.replaceAll(Map.of(1L, List.of(
-                new StockSnapshot(stockId, 1L, "가나다", "소개", 10L, 10_500L))));
+                new StockSnapshot(stockId, 1L, "가나다", "소개", 7, 10L, 10_500L))));
 
         assertThat(service.findAllByLeagueId(1L))
-                .extracting(LeagueStock::stockId, LeagueStock::currentPrice)
-                .containsExactly(tuple(stockId, 10_500L));
+                .extracting(LeagueStock::stockId, LeagueStock::color, LeagueStock::currentPrice)
+                .containsExactly(tuple(stockId, 7, 10_500L));
     }
 
     @Test
@@ -81,9 +81,16 @@ class StockQueryServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.STOCK_NOT_FOUND);
     }
 
+    /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
+    private int colorSeq;
+
+    private int nextColor() {
+        return colorSeq++ % 10 + 1;
+    }
+
     private long list(long leagueId, long listerPlayerId, String name) {
         Stock stock = Stock.list(leagueId, listerPlayerId, StockName.of(name),
-                StockDescription.of("소개"));
+                StockDescription.of("소개"), nextColor());
         return entityManager.persistAndGetId(stock, Long.class);
     }
 }

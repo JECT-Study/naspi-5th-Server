@@ -66,6 +66,7 @@ class OrderDetailControllerTest {
                 .andExpect(jsonPath("$.data.orderId").value(11))
                 .andExpect(jsonPath("$.data.stockId").value(5))
                 .andExpect(jsonPath("$.data.stockName").value("종목"))
+                .andExpect(jsonPath("$.data.stockColor").doesNotExist())
                 .andExpect(jsonPath("$.data.side").value("SELL"))
                 .andExpect(jsonPath("$.data.type").value("LIMIT"))
                 .andExpect(jsonPath("$.data.quantity").value(10))
