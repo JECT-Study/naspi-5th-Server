@@ -207,10 +207,10 @@ class OrderQueryServiceTest {
     }
 
     @Test
-    @DisplayName("자전거래로 취소된 주문은 내 주문 간 체결 방지 사유를 제공한다")
+    @DisplayName("시장가 주문이 자전거래로 취소되면 내 주문 간 체결 방지 사유를 제공한다")
     void selfTradePrevented() {
         limit(sellerPlayer, OrderSide.SELL, 11_000, 10);
-        long buy = limit(sellerPlayer, OrderSide.BUY, 11_000, 5);
+        long buy = market(sellerPlayer, OrderSide.BUY, 5);
 
         OrderDetail detail = queryService.getOrderDetail(SELLER_MEMBER, leagueId, buy);
 

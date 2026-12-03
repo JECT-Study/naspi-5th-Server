@@ -70,7 +70,7 @@ public record OrderDetailResponse(
                     - `USER_REQUESTED`: 사용자 직접 취소
                     - `MARKET_PARTIALLY_FILLED`: 시장가 일부 체결 후 잔량 취소
                     - `MARKET_NOT_FILLED`: 시장가 체결 없이 전량 취소
-                    - `SELF_TRADE_PREVENTED`: 자전거래 방지
+                    - `SELF_TRADE_PREVENTED`: 자전거래 방지(시장가 주문)
                     - `TRADING_DAY_EXPIRED`: 거래일 변경 만료
                     - `MEMBER_WITHDRAWN`: 회원 탈퇴
                     - `LEAGUE_ENDED`: 리그 종료""",

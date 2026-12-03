@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>호가창 조회 → 주문 저장 → 매칭 → 체결마다 정산, 체결 기록 저장, 종목 현재가·거래량 갱신,
  *       {@link TradeExecuted} 발행</li>
  * </ol>
- * 미체결 잔여 수량은 대기 주문으로 남는다. 시간 우선순위가 주문 {@code id} 순서이므로 주문 저장은 반드시
+ * 미체결 잔여 수량은 대기 주문으로 남는다 (본인 반대 주문을 만나 체결이 멈춘 경우 포함). 시간 우선순위가 주문 {@code id} 순서이므로 주문 저장은 반드시
  * 리그 락을 잡은 뒤에 한다.
  *
  * <p>취소도 같은 리그 락을 먼저 잡으므로 같은 리그의 접수·체결과 차례로 처리된다. 취소와 체결이 동시에
@@ -84,8 +84,6 @@ public class LimitOrderService {
         orderRepository.save(order);
         MatchResult result = OrderMatcher.match(book, order, command.price());
         support.settleAll(result, now);
-        // 자전거래로 취소된 신규 주문의 미체결 잔여 수량에 묶인 예약을 푼다.
-        support.releaseRemaining(order);
         eventPublisher.publishEvent(new OrderPlaced(order.getLeagueId(), order.getStockId(),
                 order.getId(), order.getPlayerId()));
         return PlacedOrder.from(order);

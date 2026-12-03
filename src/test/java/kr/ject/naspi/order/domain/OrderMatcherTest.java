@@ -126,8 +126,8 @@ class OrderMatcherTest {
     }
 
     @Test
-    @DisplayName("같은 계정의 매수·매도 주문이 체결될 차례가 되면 신규 주문의 잔여 수량을 취소하고 기존 대기 주문은 유지한다")
-    void selfTradePrevented() {
+    @DisplayName("신규·대기 주문이 모두 지정가이면 본인 주문을 만난 시점에 탐색을 멈추고 신규 미체결 잔량은 취소하지 않고 대기한다")
+    void limitSelfTradeKeepsRemaining() {
         Order mine = limit(1, OrderSide.SELL, 10_000, 10);
         Order buy = limit(1, OrderSide.BUY, 10_000, 10);
 
@@ -135,17 +135,17 @@ class OrderMatcherTest {
 
         assertThat(result.selfTradePrevented()).isTrue();
         assertThat(result.executions()).isEmpty();
-        assertThat(buy.getStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(buy.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(buy.isResting()).isTrue();
+        assertThat(buy.getRemainingQuantity()).isEqualTo(10);
+        assertThat(buy.getCancelReason()).isNull();
+        assertThat(buy.getCanceledAt()).isNull();
         assertThat(mine.getStatus()).isEqualTo(OrderStatus.PENDING);
         assertThat(mine.getRemainingQuantity()).isEqualTo(10);
-        assertThat(buy.getCancelReason()).isEqualTo(CancelReason.SELF_TRADE_PREVENTED);
-        assertThat(buy.getCanceledAt()).isEqualTo(buy.getOrderedAt());
-        assertThat(buy.getRemainingQuantity()).isEqualTo(10);
-        assertThat(mine.getCancelReason()).isNull();
     }
 
     @Test
-    @DisplayName("자전거래 차례 이전에 이미 체결된 부분은 유지된다")
+    @DisplayName("지정가 자전거래 차례 이전에 이미 체결된 부분은 유지되고 남은 잔량은 대기한다")
     void selfTradeKeepsEarlierFills() {
         Order other = limit(2, OrderSide.SELL, 9_000, 4);
         Order mine = limit(1, OrderSide.SELL, 10_000, 10);
@@ -155,12 +155,26 @@ class OrderMatcherTest {
 
         assertThat(result.executedQuantity()).isEqualTo(4);
         assertThat(result.selfTradePrevented()).isTrue();
-        assertThat(buy.getStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(buy.getStatus()).isEqualTo(OrderStatus.PARTIALLY_FILLED);
         assertThat(buy.filledQuantity()).isEqualTo(4);
+        assertThat(buy.getRemainingQuantity()).isEqualTo(6);
+        assertThat(buy.getCancelReason()).isNull();
         assertThat(other.getStatus()).isEqualTo(OrderStatus.FILLED);
         assertThat(mine.getStatus()).isEqualTo(OrderStatus.PENDING);
-        assertThat(buy.getCancelReason()).isEqualTo(CancelReason.SELF_TRADE_PREVENTED);
-        assertThat(buy.getRemainingQuantity()).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("지정가 신규 주문은 본인 주문 뒤의 다른 참여자 주문과도 체결 탐색을 하지 않는다")
+    void limitSelfTradeSkipsWorseQuotes() {
+        Order mine = limit(1, OrderSide.SELL, 10_000, 10);
+        Order other = limit(2, OrderSide.SELL, 10_000, 10);
+        Order buy = limit(1, OrderSide.BUY, 10_000, 10);
+
+        MatchResult result = OrderMatcher.match(book(mine, other), buy, buy.getPrice());
+
+        assertThat(result.executions()).isEmpty();
+        assertThat(other.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(buy.getStatus()).isEqualTo(OrderStatus.PENDING);
     }
 
     @Test

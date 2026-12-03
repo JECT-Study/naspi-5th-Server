@@ -10,14 +10,14 @@ import kr.ject.naspi.order.domain.OrderStatus;
  * @param orderId 주문 ID
  * @param status 접수·매칭 직후 상태
  * @param quantity 주문 수량
- * @param remainingQuantity 미체결 잔여 수량 (자전거래로 취소된 경우 취소된 수량)
+ * @param remainingQuantity 미체결 잔여 수량 (본인 반대 주문을 만나 멈춘 잔량도 대기한다)
  */
 public record PlaceLimitOrderResponse(
         @Schema(description = "주문 ID", example = "1") long orderId,
         @Schema(description = "접수·매칭 직후 상태 (PENDING 대기, PARTIALLY_FILLED 부분 체결, "
-                + "FILLED 체결 완료, CANCELED 취소)", example = "PENDING") OrderStatus status,
+                + "FILLED 체결 완료)", example = "PENDING") OrderStatus status,
         @Schema(description = "주문 수량 (주)", example = "10") long quantity,
-        @Schema(description = "미체결 잔여 수량 (주). 자전거래로 취소된 경우 취소된 수량",
+        @Schema(description = "미체결 잔여 수량 (주). 본인 반대 주문을 만나 멈춘 잔량도 대기한다",
                 example = "10") long remainingQuantity) {
 
     /**

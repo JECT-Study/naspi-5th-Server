@@ -9,7 +9,7 @@ import kr.ject.naspi.order.domain.OrderStatus;
  * @param orderId 주문 ID
  * @param status 접수·매칭 직후 상태
  * @param quantity 주문 수량
- * @param remainingQuantity 미체결 잔여 수량. 자전거래로 취소된 경우 취소된 수량이다
+ * @param remainingQuantity 미체결 잔여 수량. 시장가가 취소된 경우 취소된 수량이다
  */
 public record PlacedOrder(long orderId, OrderStatus status, long quantity,
         long remainingQuantity) {
