@@ -3,11 +3,16 @@ package kr.ject.naspi.league.application;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.application.PlayerTotalAsset;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.league.domain.DailyAssetSnapshot;
 import kr.ject.naspi.league.domain.DailyAssetSnapshotRepository;
+import kr.ject.naspi.league.domain.Player;
+import kr.ject.naspi.league.domain.PlayerRepository;
+import kr.ject.naspi.league.domain.PlayerType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -24,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       집계(AST-08)가 맡는다. 평가 가격이 원 단위 정수라 원 미만이 생기지 않는다.</li>
  * </ul>
  *
+ * <p>유동성 봇은 참여자가 아니므로 집계 대상에서 제외한다.
+ *
  * <p>탈퇴한 참여자도 저장하고 조회하는 쪽이 거른다. 1~6일차는 거래일 전환({@link TradingDayChangeUseCase})이
  * market 확정 종가로 {@link #record}를, 7일차는 리그 결과 산정({@link LeagueResultUseCase})이 이미 집계한 최종
  * 결과로 {@link #save}를 호출한다. 하위 모듈 asset을 호출하므로 UseCase다. 리그 락을 잡은 거래일 전환·리그 종료
@@ -35,6 +42,7 @@ public class DailyAssetSnapshotUseCase {
 
     private final DailyAssetSnapshotRepository dailyAssetSnapshotRepository;
     private final AssetQueryService assetQueryService;
+    private final PlayerRepository playerRepository;
 
     /**
      * 마감하는 거래일의 참여자별 자산을 종가로 집계해 저장한다 (1~6일차).
@@ -68,7 +76,11 @@ public class DailyAssetSnapshotUseCase {
         if (totals.isEmpty()) {
             return;
         }
+        // 유동성 봇은 참여자가 아니므로 기록하지 않는다.
+        Set<Long> botIds = playerRepository.findAllByLeagueIdAndType(leagueId, PlayerType.BOT)
+                .stream().map(Player::getId).collect(Collectors.toSet());
         List<DailyAssetSnapshot> snapshots = totals.stream()
+                .filter(total -> !botIds.contains(total.playerId()))
                 .map(total -> DailyAssetSnapshot.of(leagueId, tradingDay, total.playerId(),
                         total.deposit(), total.stockValuation(), total.totalAsset()))
                 .toList();

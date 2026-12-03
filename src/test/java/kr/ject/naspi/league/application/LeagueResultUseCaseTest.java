@@ -123,6 +123,30 @@ class LeagueResultUseCaseTest {
     }
 
     @Test
+    @DisplayName("유동성 봇은 최종 순위 산정 및 참여자별 결과 공개 대상에서 제외된다")
+    void excludesBot() {
+        Player lister = player(LISTED_AT);
+        Player other = player(LISTED_AT);
+        long stockId = stock(lister);
+        account(lister, 50_000_000);
+        holding(lister, stockId, 2_500);
+        account(other, 60_000_000);
+        Player bot = entityManager.persist(Player.createBot(LEAGUE_ID, LISTED_AT));
+        account(bot, 900_000_000);
+        holding(bot, stockId, 2_500);
+        trade(stockId, LAST_DAY, 12_000, 500, DAY7);
+        entityManager.flush();
+
+        useCase.calculate(LEAGUE_ID, ENDS_AT, FINALIZED_AT);
+
+        assertThat(resultPlayers()).extracting(LeagueResultPlayer::getPlayerId,
+                        LeagueResultPlayer::getFinalRank)
+                .containsExactly(tuple(lister.getId(), 1), tuple(other.getId(), 2));
+        assertThat(lastDaySnapshots()).extracting(DailyAssetSnapshot::getPlayerId)
+                .doesNotContain(bot.getId());
+    }
+
+    @Test
     @DisplayName("자사주도 종료 평가 가격으로 평가해 최종 총자산에 포함한다")
     void includesTreasuryStock() {
         Player lister = player(LISTED_AT);

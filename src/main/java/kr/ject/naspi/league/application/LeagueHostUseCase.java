@@ -10,6 +10,7 @@ import kr.ject.naspi.league.domain.LeagueRepository;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.PlayerRepository;
+import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.market.application.StockListingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -100,7 +101,8 @@ public class LeagueHostUseCase {
                 .filter(found -> !found.isUnavailable())
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND));
 
-        List<Player> players = playerRepository.findAllByLeagueId(leagueId);
+        List<Player> players = playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL);
         Player requester = players.stream()
                 .filter(player -> Objects.equals(player.getMemberId(), memberId))
                 .findFirst()

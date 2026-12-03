@@ -300,6 +300,55 @@ class LeagueQueryServiceTest {
     }
 
     @Test
+    @DisplayName("시작된 리그의 플레이어 목록과 참여 인원에 유동성 봇은 포함되지 않는다")
+    void startedLeaguePlayersExcludeBot() {
+        CreatedLeague league = leagueWithParticipants(3);
+        long host = memberOf(league);
+        leagueStartUseCase.start(host, league.leagueId());
+
+        assertThat(queryService.getPlayers(host, league.leagueId()).players()).hasSize(3);
+        assertThat(queryService.getPlayersInLeague(league.leagueId()).players()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("내 리그 목록의 입장 인원과 참여자 수에 유동성 봇은 포함되지 않는다")
+    void myLeaguesExcludeBot() {
+        long me = member("나");
+        startedLeagueOf(me, "진행");
+
+        assertThat(queryService.getMyLeagues(me))
+                .extracting(MyLeague::playerCount, MyLeague::participantCount)
+                .containsExactly(tuple(3L, 3L));
+    }
+
+    @Test
+    @DisplayName("플레이어 이름 조회에 유동성 봇 ID를 넘기면 결과에서 빠진다")
+    void playerNamesExcludeBot() {
+        CreatedLeague league = leagueWithParticipants(3);
+        leagueStartUseCase.start(memberOf(league), league.leagueId());
+        long botId = queryService.findBotPlayerId(league.leagueId()).orElseThrow();
+
+        assertThat(queryService.getPlayerNames(league.leagueId(),
+                List.of(league.hostPlayerId(), botId)))
+                .containsOnlyKeys(league.hostPlayerId());
+    }
+
+    @Test
+    @DisplayName("리그의 유동성 봇 플레이어 ID는 시작 후에 조회되고, 시작 전에는 빈 값이다")
+    void findBotPlayerId() {
+        CreatedLeague league = leagueWithParticipants(3);
+
+        assertThat(queryService.findBotPlayerId(league.leagueId())).isEmpty();
+
+        leagueStartUseCase.start(memberOf(league), league.leagueId());
+
+        Long botId = queryService.findBotPlayerId(league.leagueId()).orElseThrow();
+        Player bot = entityManager.find(Player.class, botId);
+        assertThat(bot.isBot()).isTrue();
+        assertThat(bot.getMemberId()).isNull();
+    }
+
+    @Test
     @DisplayName("플레이어의 탈퇴 여부를 확인한다 (탈퇴하면 true, 아니면 false, 그 리그의 플레이어가 아니면 false)")
     void isPlayerWithdrawn() {
         CreatedLeague league = leagueWithParticipants(3);

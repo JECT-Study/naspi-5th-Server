@@ -20,6 +20,7 @@ import kr.ject.naspi.league.domain.LeagueRepository;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.PlayerRepository;
+import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.league.domain.Ranked;
 import kr.ject.naspi.league.domain.Ranking;
 import kr.ject.naspi.league.domain.TradingDay;
@@ -103,7 +104,8 @@ public class DailyRankingQueryUseCase {
             throw new NaspiRuntimeException("마감된 거래일의 자산 집계가 없습니다. leagueId="
                     + leagueId + ", tradingDay=" + rankingDay);
         }
-        Map<Long, Player> players = playerRepository.findAllByLeagueId(leagueId).stream()
+        Map<Long, Player> players = playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL).stream()
                 .collect(Collectors.toMap(Player::getId, Function.identity()));
         List<DailyAssetSnapshot> targets = snapshots.stream()
                 .filter(snapshot -> !playerOf(players, snapshot).isWithdrawn())

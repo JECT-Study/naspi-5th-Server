@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.Holding;
 import kr.ject.naspi.league.domain.DailyAssetSnapshot;
+import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.market.application.StockQueryService;
 import kr.ject.naspi.market.domain.Stock;
 import kr.ject.naspi.market.domain.StockDescription;
@@ -118,6 +120,24 @@ class DailyAssetSnapshotUseCaseTest {
                 .containsExactly(
                         tuple(LISTER, 0L, 20_000_000L, 20_000_000L),
                         tuple(HOLDER, 100_000_000L, 0L, 100_000_000L));
+    }
+
+    @Test
+    @DisplayName("거래일별 자산 집계는 참여자별로 기록하고 유동성 봇은 기록하지 않는다")
+    void excludesBot() {
+        long stockId = stock(LISTER, "가나다");
+        account(HOLDER, 50_000_000);
+        holding(HOLDER, stockId, 1_000);
+        Player bot = entityManager.persist(
+                Player.createBot(LEAGUE_ID, LocalDateTime.of(2026, 11, 16, 12, 0)));
+        account(bot.getId(), 75_000_000);
+        holding(bot.getId(), stockId, 2_500);
+        entityManager.flush();
+
+        useCase.record(LEAGUE_ID, DAY, Map.of(stockId, 10_000L));
+
+        assertThat(snapshots()).extracting(DailyAssetSnapshot::getPlayerId)
+                .containsExactly(HOLDER);
     }
 
     @Test

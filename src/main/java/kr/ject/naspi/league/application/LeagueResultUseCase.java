@@ -22,6 +22,7 @@ import kr.ject.naspi.league.domain.LeagueResultStock;
 import kr.ject.naspi.league.domain.LeagueResultStockRepository;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.PlayerRepository;
+import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.league.domain.Ranked;
 import kr.ject.naspi.league.domain.Ranking;
 import kr.ject.naspi.league.domain.TradingSchedule;
@@ -92,7 +93,9 @@ public class LeagueResultUseCase {
         Map<Long, PlayerTotalAsset> totals = allTotals.stream()
                 .collect(Collectors.toMap(PlayerTotalAsset::playerId, Function.identity()));
 
-        Map<Long, Player> targets = playerRepository.findAllByLeagueId(leagueId).stream()
+        // 유동성 봇은 최종 순위 산정 및 결과 공개 대상이 아니다.
+        Map<Long, Player> targets = playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL).stream()
                 .filter(Player::isListed)
                 .filter(player -> !player.isWithdrawnBefore(endsAt))
                 .collect(Collectors.toMap(Player::getId, Function.identity()));

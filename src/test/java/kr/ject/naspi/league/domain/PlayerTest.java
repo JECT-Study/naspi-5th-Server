@@ -16,6 +16,28 @@ class PlayerTest {
     }
 
     @Test
+    @DisplayName("유동성 봇 플레이어는 회원 없이 봇 유형으로 생성되고 상장 참여자가 아니다")
+    void createBot() {
+        LocalDateTime at = LocalDateTime.of(2026, 11, 16, 12, 0);
+
+        Player bot = Player.createBot(1L, at);
+
+        assertThat(bot.getMemberId()).isNull();
+        assertThat(bot.getType()).isEqualTo(PlayerType.BOT);
+        assertThat(bot.isBot()).isTrue();
+        assertThat(bot.isListed()).isFalse();
+        assertThat(bot.getListedAt()).isNull();
+        assertThat(bot.getJoinedAt()).isEqualTo(at);
+    }
+
+    @Test
+    @DisplayName("회원이 입장한 플레이어는 일반 유형이고 봇이 아니다")
+    void enterIsNormal() {
+        assertThat(player().getType()).isEqualTo(PlayerType.NORMAL);
+        assertThat(player().isBot()).isFalse();
+    }
+
+    @Test
     @DisplayName("시작된 리그의 플레이어가 탈퇴하면 탈퇴 일시가 기록된다")
     void recordsWithdrawnAt() {
         Player player = player();

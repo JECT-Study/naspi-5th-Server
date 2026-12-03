@@ -10,6 +10,8 @@ import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueStatus;
+import kr.ject.naspi.league.domain.Player;
+import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.league.domain.TradingDay;
 import kr.ject.naspi.market.application.LeagueStock;
 import kr.ject.naspi.market.application.StockListingService;
@@ -51,6 +53,9 @@ class LeagueStartUseCaseTest {
 
     @Autowired
     private LeagueCreationUseCase useCase;
+
+    @Autowired
+    private LeagueQueryService leagueQueryService;
 
     @Autowired
     private TestEntityManager entityManager;
@@ -138,13 +143,59 @@ class LeagueStartUseCaseTest {
     }
 
     @Test
-    @DisplayName("리그가 시작되면 같은 트랜잭션에서 모든 참여자에게 초기 자산이 배분된다")
+    @DisplayName("리그가 시작되면 같은 트랜잭션에서 모든 참여자와 유동성 봇에게 초기 자산이 배분된다")
     void allocatesInitialAssets() {
         CreatedLeague created = leagueWithParticipants(3);
 
         useCaseUnderTest.start(HOST_MEMBER_ID, created.leagueId());
 
-        assertThat(countAccounts(created.leagueId())).isEqualTo(3);
+        assertThat(countAccounts(created.leagueId())).isEqualTo(4);
+        Long botPlayerId = leagueQueryService.findBotPlayerId(created.leagueId()).orElseThrow();
+        Long botAccounts = entityManager.getEntityManager()
+                .createQuery("select count(a) from Account a where a.leagueId = :leagueId"
+                        + " and a.playerId = :playerId", Long.class)
+                .setParameter("leagueId", created.leagueId())
+                .setParameter("playerId", botPlayerId)
+                .getSingleResult();
+        assertThat(botAccounts).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("리그가 시작되면 회원이 없는 유동성 봇 플레이어가 리그당 1개 생성된다")
+    void createsLiquidityBot() {
+        CreatedLeague created = leagueWithParticipants(3);
+
+        useCaseUnderTest.start(HOST_MEMBER_ID, created.leagueId());
+
+        List<Player> bots = botsOf(created.leagueId());
+        assertThat(bots).hasSize(1);
+        Player bot = bots.getFirst();
+        assertThat(bot.getMemberId()).isNull();
+        assertThat(bot.isListed()).isFalse();
+        assertThat(bot.getJoinedAt()).isEqualTo(LocalDateTime.now(clock));
+        assertThatThrownBy(() -> useCaseUnderTest.start(HOST_MEMBER_ID, created.leagueId()))
+                .isInstanceOf(NaspiBizException.class);
+        assertThat(botsOf(created.leagueId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("리그 시작이 거절되면 유동성 봇도 생성되지 않는다")
+    void noBotWhenNotStartable() {
+        CreatedLeague created = leagueWithParticipants(2);
+
+        assertStartFails(HOST_MEMBER_ID, created, ErrorCode.LEAGUE_NOT_STARTABLE);
+
+        assertThat(botsOf(created.leagueId())).isEmpty();
+        assertThat(leagueQueryService.findBotPlayerId(created.leagueId())).isEmpty();
+    }
+
+    private List<Player> botsOf(long leagueId) {
+        return entityManager.getEntityManager()
+                .createQuery("select p from Player p where p.leagueId = :leagueId"
+                        + " and p.type = :type", Player.class)
+                .setParameter("leagueId", leagueId)
+                .setParameter("type", PlayerType.BOT)
+                .getResultList();
     }
 
     @Test
@@ -230,7 +281,7 @@ class LeagueStartUseCaseTest {
         assertThatThrownBy(() -> useCaseUnderTest.start(HOST_MEMBER_ID, created.leagueId()))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_STARTED);
-        assertThat(countAccounts(created.leagueId())).isEqualTo(3);  // 다시 배분되지 않는다
+        assertThat(countAccounts(created.leagueId())).isEqualTo(4);  // 다시 배분되지 않는다
     }
 
     @Test
