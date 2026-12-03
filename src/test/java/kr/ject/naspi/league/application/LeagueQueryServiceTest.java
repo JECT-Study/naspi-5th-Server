@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
+import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeaguePlayers.LeaguePlayer;
@@ -28,6 +29,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ActiveProfiles("test")
@@ -38,6 +40,10 @@ import org.springframework.test.util.ReflectionTestUtils;
         LeagueStartUseCase.class,
         StockOpeningService.class, InitialAssetAllocationService.class, MutableClock.Config.class})
 class LeagueQueryServiceTest {
+
+    /** 리그 시작과 무관한 테스트라 봇 초기 주문 접수는 목으로 대체한다. */
+    @MockitoBean
+    private LiquidityBotInitialOrderService liquidityBotInitialOrderService;
 
     private long kakaoId = 1000L;
 

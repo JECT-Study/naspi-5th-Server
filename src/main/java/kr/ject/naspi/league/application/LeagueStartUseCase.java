@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
 import kr.ject.naspi.asset.application.ListedStock;
+import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.domain.League;
@@ -30,6 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
  * 모든 참여자의 자산 배분이 끝난 같은 시장 상태에서 거래를 시작한다. 시작 시각으로 종료 시각과 1~7일차 거래일을
  * 확정해 저장한다. 리그별 유동성 봇 플레이어를 1개 만들고 초기 자산 배분에 포함한다.
  *
+ * <p>시초가 개시 뒤 유동성 봇이 모든 종목에 초기 매수·매도 주문을 접수·예약하고(하위 모듈 bot), 모든 초기 주문이 접수된
+ * 같은 시장 상태에서 거래를 시작한다.
+ *
  * <p>초기 자산 배분은 하위 모듈인 asset이, 배분 기준이 되는 상장 종목은 하위 모듈인 market이 관리하므로
  * UseCase로 만들어 두 모듈의 서비스를 직접 호출한다.
  */
@@ -43,6 +47,7 @@ public class LeagueStartUseCase {
     private final StockQueryService stockQueryService;
     private final InitialAssetAllocationService initialAssetAllocationService;
     private final StockOpeningService stockOpeningService;
+    private final LiquidityBotInitialOrderService liquidityBotInitialOrderService;
     private final Clock clock;
 
     /**
@@ -50,7 +55,8 @@ public class LeagueStartUseCase {
      *
      * <p>리그 행을 잠그고 처리하므로 시작하는 동안 다른 사용자가 입장하거나 대기실이 만료되지 않는다.
      * 시작 조건을 통과하면 유동성 봇 플레이어를 만든다. 초기 자산 배분을 같은 트랜잭션에서 처리하므로, 배분이 실패하면 리그 시작도 함께 취소되어
-     * 자산 배분이 끝나지 않은 리그에서 거래가 열리지 않는다.
+     * 자산 배분이 끝나지 않은 리그에서 거래가 열리지 않는다. 봇 초기 주문도 같은
+     * 트랜잭션이므로, 접수에 실패하면 리그 시작 전체가 취소된다.
      *
      * @param memberId 시작하는 회원 ID
      * @param leagueId 리그 ID
@@ -91,6 +97,8 @@ public class LeagueStartUseCase {
         initialAssetAllocationService.allocate(leagueId, listedStocks(leagueId), bot.getId());
         // 모든 종목이 시초가로 거래를 시작한다 (현재가 = 최초 기준가 = 시초가).
         stockOpeningService.open(leagueId);
+        // 시초가 개시 뒤, 거래 개시 전에 봇이 모든 종목에 초기 매수·매도 주문을 접수한다 (같은 트랜잭션).
+        liquidityBotInitialOrderService.placeInitialOrders(leagueId, bot.getId());
         return new StartedLeague(leagueId, league.getStartedAt(), league.getEndsAt());
     }
 

@@ -11,6 +11,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
 import kr.ject.naspi.asset.domain.Account;
+import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.market.application.StockListingService;
 import kr.ject.naspi.market.application.StockOpeningService;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,10 @@ import org.springframework.transaction.support.TransactionTemplate;
         OrderClosingTestConfig.class, MutableClock.Config.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberWithdrawalStartConcurrencyTest {
+
+    /** 리그 시작과 무관한 테스트라 봇 초기 주문 접수는 목으로 대체한다. */
+    @MockitoBean
+    private LiquidityBotInitialOrderService liquidityBotInitialOrderService;
 
     @Autowired
     private MemberWithdrawalUseCase memberWithdrawalUseCase;

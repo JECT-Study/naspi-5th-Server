@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.LocalDateTime;
 import java.util.List;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
+import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.domain.League;
@@ -17,8 +18,10 @@ import kr.ject.naspi.market.application.LeagueStock;
 import kr.ject.naspi.market.application.StockListingService;
 import kr.ject.naspi.market.application.StockOpeningService;
 import kr.ject.naspi.market.application.StockQueryService;
+import kr.ject.naspi.market.application.StockTradingDayService;
 import kr.ject.naspi.market.infra.LocalStockSnapshotCache;
 import kr.ject.naspi.member.application.MemberService;
+import kr.ject.naspi.order.application.LimitOrderTestConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +37,8 @@ import org.springframework.test.context.ActiveProfiles;
         InviteCodeIssuer.class, LeagueJoinLimit.class, StockListingService.class,
         StockQueryService.class, LocalStockSnapshotCache.class,
         InitialAssetAllocationService.class, MutableClock.Config.class, LeagueQueryService.class,
-        MemberService.class})
+        MemberService.class, LiquidityBotInitialOrderService.class, LimitOrderTestConfig.class,
+        StockTradingDayService.class})
 class LeagueStartUseCaseTest {
 
     private static final long HOST_MEMBER_ID = 1L;
@@ -196,6 +200,63 @@ class LeagueStartUseCaseTest {
                 .setParameter("leagueId", leagueId)
                 .setParameter("type", PlayerType.BOT)
                 .getResultList();
+    }
+
+    @Test
+    @DisplayName("리그 시작 시 모든 사용자와 봇의 초기 자산 배분 후 봇 초기 주문까지 접수·예약된 상태로 거래를 개시한다")
+    void placesBotInitialOrdersOnStart() {
+        CreatedLeague created = leagueWithParticipants(3);
+
+        useCaseUnderTest.start(HOST_MEMBER_ID, created.leagueId());
+
+        long botPlayerId = leagueQueryService.findBotPlayerId(created.leagueId()).orElseThrow();
+        assertThat(entityManager.find(League.class, created.leagueId()).getStatus())
+                .isEqualTo(LeagueStatus.STARTED);
+        List<Object[]> orders = botOrders(created.leagueId(), botPlayerId);
+        assertThat(orders).hasSize(6);
+        assertThat(orders).extracting(row -> row[0] + ":" + row[1] + ":" + row[2])
+                .containsOnly("BUY:9900:50", "SELL:10100:50");
+        Long reservedDeposit = entityManager.getEntityManager()
+                .createQuery("select a.reservedDeposit from Account a where a.leagueId = :l"
+                        + " and a.playerId = :p", Long.class)
+                .setParameter("l", created.leagueId()).setParameter("p", botPlayerId)
+                .getSingleResult();
+        assertThat(reservedDeposit).isEqualTo(9_900L * 50 * 3);
+    }
+
+    @Test
+    @DisplayName("오전 9시 이전에 시작해도 봇 초기 주문은 1일차 주문으로 접수된다")
+    void startBefore9am() {
+        clock.setTo(LocalDateTime.of(2026, 11, 15, 3, 0));
+        CreatedLeague created = leagueWithParticipants(3);
+
+        useCaseUnderTest.start(HOST_MEMBER_ID, created.leagueId());
+
+        List<Integer> days = entityManager.getEntityManager()
+                .createQuery("select o.tradingDay from Order o where o.leagueId = :l",
+                        Integer.class)
+                .setParameter("l", created.leagueId()).getResultList();
+        assertThat(days).hasSize(6).containsOnly(1);
+    }
+
+    @Test
+    @DisplayName("리그 시작이 거절되면 봇 초기 주문도 접수되지 않는다")
+    void noBotOrdersWhenNotStartable() {
+        CreatedLeague created = leagueWithParticipants(2);
+
+        assertStartFails(HOST_MEMBER_ID, created, ErrorCode.LEAGUE_NOT_STARTABLE);
+
+        Long orders = entityManager.getEntityManager()
+                .createQuery("select count(o) from Order o where o.leagueId = :l", Long.class)
+                .setParameter("l", created.leagueId()).getSingleResult();
+        assertThat(orders).isZero();
+    }
+
+    private List<Object[]> botOrders(long leagueId, long botPlayerId) {
+        return entityManager.getEntityManager()
+                .createQuery("select o.side, o.price, o.quantity from Order o"
+                        + " where o.leagueId = :l and o.playerId = :p", Object[].class)
+                .setParameter("l", leagueId).setParameter("p", botPlayerId).getResultList();
     }
 
     @Test
