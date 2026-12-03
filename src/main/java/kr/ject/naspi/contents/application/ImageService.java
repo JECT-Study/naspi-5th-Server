@@ -192,7 +192,8 @@ public class ImageService {
     }
 
     /**
-     * 제보 이미지의 서명 URL을 첨부 순서대로 발급한다. AI 뉴스 생성기가 이미지를 내려받을 주소로 쓴다.
+     * 제보 이미지의 서명 URL을 첨부 순서대로 발급한다. AI 뉴스 생성기가 이미지를 내려받을 주소와 제보 뉴스 상세의
+     * 이미지로 쓴다.
      *
      * @param reportId 제보 ID
      * @return 서명 URL 목록, 이미지가 없으면 빈 목록
@@ -205,6 +206,29 @@ public class ImageService {
                         imageStorage.signedUrl(image.getObjectKey(), signedUrlExpiration),
                         expiresAt))
                 .toList();
+    }
+
+    /**
+     * 뉴스 목록용으로 여러 제보의 이미지 서명 URL을 제보별 첨부 순서대로 발급한다. 이미지는 한 번의 쿼리로 읽는다.
+     *
+     * <p>URL 1개마다 IAM {@code signBlob} 호출이 일어나므로 제보 1건당 최대 4번 호출된다.
+     *
+     * @param reportIds 제보 ID 목록
+     * @return 제보 ID별 서명 URL 목록. 이미지가 없는 제보는 담지 않는다
+     */
+    public Map<Long, List<ImageUrl>> issueReportUrls(Collection<Long> reportIds) {
+        // 제보 뉴스가 없으면 IN () 쿼리를 보내지 않는다
+        if (reportIds.isEmpty()) {
+            return Map.of();
+        }
+        // 서명 전에 계산해 실제 만료보다 늦은 시각을 알려주지 않게 한다.
+        LocalDateTime expiresAt = LocalDateTime.now(clock).plus(signedUrlExpiration);
+        return reportImageRepository
+                .findAllByReportIdInOrderByReportIdAscSortOrderAsc(reportIds).stream()
+                .collect(Collectors.groupingBy(ReportImage::getReportId,
+                        Collectors.mapping(image -> new ImageUrl(image.getId(),
+                                imageStorage.signedUrl(image.getObjectKey(), signedUrlExpiration),
+                                expiresAt), Collectors.toList())));
     }
 
     /**

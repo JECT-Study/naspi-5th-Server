@@ -19,10 +19,12 @@ import java.util.List;
 import java.util.Optional;
 import kr.ject.naspi.contents.domain.ImageStorage;
 import kr.ject.naspi.contents.domain.News;
+import kr.ject.naspi.contents.domain.NewsSentiment;
 import kr.ject.naspi.contents.domain.NewsStatus;
 import kr.ject.naspi.contents.domain.NewsType;
 import kr.ject.naspi.contents.domain.Report;
 import kr.ject.naspi.contents.domain.ReportImage;
+import kr.ject.naspi.contents.domain.ReportNewsGenerationResult;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeagueQueryService;
@@ -60,6 +62,8 @@ class ReportServiceTest {
     private static final long REPORTER_STOCK_ID = 12L;
     private static final long TARGET_STOCK_ID = 11L;
     private static final long OUTSIDER_MEMBER_ID = 9L;
+    private static final long OTHER_MEMBER_ID = 10L;
+    private static final long OTHER_PLAYER_ID = 100L;
 
     @Autowired
     private ReportService reportService;
@@ -230,6 +234,87 @@ class ReportServiceTest {
         ArgumentCaptor<String> uploaded = ArgumentCaptor.forClass(String.class);
         then(imageStorage).should(times(2)).upload(uploaded.capture(), any(), anyString());
         uploaded.getAllValues().forEach(key -> then(imageStorage).should().delete(key));
+    }
+
+    @Test
+    @DisplayName("제보자는 자신의 제보로 발행된 뉴스를 삭제할 수 있고, 제보 원문과 이미지는 남는다")
+    void deleteNews() {
+        SubmittedReport result = submitWith(List.of(png("a.png")));
+        publish(result.newsId());
+
+        reportService.deleteNews(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                result.newsId());
+
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(entityManager.find(News.class, result.newsId()).getStatus())
+                .isEqualTo(NewsStatus.DELETED);
+        assertThat(entityManager.find(Report.class, result.reportId())).isNotNull();
+        assertThat(reportImages(result.reportId())).hasSize(1);
+        then(imageStorage).should(never()).delete(anyString());
+    }
+
+    @Test
+    @DisplayName("제보 뉴스는 제보자 본인만 삭제할 수 있다 (같은 리그의 다른 참여자는 삭제 불가)")
+    void deleteNewsByOtherPlayer() {
+        SubmittedReport result = submitWith(List.of());
+        publish(result.newsId());
+        given(leagueQueryService.requireAccessiblePlayer(OTHER_MEMBER_ID, LEAGUE_ID))
+                .willReturn(OTHER_PLAYER_ID);
+
+        assertBiz(() -> reportService.deleteNews(OTHER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                result.newsId()), ErrorCode.NEWS_NOT_REPORTER);
+
+        entityManager.clear();
+        assertThat(entityManager.find(News.class, result.newsId()).getStatus())
+                .isEqualTo(NewsStatus.PUBLISHED);
+    }
+
+    @Test
+    @DisplayName("발행되지 않았거나 이미 삭제한 뉴스, 없는 뉴스, 다른 종목의 뉴스는 삭제할 수 없다")
+    void deleteNewsNotFound() {
+        SubmittedReport pending = submitWith(List.of());
+        SubmittedReport published = submitWith(List.of());
+        publish(published.newsId());
+
+        assertBiz(() -> reportService.deleteNews(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                pending.newsId()), ErrorCode.NEWS_NOT_FOUND);
+        assertBiz(() -> reportService.deleteNews(REPORTER_MEMBER_ID, LEAGUE_ID, REPORTER_STOCK_ID,
+                published.newsId()), ErrorCode.NEWS_NOT_FOUND);
+        assertBiz(() -> reportService.deleteNews(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                999_999L), ErrorCode.NEWS_NOT_FOUND);
+
+        reportService.deleteNews(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                published.newsId());
+        assertBiz(() -> reportService.deleteNews(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                published.newsId()), ErrorCode.NEWS_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("종료 시각이 지난 리그의 뉴스는 제보자도 삭제할 수 없고, 리그에 입장하지 않은 회원도 삭제할 수 없다")
+    void deleteNewsBlockedByLeague() {
+        SubmittedReport result = submitWith(List.of());
+        publish(result.newsId());
+
+        assertBiz(() -> reportService.deleteNews(OUTSIDER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                result.newsId()), ErrorCode.FORBIDDEN);
+
+        given(leagueQueryService.requireAccessiblePlayer(REPORTER_MEMBER_ID, LEAGUE_ID))
+                .willThrow(new NaspiBizException(ErrorCode.LEAGUE_ALREADY_ENDED));
+        assertBiz(() -> reportService.deleteNews(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
+                result.newsId()), ErrorCode.LEAGUE_ALREADY_ENDED);
+
+        entityManager.clear();
+        assertThat(entityManager.find(News.class, result.newsId()).getStatus())
+                .isEqualTo(NewsStatus.PUBLISHED);
+    }
+
+    /** 생성 중인 제보 뉴스를 발행 상태로 만든다. */
+    private void publish(long newsId) {
+        News news = entityManager.find(News.class, newsId);
+        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
+                NewsSentiment.POSITIVE), NOW);
+        entityManager.flush();
     }
 
     private SubmittedReport submitWith(List<ImageFile> images) {

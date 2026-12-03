@@ -20,7 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 제보 작성.
+ * 제보 작성, 제보 뉴스 삭제.
  *
  * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 제보 기반 AI 뉴스"): 참여자는 다른 참여자의 종목에 제보를
  * 작성할 수 있고 자기 종목에는 제보할 수 없다. 상장자가 탈퇴한 종목에도 제보할 수 있다. 작성 횟수는 제한하지
@@ -117,5 +117,35 @@ public class ReportService {
             imageService.discard(stored);
             throw e;
         }
+    }
+
+    /**
+     * 자신의 제보로 발행된 뉴스를 삭제한다.
+     *
+     * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 제보 기반 AI 뉴스" 삭제): 제보자 본인만 삭제할 수 있고,
+     * 삭제한 뉴스와 댓글은 조회할 수 없다. 뉴스 조회·댓글은 발행(PUBLISHED)된 뉴스만 대상으로 하므로 상태만
+     * {@code DELETED}로 바꾼다. 제보 원문과 이미지는 운영 관리용으로 남긴다. 리그 조건은 공시 삭제와 같다
+     * (docs/issues/v1/contents.md CNT-13 결정).
+     *
+     * @param memberId 삭제하는 회원 ID
+     * @param leagueId 리그 ID
+     * @param stockId 종목 ID
+     * @param newsId 뉴스 ID
+     * @throws NaspiBizException 리그에 입장하지 않았거나 종료 시각이 지났거나, 뉴스가 없거나 발행되지 않았거나
+     *         (다른 리그·종목, 이미 삭제 포함), 제보자가 아니거나 공시 기반 뉴스인 경우
+     */
+    public void deleteNews(long memberId, long leagueId, long stockId, long newsId) {
+        // 입장하지 않았거나(004) 종료 시각이 지난 리그면(212) 여기서 오류
+        long playerId = leagueQueryService.requireAccessiblePlayer(memberId, leagueId);
+        transactionTemplate.executeWithoutResult(status -> {
+            // 경로의 리그·종목에 속한 뉴스만 삭제 대상으로 본다 (다른 리그·종목의 뉴스 ID로 지우는 것 방지)
+            News news = newsRepository.findById(newsId)
+                    .filter(n -> n.getLeagueId() == leagueId && n.getStockId() == stockId)
+                    .orElseThrow(() -> new NaspiBizException(ErrorCode.NEWS_NOT_FOUND));
+            Long reporterPlayerId = news.getReportId() == null ? null
+                    : reportRepository.findById(news.getReportId()).orElseThrow()
+                            .getReporterPlayerId();
+            news.delete(reporterPlayerId, playerId);
+        });
     }
 }

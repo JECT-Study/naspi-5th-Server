@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -19,6 +20,7 @@ import kr.ject.naspi.common.security.LoginMember;
 import kr.ject.naspi.common.security.SecurityConfig;
 import kr.ject.naspi.contents.application.CommentItem;
 import kr.ject.naspi.contents.application.CommentPreview;
+import kr.ject.naspi.contents.application.ImageUrl;
 import kr.ject.naspi.contents.application.NewsDetail;
 import kr.ject.naspi.contents.application.NewsDisclosure;
 import kr.ject.naspi.contents.application.NewsListItem;
@@ -26,6 +28,7 @@ import kr.ject.naspi.contents.application.NewsPage;
 import kr.ject.naspi.contents.application.NewsQueryService;
 import kr.ject.naspi.contents.application.NewsRegenerationService;
 import kr.ject.naspi.contents.application.RegeneratedNews;
+import kr.ject.naspi.contents.application.ReportService;
 import kr.ject.naspi.contents.domain.NewsSentiment;
 import kr.ject.naspi.contents.domain.NewsStatus;
 import kr.ject.naspi.contents.domain.NewsType;
@@ -62,6 +65,9 @@ class NewsControllerTest {
 
     @MockitoBean
     private NewsRegenerationService newsRegenerationService;
+
+    @MockitoBean
+    private ReportService reportService;
 
     @MockitoBean
     private AuthenticationSuccessHandler kakaoLoginSuccessHandler;
@@ -118,6 +124,8 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.data.tradingDay").value(2))
                 .andExpect(jsonPath("$.data.createdAt").exists())
                 .andExpect(jsonPath("$.data.publishedAt").exists())
+                .andExpect(jsonPath("$.data.reporterPlayerId").isEmpty())
+                .andExpect(jsonPath("$.data.mine").value(false))
                 .andExpect(jsonPath("$.data.commentCount").value(1))
                 .andExpect(jsonPath("$.data.previewComment").doesNotExist())
                 .andExpect(jsonPath("$.data.comments[0].authorName").value("나"))
@@ -125,6 +133,25 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.data.disclosure.disclosureId").value(20))
                 .andExpect(jsonPath("$.data.disclosure.title").value("공시 제목"))
                 .andExpect(jsonPath("$.data.disclosure.body").value("공시 본문"));
+    }
+
+    @Test
+    @DisplayName("제보 뉴스는 제보자 플레이어 ID, 내가 제보한 뉴스인지(삭제 버튼 표시용), 첨부 이미지 서명 URL을 준다")
+    void reportNewsReporter() throws Exception {
+        given(newsQueryService.getDetail(MEMBER_ID, 3L, 11L, 30L)).willReturn(new NewsDetail(
+                30L, 11L, "종목A", NewsType.REPORT, "종목A, 소식", "본문 제보자 나", NewsSentiment.POSITIVE,
+                2, CREATED_AT, PUBLISHED_AT, 70L, true,
+                List.of(new ImageUrl(5L, "https://signed/5", PUBLISHED_AT.plusMinutes(5))),
+                List.of(), null));
+
+        mockMvc.perform(get(URL + "/30").with(loginMember()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.newsType").value("REPORT"))
+                .andExpect(jsonPath("$.data.reporterPlayerId").value(70))
+                .andExpect(jsonPath("$.data.mine").value(true))
+                .andExpect(jsonPath("$.data.images[0].imageId").value(5))
+                .andExpect(jsonPath("$.data.images[0].signedUrl").value("https://signed/5"))
+                .andExpect(jsonPath("$.data.images[0].expiresAt").exists());
     }
 
     @Test
@@ -175,15 +202,44 @@ class NewsControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("제보자가 제보 뉴스를 삭제하면 빈 성공 응답을 준다")
+    void deleteNews() throws Exception {
+        mockMvc.perform(post(URL + "/30/delete").with(loginMember()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("000"));
+
+        then(reportService).should().deleteNews(MEMBER_ID, 3L, 11L, 30L);
+    }
+
+    @Test
+    @DisplayName("제보자가 아니면 제보 뉴스를 삭제할 수 없다")
+    void deleteNewsNotReporter() throws Exception {
+        willThrow(new NaspiBizException(ErrorCode.NEWS_NOT_REPORTER))
+                .given(reportService).deleteNews(MEMBER_ID, 3L, 11L, 30L);
+
+        mockMvc.perform(post(URL + "/30/delete").with(loginMember()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("622"));
+    }
+
+    @Test
+    @DisplayName("로그인하지 않으면 뉴스를 삭제할 수 없다")
+    void deleteNewsUnauthorized() throws Exception {
+        mockMvc.perform(post(URL + "/30/delete").with(csrf()))
+                .andExpect(status().isUnauthorized());
+    }
+
     private static NewsListItem item() {
         return new NewsListItem(30L, 11L, "종목A", 1, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, comments());
+                NewsSentiment.POSITIVE, 2, CREATED_AT, PUBLISHED_AT, null, false, List.of(),
+                comments());
     }
 
     private static NewsDetail newsDetail(NewsDisclosure disclosure) {
         return new NewsDetail(30L, 11L, "종목A", NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 2,
-                CREATED_AT, PUBLISHED_AT, List.of(comment()), disclosure);
+                CREATED_AT, PUBLISHED_AT, null, false, List.of(), List.of(comment()), disclosure);
     }
 
     private static CommentPreview comments() {

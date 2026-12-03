@@ -24,8 +24,8 @@ import lombok.NoArgsConstructor;
  *
  * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 공시 기반 AI 뉴스", "뉴스 - 제보 기반 AI 뉴스"): 종목과
  * 다대일이고, 공시 기반 뉴스는 공시와({@code disclosure_id} 유니크), 제보 기반 뉴스는 제보와
- * ({@code report_id} 유니크) 일대일이다. 제목 최대 30자, 본문 최대 100자, 이미지 없음, 삭제 불가.
- * 제목·본문·호재/악재는 발행된 뉴스에만 있다.
+ * ({@code report_id} 유니크) 일대일이다. 제목 최대 30자, 본문 최대 100자, 이미지 없음. 공시 기반 뉴스는 삭제할
+ * 수 없고, 제보 기반 뉴스는 제보자만 삭제할 수 있다. 제목·본문·호재/악재는 발행된 뉴스에만 있다.
  */
 @Entity
 @Table(name = "news",
@@ -173,6 +173,26 @@ public class News {
             case ReportNewsGenerationResult.Skipped skipped -> this.status = NewsStatus.SKIPPED;
             case ReportNewsGenerationResult.Failed failed -> this.status = NewsStatus.FAILED;
         }
+    }
+
+    /**
+     * 제보자가 자신의 제보로 발행된 뉴스를 삭제한다. 행은 남기고 상태만 {@link NewsStatus#DELETED}로 바꾼다.
+     *
+     * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 제보 기반 AI 뉴스"): 제보 기반 AI 뉴스는 제보자 본인만
+     * 삭제할 수 있고, 공시 기반 AI 뉴스는 삭제할 수 없다.
+     *
+     * @param reporterPlayerId 원본 제보의 제보자 플레이어 ID. 공시 기반 뉴스면 null
+     * @param playerId 삭제하는 플레이어 ID
+     * @throws NaspiBizException 발행된 뉴스가 아니거나, 제보 뉴스가 아니거나, 제보자가 아닌 경우
+     */
+    public void delete(Long reporterPlayerId, long playerId) {
+        if (status != NewsStatus.PUBLISHED) {
+            throw new NaspiBizException(ErrorCode.NEWS_NOT_FOUND);
+        }
+        if (type != NewsType.REPORT || reporterPlayerId == null || reporterPlayerId != playerId) {
+            throw new NaspiBizException(ErrorCode.NEWS_NOT_REPORTER);
+        }
+        this.status = NewsStatus.DELETED;
     }
 
     private void requirePending() {
