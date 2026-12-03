@@ -86,7 +86,7 @@
 ## 진행
 
 ### LEA-09 방장은 참여자가 3명 이상이고 대기자가 없을 때 리그를 시작할 수 있다
-- Jira: ND-56, ND-57
+- Jira: ND-56, ND-57, ND-137
 - 정책: [league.md#리그-시작-및-운영](../../policies/v1/domain/league.md#리그-시작-및-운영)
 - 선행: LEA-05
 - 내용: 시작 조건 검증 후 참여자 명단 고정, 같은 트랜잭션에서 자산 배분(AST-01) 직접 호출 → 완료 시 거래 개시
@@ -95,6 +95,8 @@
   - [X] 자산 배분 완료 전에는 거래 불가 상태
   - [X] 시작 이후 리그 퇴장 불가
   - [X] 리그 시작 시 초대 코드 폐기
+  - [ ] 리그 시작 시 리그별 유동성 봇 1개 생성 (대기실·참여 인원·상장 대상에서 제외), 초기 자산 배분에 포함
+  - [ ] 봇 초기 주문(BOT-01)의 접수와 현금·주식 예약이 끝난 뒤 거래 개시
 - 비고: 퇴장 불가는 대기실 퇴장(LEA-06) 구현 시 시작된 리그면 거절하도록 함께 처리한다.
 
 ### LEA-10 참여자는 리그 종료 시각과 현재 몇 거래일차인지 알 수 있다
@@ -137,7 +139,7 @@
 ## 결과
 
 ### LEA-13 리그가 종료되면 참여자의 최종 총자산과 순위가 산정된다
-- Jira: ND-86
+- Jira: ND-86, ND-138
 - 정책: [league.md#리그-결과](../../policies/v1/domain/league.md#리그-결과)
 - 선행: LEA-12, MKT-07, AST-05
 - 완료 조건
@@ -147,6 +149,7 @@
   - [x] 최종 손익 = 최종 총자산 - 1억 원, 최종 수익률 = 최종 손익 ÷ 1억 원 × 100 — `./gradlew test --tests "kr.ject.naspi.league.*Result*" --tests "kr.ject.naspi.league.domain.RankingTest"`
   - [x] 종료 전 탈퇴자는 순위·결과에서 제외 — `./gradlew test --tests "kr.ject.naspi.league.*Result*" --tests "kr.ject.naspi.league.domain.RankingTest"`
   - [x] 결과 스냅샷 저장 (참여자별 현금, 종목별 보유 수량·평가액, 총자산) — `./gradlew test --tests "kr.ject.naspi.league.*Result*" --tests "kr.ject.naspi.league.domain.RankingTest"`
+  - [ ] 유동성 봇은 최종 순위 산정에서 제외
 - 비고: 공동 순위·후속 순위 계산은 LEA-19 일일 랭킹과 같은 로직을 공유한다 (`league/domain/Ranking`)
 - 결정: 최종 수익률은 자산 조회와 같이 소수점 둘째 자리에서 반올림해 첫째 자리까지 표시하고, 음수는 절댓값 기준으로 반올림한다
 - 결정: 공동 순위인 참여자는 상장 일시(`player.listed_at`)가 이른 참여자를 먼저 나열하고, 상장 일시가 같으면 플레이어 ID 순으로 나열한다 (정책서 2.5, 2.6 일일 랭킹도 같은 기준). `Ranking#rank`의 동점 나열 순서로 전달한다
@@ -155,13 +158,14 @@
 - 결정: `league_result.finalized_at`은 종료 처리 실행 시각이다. 결과 대상 참여자가 0명(전원 종료 전 탈퇴)이면 `league_result`·종목 평가만 저장하고 정상 종료한다
 
 ### LEA-14 참여자는 종료된 리그의 최종 순위와 참여자별 자산 내역을 영구히 조회할 수 있다
-- Jira: ND-87
+- Jira: ND-87, ND-138
 - 정책: [league.md#리그-결과](../../policies/v1/domain/league.md#리그-결과)
 - 선행: LEA-13, LEA-18
 - 완료 조건
   - [x] 최종 순위와 참여자별 세부 내역 공개 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest" --tests "kr.ject.naspi.league.api.result.LeagueResultControllerTest"`
   - [x] 본인의 거래일별 현금·보유 주식 평가금액·총자산 추이 공개 (LEA-18 집계 사용, 탈퇴자 행은 조회 시 제외) — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest" --tests "kr.ject.naspi.league.infra.DailyAssetSnapshotJpaRepositoryTest"`
   - [x] 영구 보관 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest"`
+  - [ ] 유동성 봇은 최종 순위와 참여자별 결과 공개에서 제외
 - 결정: 결과 API `GET /api/leagues/{leagueId}/result`는 `League#requireResultReady`로 판정한다. ENDED면 결과, 종료 시각 이후 종료 처리 전이면 `215`(`LEAGUE_RESULT_CALCULATING`), 종료 시각 전(대기실 포함)이면 `214`(`LEAGUE_NOT_ENDED`), 만료·삭제 대기실은 `204`. 모두 기존 관례대로 HTTP 200 + `code`
 - 결정: 조회 권한은 리그 참여자(플레이어 행이 있는 회원)만이다. 입장 확인(`004`)을 먼저 하고 리그 상태 판정은 그 뒤에 해 입장하지 않은 회원에게 리그 상태를 알리지 않는다 (없는 리그도 `004`)
 - 결정: 리그 상세 `GET /api/leagues/{leagueId}/detail`은 종료 시각부터 `212`로 닫는다 (`LeagueQueryService#getPlayers`에 `requireOngoing`, 에러 순서 `204` → `004` → `212`)
@@ -213,7 +217,7 @@
 - 결정: 종목별 보유는 저장하지 않고 참여자별 현금·보유 주식 평가금액·총자산을 저장한다. 7일차는 LEA-13 최종 결과(종료 평가 가격)로 저장한다. 탈퇴자도 저장하고 조회할 때 거른다
 
 ### LEA-19 참여자는 직전 거래일 기준 일일 랭킹을 조회할 수 있다
-- Jira: ND-114
+- Jira: ND-114, ND-138
 - 정책: [league.md#일일-랭킹](../../policies/v1/domain/league.md#일일-랭킹)
 - 선행: LEA-18, LEA-11
 - 완료 조건
@@ -223,7 +227,9 @@
   - [x] 대기실·1일차에는 공개하지 않고 2일차 09:00 KST에 첫 공개
   - [x] 매 거래일 09:00 KST에 직전 거래일 집계 결과로 갱신
   - [x] 09:00 이후 새 집계가 끝나기 전까지는 이전 순위를 유지하고, 집계가 끝나면 갱신 (이전 순위가 없으면 미공개)
-  - [x] 조회 시점에 탈퇴한 참여자는 제외하고 남은 참여자로 순위 산정
+  - [ ] 기준 거래일 종료 시각(다음 거래일 09:00 KST) 전에 탈퇴한 참여자는 순위 산정에서 제외 (정책 변경으로 재확인 필요)
+  - [ ] 기준 거래일 종료 시각 이후에 탈퇴한 참여자는 다음 갱신까지 기존 순위를 유지하고 표시 이름은 '탈퇴한 사용자' (정책 변경으로 재확인 필요)
+  - [ ] 유동성 봇은 일일 랭킹 산정과 공개에서 제외
 - 비고: 순위 계산은 LEA-13 최종 순위와 같은 로직을 쓴다 (`league/domain/Ranking`)
 - 결정: API는 `GET /api/leagues/{leagueId}/daily-ranking`. 진행 중인 리그의 참여자만 조회한다 (미입장 `004`, 종료 시각부터 `212`)
 - 결정: 공개 전(대기실·1일차)에는 성공 응답에 `published:false`와 빈 목록을 준다
