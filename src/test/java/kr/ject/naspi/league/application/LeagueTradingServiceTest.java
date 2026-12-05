@@ -64,10 +64,14 @@ class LeagueTradingServiceTest {
     }
 
     @Test
-    @DisplayName("종료 처리 전이라도 종료 시각이 지난 리그에서는 거래할 수 없다")
-    void endsAtPassedLeagueIsNotTradable() {
+    @DisplayName("종료 시각이 지나도 종료 상태로 전환되기 전에는 거래할 수 있고, 종료 상태에서는 거래할 수 없다")
+    void endedLeagueIsNotTradable() {
         League league = startedLeague();
         clock.setTo(league.getEndsAt());
+        assertThat(service.lockForTrading(league.getId())).isEqualTo(league.getEndsAt());
+
+        league.end(league.getEndsAt());
+        entityManager.flush();
 
         assertThatThrownBy(() -> service.lockForTrading(league.getId()))
                 .isInstanceOfSatisfying(NaspiBizException.class, e ->

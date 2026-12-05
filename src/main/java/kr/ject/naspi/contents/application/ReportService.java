@@ -88,7 +88,7 @@ public class ReportService {
         // 리그가 없으면(204) 여기서 오류
         Optional<LeagueTradingDay> currentTradingDay =
                 leagueQueryService.findCurrentTradingDay(leagueId);
-        // 입장하지 않았거나(004) 종료 시각이 지난 리그면(212) 여기서 오류
+        // 입장하지 않았거나(004) 종료된 리그면(212) 여기서 오류
         long playerId = leagueQueryService.requireAccessiblePlayer(memberId, leagueId);
         // 남은 경우는 시작 전(대기실) 리그
         LeagueTradingDay tradingDay = currentTradingDay
@@ -131,11 +131,11 @@ public class ReportService {
      * @param leagueId 리그 ID
      * @param stockId 종목 ID
      * @param newsId 뉴스 ID
-     * @throws NaspiBizException 리그에 입장하지 않았거나 종료 시각이 지났거나, 뉴스가 없거나 발행되지 않았거나
+     * @throws NaspiBizException 리그에 입장하지 않았거나 종료되었거나, 뉴스가 없거나 발행되지 않았거나
      *         (다른 리그·종목, 이미 삭제 포함), 제보자가 아니거나 공시 기반 뉴스인 경우
      */
     public void deleteNews(long memberId, long leagueId, long stockId, long newsId) {
-        // 입장하지 않았거나(004) 종료 시각이 지난 리그면(212) 여기서 오류
+        // 입장하지 않았거나(004) 종료된 리그면(212) 여기서 오류
         long playerId = leagueQueryService.requireAccessiblePlayer(memberId, leagueId);
         transactionTemplate.executeWithoutResult(status -> {
             // 경로의 리그·종목에 속한 뉴스만 삭제 대상으로 본다 (다른 리그·종목의 뉴스 ID로 지우는 것 방지)

@@ -34,8 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
  * AST-08)를 저장한 뒤 order 미체결 지정가 주문 만료·예약 해제(ORD-09)를 호출한다. 집계·해제 중 오류가 나면 그
  * 리그의 전환 전체가 롤백되어 다음 실행에서 보정된다.
  *
- * <p>전환을 처리하면 리그당 한 번 {@link TradingDayChanged}를 발행한다. 종료 시각이 지난 리그(리그 종료 처리 중
- * 보정, 종료 후 기동 시 보정)는 발행하지 않는다.
+ * <p>전환을 처리하면 리그당 한 번 {@link TradingDayChanged}를 발행한다. 종료된 리그(종료 후 기동 시
+ * 보정)와 종료 상태 리그의 집계 중 보정({@link #catchUpAfterEnd})은 발행하지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -61,6 +61,35 @@ public class TradingDayChangeUseCase {
         if (league == null || league.getStatus() != LeagueStatus.STARTED) {
             return 0;
         }
+        PendingChanges changes = closePendingDays(leagueId, changedAt);
+        // 종료된 리그의 보정에서는 거래일 갱신 알림을 보내지 않는다 (정책 "주문 알림")
+        if (!changes.closures().isEmpty() && !league.isEndDue(changedAt)) {
+            int newDayNumber = changes.closures().get(changes.closures().size() - 1)
+                    .getDayNumber() + 1;
+            eventPublisher.publishEvent(new TradingDayChanged(leagueId, newDayNumber,
+                    Set.copyOf(changes.expiredPlayerIds())));
+        }
+        return changes.closures().size();
+    }
+
+    /**
+     * 종료 상태로 전환된 리그의 밀린 거래일 전환을 처리한다. 리그 종료 후 집계({@link LeagueEndAggregationUseCase})
+     * 안에서 호출한다. 이미 종료된 리그이므로 거래일 갱신 알림을 보내지 않는다.
+     *
+     * @param leagueId 리그 ID
+     * @param changedAt 실행 시각
+     * @return 처리한 전환 수 (종료 상태가 아니거나 처리할 전환이 없으면 0)
+     */
+    @Transactional
+    public int catchUpAfterEnd(long leagueId, LocalDateTime changedAt) {
+        League league = leagueRepository.findWithLockById(leagueId).orElse(null);
+        if (league == null || league.getStatus() != LeagueStatus.ENDED) {
+            return 0;
+        }
+        return closePendingDays(leagueId, changedAt).closures().size();
+    }
+
+    private PendingChanges closePendingDays(long leagueId, LocalDateTime changedAt) {
         List<TradingDay> closures = TradingDay.pendingClosures(
                 tradingDayRepository.findAllByLeagueIdOrderByDayNumber(leagueId), changedAt);
         Set<Long> expiredPlayerIds = new HashSet<>();
@@ -68,13 +97,10 @@ public class TradingDayChangeUseCase {
             expiredPlayerIds.addAll(changeTo(closingDay).playerIds());
             closingDay.close(changedAt);
         }
-        // 리그 종료 처리 중 밀린 전환 보정에서는 거래일 갱신 알림을 보내지 않는다 (정책 "주문 알림")
-        if (!closures.isEmpty() && !league.isEndDue(changedAt)) {
-            int newDayNumber = closures.get(closures.size() - 1).getDayNumber() + 1;
-            eventPublisher.publishEvent(new TradingDayChanged(leagueId, newDayNumber,
-                    Set.copyOf(expiredPlayerIds)));
-        }
-        return closures.size();
+        return new PendingChanges(closures, expiredPlayerIds);
+    }
+
+    private record PendingChanges(List<TradingDay> closures, Set<Long> expiredPlayerIds) {
     }
 
     /**

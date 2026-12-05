@@ -54,7 +54,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** 여러 서버가 리그 종료·거래일 전환을 동시에 실행해도 리그 락으로 직렬화되어 한 번만 처리되는지 검증한다 (LEA-12). */
 @ActiveProfiles("test")
 @DataJpaTest
-@Import({LeagueEndUseCase.class, TradingDayChangeUseCase.class, StockTradingDayService.class,
+@Import({LeagueEndUseCase.class, LeagueEndAggregationUseCase.class,
+        TradingDayChangeUseCase.class, StockTradingDayService.class,
         OrderClosingTestConfig.class, MutableClock.Config.class, LeagueResultUseCase.class,
         FinalEvaluationPriceUseCase.class, TradeQueryService.class, AssetQueryService.class,
         DailyAssetSnapshotUseCase.class})
@@ -71,6 +72,9 @@ class LeagueEndConcurrencyTest {
 
     @Autowired
     private LeagueEndUseCase leagueEndUseCase;
+
+    @Autowired
+    private LeagueEndAggregationUseCase aggregationUseCase;
 
     @Autowired
     private TradingDayChangeUseCase tradingDayChangeUseCase;
@@ -111,7 +115,7 @@ class LeagueEndConcurrencyTest {
     }
 
     @Test
-    @DisplayName("여러 서버가 동시에 리그 종료를 실행해도 한 번만 처리된다")
+    @DisplayName("여러 서버가 동시에 리그 종료 상태 전환과 집계를 실행해도 각각 한 번만 처리된다")
     void onlyOnceUnderConcurrentRuns() throws Exception {
         long leagueId = startedLeagueWithStock();
 
@@ -121,6 +125,12 @@ class LeagueEndConcurrencyTest {
         List<Boolean> results = runConcurrently(tasks);
 
         assertThat(results).containsOnlyOnce(true);
+
+        List<Callable<Boolean>> aggregations = IntStream.range(0, THREADS)
+                .mapToObj(i -> (Callable<Boolean>) () ->
+                        aggregationUseCase.aggregate(leagueId, ENDS_AT))
+                .toList();
+        assertThat(runConcurrently(aggregations)).containsOnlyOnce(true);
         assertEndedOnce(leagueId);
     }
 
@@ -134,7 +144,10 @@ class LeagueEndConcurrencyTest {
 
         List<Callable<Boolean>> tasks = new ArrayList<>();
         IntStream.range(0, THREADS).forEach(i -> tasks.add(i % 2 == 0
-                ? () -> leagueEndUseCase.end(leagueId, ENDS_AT)
+                ? () -> {
+                    leagueEndUseCase.end(leagueId, ENDS_AT);
+                    return aggregationUseCase.aggregate(leagueId, ENDS_AT);
+                }
                 : () -> tradingDayChangeUseCase.change(leagueId, ENDS_AT) > 0));
         runConcurrently(tasks);
 

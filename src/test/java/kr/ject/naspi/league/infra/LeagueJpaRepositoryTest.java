@@ -10,6 +10,7 @@ import kr.ject.naspi.league.domain.InviteCode;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueName;
 import kr.ject.naspi.league.domain.LeagueRepository;
+import kr.ject.naspi.league.domain.LeagueResult;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import org.junit.jupiter.api.DisplayName;
@@ -91,6 +92,24 @@ class LeagueJpaRepositoryTest {
                 .doesNotContain(notYet.getId(), waiting.getId());
         assertThat(leagueRepository.findAllByStatusAndEndsAtLessThanEqual(
                 LeagueStatus.STARTED, due.getEndsAt().minusSeconds(1))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("종료 상태이면서 결과 스냅샷이 없는 리그만 집계 대상으로 조회한다")
+    void findIdsEndedWithoutResult() {
+        League withoutResult = startedLeague("AAAAAAA");
+        withoutResult.end(withoutResult.getEndsAt());
+        League withResult = startedLeague("BBBBBBB");
+        withResult.end(withResult.getEndsAt());
+        entityManager.persist(LeagueResult.of(withResult.getId(), withResult.getEndsAt()));
+        League started = startedLeague("CCCCCCC");
+        League waiting = leagueRepository.save(League.create(
+                LeagueName.of("리그"), InviteCode.of("DDDDDDD"), NOW));
+        entityManager.flush();
+
+        assertThat(leagueRepository.findIdsEndedWithoutResult())
+                .containsExactly(withoutResult.getId())
+                .doesNotContain(withResult.getId(), started.getId(), waiting.getId());
     }
 
     private League startedLeague(String code) {

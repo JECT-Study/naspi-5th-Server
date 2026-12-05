@@ -135,6 +135,6 @@ public class LeagueService {
     public void lockOngoing(long leagueId) {
         League league = leagueRepository.findWithLockById(leagueId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND));
-        league.requireOngoing(LocalDateTime.now(clock));
+        league.requireOngoing();
     }
 }

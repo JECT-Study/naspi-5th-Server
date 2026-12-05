@@ -275,7 +275,7 @@ class LeagueResultQueryUseCaseTest {
     }
 
     @Test
-    @DisplayName("종료 시각 전에는 아직 종료되지 않은 리그로, 종료 시각 이후 종료 처리 전에는 결과 집계 중으로 거절한다")
+    @DisplayName("종료 상태 전에는 아직 종료되지 않은 리그로, 종료 상태에서 결과 집계 전에는 결과 집계 중으로 거절한다")
     void notEndedOrCalculating() {
         League league = league();
         Player viewer = player(league, STARTED_AT.minusHours(3));
@@ -286,12 +286,15 @@ class LeagueResultQueryUseCaseTest {
         entityManager.flush();
         entityManager.clear();
 
-        clock.setTo(ENDS_AT.minusSeconds(1));
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 아직 종료되지 않은 리그다
+        clock.setTo(ENDS_AT);
         assertThatThrownBy(() -> useCase.getResult(viewer.getMemberId(), league.getId()))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_ENDED);
 
-        clock.setTo(ENDS_AT);
+        entityManager.find(League.class, league.getId()).end(ENDS_AT);
+        entityManager.flush();
+        entityManager.clear();
         assertThatThrownBy(() -> useCase.getResult(viewer.getMemberId(), league.getId()))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_RESULT_CALCULATING);

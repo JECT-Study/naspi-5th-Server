@@ -138,7 +138,7 @@ public class DisclosureReactionService {
         // 반응은 거래 판단용 신호라 거래가 열린 진행 중 리그에서만 받는다 (리그가 없으면(204) 여기서 오류)
         boolean started = leagueQueryService.findCurrentTradingDay(leagueId).isPresent();
         // 반응은 플레이어 단위로 1개이므로 회원을 이 리그의 플레이어로 바꾼다
-        // (입장하지 않았거나(004) 종료 시각이 지난 리그면(212) 여기서 오류)
+        // (입장하지 않았거나(004) 종료된 리그면(212) 여기서 오류)
         long playerId = leagueQueryService.requireAccessiblePlayer(memberId, leagueId);
         // 남은 경우는 시작 전(대기실) 리그
         if (!started) {

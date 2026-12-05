@@ -61,7 +61,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ActiveProfiles("test")
 @DataJpaTest
 @RecordApplicationEvents
-@Import({LeagueEndUseCase.class, TradingDayChangeUseCase.class, StockTradingDayService.class,
+@Import({LeagueEndUseCase.class, LeagueEndAggregationUseCase.class,
+        TradingDayChangeUseCase.class, StockTradingDayService.class,
         OrderClosingTestConfig.class, LeagueJoinLimit.class, MutableClock.Config.class,
         LeagueResultUseCase.class, FinalEvaluationPriceUseCase.class, TradeQueryService.class,
         AssetQueryService.class, DailyAssetSnapshotUseCase.class})
@@ -87,6 +88,9 @@ class LeagueEndUseCaseTest {
 
     @Autowired
     private LeagueEndUseCase useCase;
+
+    @Autowired
+    private LeagueEndAggregationUseCase aggregationUseCase;
 
     @Autowired
     private TradingDayChangeUseCase tradingDayChangeUseCase;
@@ -118,21 +122,53 @@ class LeagueEndUseCaseTest {
     }
 
     @Test
-    @DisplayName("종료 시각에 리그가 종료되고 7일차 종가가 확정된다")
+    @DisplayName("종료 시각에 리그가 종료 상태로 전환되고 초대 코드가 폐기되며, 집계는 시작하지 않는다")
     void endAtEndsAt() {
         League league = startedLeague("AAAAAAA");
-        long stockId = stockWithFirstDay(league);
+        stockWithFirstDay(league);
         tradingDayChangeUseCase.change(league.getId(), ENDS_AT.minusDays(1));
-        executionService.applyExecution(league.getId(), stockId, 7, 11_000, 3);
 
         assertThat(useCase.end(league.getId(), ENDS_AT)).isTrue();
 
         assertThat(league.getStatus()).isEqualTo(LeagueStatus.ENDED);
         assertThat(league.getInviteCode()).isNull();
-        assertThat(dayPrice(stockId, 7).getClosePrice()).isEqualTo(11_000);
-        assertThat(tradingDay(league, 7).getClosedAt()).isEqualTo(ENDS_AT);
-        // 종료 알림은 종료 처리 전에 스케줄러가 발행한다 (LeagueEndSchedulerTest)
+        assertThat(tradingDay(league, 7).isClosed()).isFalse();
+        assertThat(resultCount(league)).isZero();
+        // 종료 알림은 전환이 커밋된 뒤 스케줄러가 발행한다 (LeagueEndSchedulerTest)
         assertThat(events.stream(LeagueEnded.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("종료 상태로 전환된 뒤 집계하면 7일차 종가가 확정되고 거래일이 마감된다")
+    void aggregateAfterEnd() {
+        League league = startedLeague("AAAAAAA");
+        long stockId = stockWithFirstDay(league);
+        tradingDayChangeUseCase.change(league.getId(), ENDS_AT.minusDays(1));
+        executionService.applyExecution(league.getId(), stockId, 7, 11_000, 3);
+        useCase.end(league.getId(), ENDS_AT);
+
+        assertThat(aggregationUseCase.aggregate(league.getId(), ENDS_AT.plusSeconds(30))).isTrue();
+
+        assertThat(dayPrice(stockId, 7).getClosePrice()).isEqualTo(11_000);
+        assertThat(tradingDay(league, 7).getClosedAt()).isEqualTo(ENDS_AT.plusSeconds(30));
+        assertThat(resultCount(league)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("종료 상태가 아닌 리그는 집계하지 않는다")
+    void aggregateOnlyEnded() {
+        League started = startedLeague("AAAAAAA");
+        League waiting = entityManager.persistAndFlush(
+                League.create(LeagueName.of("리그"), InviteCode.of("BBBBBBB"), STARTED_AT));
+
+        assertThat(aggregationUseCase.aggregate(started.getId(), ENDS_AT.plusMinutes(1)))
+                .isFalse();
+        assertThat(aggregationUseCase.aggregate(waiting.getId(), ENDS_AT.plusMinutes(1)))
+                .isFalse();
+        assertThat(aggregationUseCase.aggregate(999_999L, ENDS_AT)).isFalse();
+
+        assertThat(started.getStatus()).isEqualTo(LeagueStatus.STARTED);
+        assertThat(resultCount(started)).isZero();
     }
 
     @Test
@@ -146,13 +182,17 @@ class LeagueEndUseCaseTest {
     }
 
     @Test
-    @DisplayName("리그 종료를 두 번 실행해도 한 번만 처리된다")
+    @DisplayName("리그 종료와 집계를 두 번 실행해도 한 번만 처리된다")
     void idempotent() {
         League league = startedLeague("AAAAAAA");
 
         assertThat(useCase.end(league.getId(), ENDS_AT)).isTrue();
-        assertThatCode(() -> assertThat(useCase.end(league.getId(), ENDS_AT.plusSeconds(5)))
-                .isFalse()).doesNotThrowAnyException();
+        assertThat(aggregationUseCase.aggregate(league.getId(), ENDS_AT)).isTrue();
+        assertThatCode(() -> {
+            assertThat(useCase.end(league.getId(), ENDS_AT.plusSeconds(5))).isFalse();
+            assertThat(aggregationUseCase.aggregate(league.getId(), ENDS_AT.plusSeconds(5)))
+                    .isFalse();
+        }).doesNotThrowAnyException();
 
         assertThat(tradingDay(league, 7).getClosedAt()).isEqualTo(ENDS_AT);
         assertThat(resultCount(league)).isEqualTo(1);
@@ -168,7 +208,7 @@ class LeagueEndUseCaseTest {
         Order buy = reservedOrder(league, stockId, players.get(0).getId(), OrderSide.BUY, 7);
         assertThat(account(league, players.get(0).getId()).getReservedDeposit()).isPositive();
 
-        useCase.end(league.getId(), ENDS_AT.plusMinutes(1));
+        endAndAggregate(league, ENDS_AT.plusMinutes(1));
 
         assertThat(buy.getStatus()).isEqualTo(OrderStatus.CANCELED);
         assertThat(resultCount(league)).isEqualTo(1);
@@ -186,7 +226,7 @@ class LeagueEndUseCaseTest {
     }
 
     @Test
-    @DisplayName("결과 산정 중 오류가 나면 리그는 종료되지 않고 결과도 저장되지 않는다")
+    @DisplayName("결과 산정 중 오류가 나면 종료 상태는 유지되고 결과는 저장되지 않아 다음 실행에서 다시 집계된다")
     void rollbackOnResultFailure() {
         League league = startedLeague("AAAAAAA");
         // 1~6일차는 마감된 상태로 두어 결과 산정의 집계에서 실패하게 한다
@@ -197,10 +237,12 @@ class LeagueEndUseCaseTest {
         willThrow(new NaspiRuntimeException("집계 실패")).given(assetQueryService)
                 .aggregateTotalAssets(anyLong(), any());
 
-        assertThatThrownBy(() -> useCase.end(league.getId(), ENDS_AT))
+        useCase.end(league.getId(), ENDS_AT);
+
+        assertThatThrownBy(() -> aggregationUseCase.aggregate(league.getId(), ENDS_AT))
                 .isInstanceOf(NaspiRuntimeException.class);
 
-        assertThat(league.getStatus()).isEqualTo(LeagueStatus.STARTED);
+        assertThat(league.getStatus()).isEqualTo(LeagueStatus.ENDED);
         assertThat(resultCount(league)).isZero();
         assertThat(snapshotCount(league, 7)).isZero();
     }
@@ -213,7 +255,7 @@ class LeagueEndUseCaseTest {
         // 4일차까지 마감된 상태에서 종료하면 5~6일차는 종료 처리가 보정한다
         tradingDayChangeUseCase.change(league.getId(), ENDS_AT.minusDays(3));
 
-        assertThat(useCase.end(league.getId(), ENDS_AT.plusDays(1))).isTrue();
+        assertThat(endAndAggregate(league, ENDS_AT.plusDays(1))).isTrue();
 
         for (int day = 1; day <= TradingSchedule.TRADING_DAYS; day++) {
             assertThat(snapshotCount(league, day)).as("거래일 %d", day).isEqualTo(3);
@@ -230,7 +272,7 @@ class LeagueEndUseCaseTest {
         tradingDayChangeUseCase.change(league.getId(), ENDS_AT.minusDays(3));
         assertThat(closedDayNumbers(league)).containsExactly(1, 2, 3, 4);
 
-        assertThat(useCase.end(league.getId(), ENDS_AT.plusDays(1))).isTrue();
+        assertThat(endAndAggregate(league, ENDS_AT.plusDays(1))).isTrue();
 
         assertThat(closedDayNumbers(league)).containsExactly(1, 2, 3, 4, 5, 6, 7);
         assertThat(dayPrice(stockId, 7).getBasePrice()).isEqualTo(11_000);
@@ -245,17 +287,17 @@ class LeagueEndUseCaseTest {
         League league = startedLeague("AAAAAAA");
         long stockId = stockWithFirstDay(league);
         tradingDayChangeUseCase.change(league.getId(), ENDS_AT.minusDays(1));
-        // 거래일 구분 없이 남은 주문을 모두 취소한다
+        // 거래일 구분 없이 남은 주문을 모두 취소하고, 취소 시각은 집계 시각이다
         Order day1 = reservedOrder(league, stockId, BUYER, OrderSide.BUY, 1);
         Order day7 = reservedOrder(league, stockId, BUYER, OrderSide.BUY, 7);
         Order sell = reservedOrder(league, stockId, SELLER, OrderSide.SELL, 7);
 
-        useCase.end(league.getId(), ENDS_AT.plusMinutes(3));
+        endAndAggregate(league, ENDS_AT.plusMinutes(3));
 
         for (Order order : List.of(day1, day7, sell)) {
             assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
             assertThat(order.getCancelReason()).isEqualTo(CancelReason.LEAGUE_ENDED);
-            assertThat(order.getCanceledAt()).isEqualTo(ENDS_AT);
+            assertThat(order.getCanceledAt()).isEqualTo(ENDS_AT.plusMinutes(3));
         }
         assertThat(account(league, BUYER).getReservedDeposit()).isZero();
         assertThat(holding(league, SELLER).getReservedQuantity()).isZero();
@@ -278,7 +320,7 @@ class LeagueEndUseCaseTest {
     }
 
     @Test
-    @DisplayName("종료 처리 중 오류가 나면 리그는 종료되지 않고 다음 실행에서 다시 처리된다")
+    @DisplayName("집계 중 오류가 나면 거래일 마감이 롤백 대상이 되고 종료 상태는 유지되어 다음 실행에서 다시 처리된다")
     void rollbackOnFailure() {
         League league = startedLeague("AAAAAAA");
         // 7일차 시세 행이 없는 종목
@@ -291,11 +333,14 @@ class LeagueEndUseCaseTest {
                 .forEach(day -> day.close(day.getEndsAt()));
         entityManager.flush();
 
-        assertThatThrownBy(() -> useCase.end(league.getId(), ENDS_AT))
+        useCase.end(league.getId(), ENDS_AT);
+
+        assertThatThrownBy(() -> aggregationUseCase.aggregate(league.getId(), ENDS_AT))
                 .isInstanceOf(IllegalStateException.class);
 
-        // 서비스 트랜잭션이 테스트 트랜잭션에 참여하므로 메모리 상태로 롤백 대상(종료 전환 전)을 확인한다
-        assertThat(league.getStatus()).isEqualTo(LeagueStatus.STARTED);
+        // 서비스 트랜잭션이 테스트 트랜잭션에 참여하므로 메모리 상태로 롤백 대상(결과 저장 전)을 확인한다
+        assertThat(league.getStatus()).isEqualTo(LeagueStatus.ENDED);
+        assertThat(resultCount(league)).isZero();
         assertThat(tradingDay(league, 7).isClosed()).isFalse();
     }
 
@@ -317,6 +362,12 @@ class LeagueEndUseCaseTest {
         entityManager.flush();
 
         assertThatCode(() -> joinLimit.check(HOST_MEMBER)).doesNotThrowAnyException();
+    }
+
+    /** 종료 상태로 전환한 뒤 이어서 집계한다. */
+    private boolean endAndAggregate(League league, LocalDateTime now) {
+        useCase.end(league.getId(), now);
+        return aggregationUseCase.aggregate(league.getId(), now);
     }
 
     private Order reservedOrder(League league, long stockId, long playerId, OrderSide side,

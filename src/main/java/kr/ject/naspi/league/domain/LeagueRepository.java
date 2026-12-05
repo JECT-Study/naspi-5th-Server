@@ -79,6 +79,14 @@ public interface LeagueRepository {
     List<League> findAllByStatusAndEndsAtLessThanEqual(LeagueStatus status, LocalDateTime now);
 
     /**
+     * 종료 상태이면서 결과 스냅샷이 아직 없는 리그의 ID를 모두 조회한다. 락을 걸지 않는다. 종료 후 집계가 끝나지
+     * 않은(진행 중이거나 실패한) 리그를 찾아 집계를 시작·재시도할 때 쓴다.
+     *
+     * @return 리그 ID 목록
+     */
+    List<Long> findIdsEndedWithoutResult();
+
+    /**
      * 주어진 상태이면서 기준 일시 이전에(같은 시각 포함) 생성된 리그를 모두 찾아 비관적 쓰기 락을 건다.
      * 만료 처리 중에 같은 대기실로 입장하는 요청이 끼어들지 않게 한다.
      *

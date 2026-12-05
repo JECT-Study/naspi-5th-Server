@@ -32,7 +32,7 @@ public class LeagueDetailUseCase {
      * @param memberId 조회하는 회원 ID
      * @param leagueId 리그 ID
      * @return 리그 상세 정보
-     * @throws NaspiBizException 리그가 없거나, 조회하는 회원이 리그에 입장하지 않았거나, 종료 시각이 지난 리그인
+     * @throws NaspiBizException 리그가 없거나, 조회하는 회원이 리그에 입장하지 않았거나, 종료된 리그인
      *         경우
      */
     public LeagueDetail getDetail(long memberId, long leagueId) {

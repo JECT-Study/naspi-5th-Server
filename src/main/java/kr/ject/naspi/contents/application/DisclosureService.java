@@ -91,7 +91,7 @@ public class DisclosureService {
         // 리그가 없으면(204) 여기서 오류
         Optional<LeagueTradingDay> currentTradingDay =
                 leagueQueryService.findCurrentTradingDay(leagueId);
-        // 입장하지 않았거나(004) 종료 시각이 지난 리그면(212) 여기서 오류
+        // 입장하지 않았거나(004) 종료된 리그면(212) 여기서 오류
         long playerId = leagueQueryService.requireAccessiblePlayer(memberId, leagueId);
         // 남은 경우는 시작 전(대기실) 리그
         LeagueTradingDay tradingDay = currentTradingDay
@@ -141,7 +141,7 @@ public class DisclosureService {
      *         작성자가 아닌 경우
      */
     public void delete(long memberId, long leagueId, long stockId, long disclosureId) {
-        // 회원의 플레이어 정보 조회 (종료 시각이 지난 리그의 기록은 지울 수 없다)
+        // 회원의 플레이어 정보 조회 (종료된 리그의 기록은 지울 수 없다)
         long playerId = leagueQueryService.requireAccessiblePlayer(memberId, leagueId);
         // 공시 상태 변경과 이미지 메타데이터 삭제를 한 트랜잭션으로 묶는다
         transactionTemplate.executeWithoutResult(status -> {
