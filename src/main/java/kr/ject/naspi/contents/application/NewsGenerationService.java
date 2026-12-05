@@ -11,6 +11,8 @@ import kr.ject.naspi.contents.domain.NewsGenerator;
 import kr.ject.naspi.contents.domain.NewsRepository;
 import kr.ject.naspi.contents.domain.NewsSource;
 import kr.ject.naspi.contents.domain.NewsStatus;
+import kr.ject.naspi.market.application.LeagueStock;
+import kr.ject.naspi.market.application.StockQueryService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,7 @@ public class NewsGenerationService {
     private final DisclosureRepository disclosureRepository;
     private final ImageService imageService;
     private final NewsGenerator newsGenerator;
+    private final StockQueryService stockQueryService;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
@@ -46,6 +49,7 @@ public class NewsGenerationService {
      * @param disclosureRepository 공시 저장소
      * @param imageService 공시 이미지 URL 발급
      * @param newsGenerator AI 뉴스 생성기
+     * @param stockQueryService 공시한 종목 이름 조회
      * @param transactionManager 뉴스 저장 트랜잭션
      * @param clock 발행 일시 기준 시계
      * @param eventPublisher 생성 결과 이벤트 발행
@@ -53,6 +57,7 @@ public class NewsGenerationService {
     public NewsGenerationService(NewsRepository newsRepository,
                                  DisclosureRepository disclosureRepository,
                                  ImageService imageService, NewsGenerator newsGenerator,
+                                 StockQueryService stockQueryService,
                                  PlatformTransactionManager transactionManager,
                                  Clock clock, ApplicationEventPublisher eventPublisher) {
         this.eventPublisher = eventPublisher;
@@ -60,6 +65,7 @@ public class NewsGenerationService {
         this.disclosureRepository = disclosureRepository;
         this.imageService = imageService;
         this.newsGenerator = newsGenerator;
+        this.stockQueryService = stockQueryService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
     }
@@ -100,17 +106,19 @@ public class NewsGenerationService {
         // 공시 요약 정보 조회
         List<String> pastSummaries = disclosureRepository.findAiSummariesBefore(
                 disclosure.getLeagueId(), disclosure.getStockId(), disclosureId);
-        return new Request(disclosure.getTitle().getValue(), disclosure.getBody().getValue(),
-                pastSummaries);
+        return new Request(disclosure.getLeagueId(), disclosure.getStockId(),
+                disclosure.getTitle().getValue(), disclosure.getBody().getValue(), pastSummaries);
     }
 
     /**
-     * AI로 뉴스를 생성한다. 이미지 URL 발급이 실패하면 실패 결과를 돌려준다.
+     * AI로 뉴스를 생성한다. 종목 이름 조회나 이미지 URL 발급이 실패하면 실패 결과를 돌려준다.
      */
     private NewsGenerationResult callGenerator(long disclosureId, Request request) {
-        // 01. 공시 이미지 조회
+        // 01. 종목 이름·공시 이미지 조회
+        String stockName;
         List<String> imageUrls;
         try {
+            stockName = stockName(request.leagueId(), request.stockId());
             // AI 제공자가 이미지를 직접 내려받는 주소
             imageUrls = imageService.issueUrls(disclosureId).stream()
                     .map(ImageUrl::signedUrl)
@@ -121,8 +129,20 @@ public class NewsGenerationService {
         }
 
         // 02. 뉴스 생성 시도
-        return newsGenerator.generate(new NewsSource(request.title(), request.body(),
-                imageUrls, request.pastSummaries()));
+        return newsGenerator.generate(new NewsSource(stockName, request.title(),
+                request.body(), imageUrls, request.pastSummaries()));
+    }
+
+    /**
+     * 기사에서 공시 주체를 부를 종목 이름. 리그 시작 후에는 종목 이름을 바꿀 수 없어 공시 시점의 이름과 같다.
+     */
+    private String stockName(long leagueId, long stockId) {
+        return stockQueryService.findAllByLeagueId(leagueId).stream()
+                .filter(stock -> stock.stockId() == stockId)
+                .map(LeagueStock::name)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "공시한 종목을 찾을 수 없음: stockId=" + stockId));
     }
 
     private void complete(long disclosureId, NewsGenerationResult result) {
@@ -156,6 +176,7 @@ public class NewsGenerationService {
     }
 
     /** AI에 넘길 공시 내용. */
-    private record Request(String title, String body, List<String> pastSummaries) {
+    private record Request(long leagueId, long stockId, String title, String body,
+                           List<String> pastSummaries) {
     }
 }
