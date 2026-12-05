@@ -20,17 +20,20 @@ import kr.ject.naspi.league.application.MyLeague;
  * @param startedAt 리그 시작 일시 (KST). 시작 전이면 {@code null}
  * @param endsAt 리그 종료 일시 (KST). 시작 전이면 {@code null}
  * @param tradingDay 현재 거래일. 진행 중이 아니면 {@code null}
+ * @param rank 내 최종 순위 (1부터, 공동 순위면 같은 값). 종료 리그이고 결과 집계가 끝난 경우에만 값이 있고,
+ *         그 외에는 {@code null}
  */
 public record MyLeagueResponse(long leagueId, String name, String status, long playerCount,
         long participantCount, boolean host, boolean listed, LocalDateTime joinedAt,
         LocalDateTime createdAt, LocalDateTime waitingRoomExpiresAt, LocalDateTime startedAt,
-        LocalDateTime endsAt, TradingDayResponse tradingDay) {
+        LocalDateTime endsAt, TradingDayResponse tradingDay, Integer rank) {
 
     static MyLeagueResponse from(MyLeague league) {
         return new MyLeagueResponse(league.leagueId(), league.name(), league.status().name(),
                 league.playerCount(), league.participantCount(), league.host(), league.listed(),
                 league.joinedAt(), league.createdAt(), league.waitingRoomExpiresAt(),
-                league.startedAt(), league.endsAt(), TradingDayResponse.from(league.tradingDay()));
+                league.startedAt(), league.endsAt(), TradingDayResponse.from(league.tradingDay()),
+                league.rank());
     }
 
     /**
