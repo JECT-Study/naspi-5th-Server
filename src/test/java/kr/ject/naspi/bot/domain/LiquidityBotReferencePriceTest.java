@@ -34,4 +34,12 @@ class LiquidityBotReferencePriceTest {
                 .isEqualTo(10_000);
         assertThat(LiquidityBotReferencePrice.roundToTick(10_149, 1)).isEqualTo(10_100);
     }
+
+    @Test
+    @DisplayName("거래일 전환 시 호가 산정 기준 가격은 해당 거래일 기준가를 100원 단위로 반올림한 값이다")
+    void basePriceOnTradingDayChange() {
+        assertThat(LiquidityBotReferencePrice.ofBasePrice(12_000)).isEqualTo(12_000);
+        assertThat(LiquidityBotReferencePrice.ofBasePrice(12_050)).isEqualTo(12_100);
+        assertThat(LiquidityBotReferencePrice.ofBasePrice(12_049)).isEqualTo(12_000);
+    }
 }

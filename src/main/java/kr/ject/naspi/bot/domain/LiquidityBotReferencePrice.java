@@ -38,6 +38,16 @@ public final class LiquidityBotReferencePrice {
     }
 
     /**
+     * 거래일 전환 시 주문의 호가 산정 기준 가격. 해당 거래일 기준가를 100원 단위로 반올림한다.
+     *
+     * @param basePrice 해당 거래일 기준가 (원)
+     * @return 100원 단위로 반올림한 기준 가격 (원)
+     */
+    public static long ofBasePrice(long basePrice) {
+        return roundToTick(basePrice, 1);
+    }
+
+    /**
      * 금액 ÷ 수량을 100원 단위로 반올림한다 (50원은 올림). 정수 연산만 쓴다.
      *
      * @param amount 금액 (원)

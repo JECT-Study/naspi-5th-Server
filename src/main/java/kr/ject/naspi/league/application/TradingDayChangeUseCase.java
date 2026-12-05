@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueRepository;
 import kr.ject.naspi.league.domain.LeagueStatus;
@@ -32,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>후속 처리는 하위 모듈 application을 {@link #changeTo}에서 직접 호출한다 (README "거래일 전환"):
  * market 종가 확정·기준가 적용(MKT-06)을 호출하고, 확정 종가로 league 거래일별 자산 집계(LEA-18, asset
  * AST-08)를 저장한 뒤 order 미체결 지정가 주문 만료·예약 해제(ORD-09)를 호출한다. 집계·해제 중 오류가 나면 그
- * 리그의 전환 전체가 롤백되어 다음 실행에서 보정된다.
+ * 리그의 전환 전체가 롤백되어 다음 실행에서 보정된다. 새 거래일 거래 개시 전에 bot 거래일 전환 주문 접수·예약
+ * (BOT-05)을 같은 트랜잭션에서 호출한다 (밀린 전환은 마지막 전환 뒤 한 번, 종료 시각 이후 보정은 제외).
  *
  * <p>전환을 처리하면 리그당 한 번 {@link TradingDayChanged}를 발행한다. 종료 시각이 지난 리그(리그 종료 처리 중
  * 보정, 종료 후 기동 시 보정)는 발행하지 않는다.
@@ -46,6 +48,7 @@ public class TradingDayChangeUseCase {
     private final StockTradingDayService stockTradingDayService;
     private final OpenOrderClosingService openOrderClosingService;
     private final DailyAssetSnapshotUseCase dailyAssetSnapshotUseCase;
+    private final LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -68,8 +71,11 @@ public class TradingDayChangeUseCase {
             expiredPlayerIds.addAll(changeTo(closingDay).playerIds());
             closingDay.close(changedAt);
         }
-        // 리그 종료 처리 중 밀린 전환 보정에서는 거래일 갱신 알림을 보내지 않는다 (정책 "주문 알림")
+        // 리그 종료 처리 중 밀린 전환 보정에서는 봇 주문을 접수하지 않고 거래일 갱신 알림도 보내지 않는다
+        // (정책 "주문 알림"). 접수하면 종료 시각 이후라 거절되어 리그 종료 전체가 롤백된다.
         if (!closures.isEmpty() && !league.isEndDue(changedAt)) {
+            // 마지막 전환 뒤 한 번, 같은 트랜잭션·리그 락 안에서 접수한다. 실패하면 전환 전체가 롤백된다.
+            liquidityBotTradingDayOrderService.placeTradingDayOrders(leagueId);
             int newDayNumber = closures.get(closures.size() - 1).getDayNumber() + 1;
             eventPublisher.publishEvent(new TradingDayChanged(leagueId, newDayNumber,
                     Set.copyOf(expiredPlayerIds)));
