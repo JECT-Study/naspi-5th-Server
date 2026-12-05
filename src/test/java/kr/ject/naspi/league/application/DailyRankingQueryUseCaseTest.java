@@ -103,6 +103,30 @@ class DailyRankingQueryUseCaseTest {
     }
 
     @Test
+    @DisplayName("유동성 봇은 일일 랭킹 산정 및 공개 대상에서 제외된다")
+    void excludesBot() {
+        League league = league();
+        Player first = player(league, "가", STARTED_AT.minusHours(3));
+        Player second = player(league, "나", STARTED_AT.minusHours(2));
+        Player third = player(league, "다", STARTED_AT.minusHours(1));
+        start(league, first, second, third);
+        // 시작 후 생긴 유동성 봇은 거래일별 자산 집계에 기록되지 않으므로 랭킹에 나타나지 않는다
+        entityManager.persist(Player.createBot(league.getId(), STARTED_AT));
+        closeDay(league, 1);
+        snapshot(league, 1, first, 110_000_000);
+        snapshot(league, 1, second, 100_000_000);
+        snapshot(league, 1, third, 90_000_000);
+        flushAndClear();
+        clock.setTo(LocalDateTime.of(2026, 11, 17, 10, 0));
+
+        DailyRankingView view = useCase.getDailyRanking(first.getMemberId(), league.getId());
+
+        assertThat(view.players()).extracting(RankedPlayer::playerId, RankedPlayer::rank)
+                .containsExactly(tuple(first.getId(), 1), tuple(second.getId(), 2),
+                        tuple(third.getId(), 3));
+    }
+
+    @Test
     @DisplayName("총자산이 같으면 공동 순위이고, 다음 순위는 해당 순위에 동점자 수를 더해 산정한다")
     void tiedRanksSkipNext() {
         League league = league();

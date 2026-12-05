@@ -40,6 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 class AssetQueryServiceTest {
 
     private static final long LEAGUE_ID = 1L;
+    private static final long BOT_ID = 99L;
 
     @Autowired
     private AssetQueryService service;
@@ -67,22 +68,22 @@ class AssetQueryServiceTest {
     @Test
     @DisplayName("참여자는 현금, 종목별 보유 수량·평가 손익·수익률, 현재가 기준 총자산과 총자산 평가 손익을 조회할 수 있다")
     void getPlayerAsset() {
-        // 참여자 3명: 상장자 2,500주, 다른 참여자 1,250주씩 → 보유 5,000주, 현금 5,000만 원
+        // 참여자 3명 + 봇: 상장자 2,501주, 다른 참여자·봇 833주씩 → 사용자 보유 4,167주, 현금 5,833만 원
         long stockA = listStock(1L, "가나다");
         long stockB = listStock(2L, "라마바");
         long stockC = listStock(3L, "사아자");
         allocationService.allocate(LEAGUE_ID, List.of(
                 new ListedStock(stockA, 1L), new ListedStock(stockB, 2L),
-                new ListedStock(stockC, 3L)));
+                new ListedStock(stockC, 3L)), BOT_ID);
         setCurrentPrice(stockA, 12_000);
         setCurrentPrice(stockB, 10_000);
         setCurrentPrice(stockC, 8_000);
 
         PlayerAsset asset = service.getPlayerAsset(LEAGUE_ID, 1L);
 
-        assertThat(asset.deposit()).isEqualTo(50_000_000);
+        assertThat(asset.deposit()).isEqualTo(58_330_000);
         assertThat(asset.reservedDeposit()).isZero();
-        assertThat(asset.orderableDeposit()).isEqualTo(50_000_000);
+        assertThat(asset.orderableDeposit()).isEqualTo(58_330_000);
         assertThat(asset.holdings())
                 .extracting(HoldingAsset::stockId, HoldingAsset::stockName,
                         HoldingAsset::stockColor, HoldingAsset::treasuryStock,
@@ -90,16 +91,16 @@ class AssetQueryServiceTest {
                         HoldingAsset::orderableQuantity, HoldingAsset::currentPrice,
                         HoldingAsset::valuation, HoldingAsset::profit, HoldingAsset::returnRate)
                 .containsExactly(
-                        tuple(stockA, "가나다", 1, true, 2_500L, 1_500L, 12_000L, 30_000_000L,
-                                5_000_000L, new BigDecimal("20.0")),
-                        tuple(stockB, "라마바", 2, false, 1_250L, 1_250L, 10_000L, 12_500_000L,
+                        tuple(stockA, "가나다", 1, true, 2_501L, 1_501L, 12_000L, 30_012_000L,
+                                5_002_000L, new BigDecimal("20.0")),
+                        tuple(stockB, "라마바", 2, false, 833L, 833L, 10_000L, 8_330_000L,
                                 0L, new BigDecimal("0.0")),
-                        tuple(stockC, "사아자", 3, false, 1_250L, 1_250L, 8_000L, 10_000_000L,
-                                -2_500_000L, new BigDecimal("-20.0")));
-        assertThat(asset.stockValuation()).isEqualTo(52_500_000);
-        assertThat(asset.totalAsset()).isEqualTo(102_500_000);
-        assertThat(asset.totalProfit()).isEqualTo(2_500_000);
-        assertThat(asset.totalReturnRate()).isEqualTo(new BigDecimal("2.5"));
+                        tuple(stockC, "사아자", 3, false, 833L, 833L, 8_000L, 6_664_000L,
+                                -1_666_000L, new BigDecimal("-20.0")));
+        assertThat(asset.stockValuation()).isEqualTo(45_006_000);
+        assertThat(asset.totalAsset()).isEqualTo(103_336_000);
+        assertThat(asset.totalProfit()).isEqualTo(3_336_000);
+        assertThat(asset.totalReturnRate()).isEqualTo(new BigDecimal("3.3"));
     }
 
     @Test
@@ -116,7 +117,7 @@ class AssetQueryServiceTest {
         long stockA = listStock(1L, "가나다");
         long stockB = listStock(2L, "라마바");
         allocationService.allocate(LEAGUE_ID, List.of(
-                new ListedStock(stockA, 1L), new ListedStock(stockB, 2L)));
+                new ListedStock(stockA, 1L), new ListedStock(stockB, 2L)), BOT_ID);
 
         assertThatThrownBy(() -> service.getPlayerAsset(2L, 1L))
                 .isInstanceOf(NaspiBizException.class)
@@ -129,7 +130,7 @@ class AssetQueryServiceTest {
         long stockA = listStock(1L, "가나다");
         long stockB = listStock(2L, "라마바");
         allocationService.allocate(LEAGUE_ID, List.of(
-                new ListedStock(stockA, 1L), new ListedStock(stockB, 2L)));
+                new ListedStock(stockA, 1L), new ListedStock(stockB, 2L)), BOT_ID);
 
         assertThatThrownBy(() -> service.getPlayerAsset(LEAGUE_ID, 1L))
                 .isInstanceOf(NaspiRuntimeException.class);
@@ -172,7 +173,7 @@ class AssetQueryServiceTest {
         PlayerAsset asset = service.getPlayerAssets(LEAGUE_ID, List.of(1L)).get(0);
 
         assertThat(asset.holdings().get(0).currentPrice()).isEqualTo(15_000);
-        assertThat(asset.holdings().get(0).valuation()).isEqualTo(2_500L * 15_000);
+        assertThat(asset.holdings().get(0).valuation()).isEqualTo(2_501L * 15_000);
     }
 
     @Test
@@ -180,7 +181,7 @@ class AssetQueryServiceTest {
     void getPlayerAssetsSkipsPlayersWithoutAsset() {
         startLeagueWithThreePlayers();
 
-        List<PlayerAsset> assets = service.getPlayerAssets(LEAGUE_ID, List.of(1L, 1L, 99L));
+        List<PlayerAsset> assets = service.getPlayerAssets(LEAGUE_ID, List.of(1L, 1L, 98L));
 
         assertThat(assets).extracting(PlayerAsset::playerId).containsExactly(1L);
         assertThat(service.getPlayerAssets(2L, List.of(1L, 2L))).isEmpty();
@@ -195,12 +196,13 @@ class AssetQueryServiceTest {
 
         List<PlayerTotalAsset> assets = service.aggregateTotalAssets(LEAGUE_ID, prices);
 
-        assertThat(assets).extracting(PlayerTotalAsset::playerId).containsExactly(1L, 2L, 3L);
-        // 플레이어 1: 자사주 A 2,500주 + B 1,250주 + C 1,250주, 현금 5,000만 원
+        assertThat(assets).extracting(PlayerTotalAsset::playerId)
+                .containsExactly(1L, 2L, 3L, BOT_ID);
+        // 플레이어 1: 자사주 A 2,501주 + B 833주 + C 833주, 현금 5,833만 원
         PlayerTotalAsset first = assets.get(0);
-        assertThat(first.deposit()).isEqualTo(50_000_000L);
+        assertThat(first.deposit()).isEqualTo(58_330_000L);
         assertThat(first.stockValuation())
-                .isEqualTo(2_500L * 9_000 + 1_250L * 11_000 + 1_250L * 10_000);
+                .isEqualTo(2_501L * 9_000 + 833L * 11_000 + 833L * 10_000);
         assertThat(first.totalAsset()).isEqualTo(first.deposit() + first.stockValuation());
         assertThat(first.withdrawn()).isFalse();
         assertThat(first.holdings()).extracting(HoldingTotal::stockId, HoldingTotal::treasuryStock)
@@ -217,15 +219,15 @@ class AssetQueryServiceTest {
     @DisplayName("총자산 집계는 총자산 − 1억 원 손익과 자산 조회와 같은 기준의 수익률을 함께 반환한다")
     void aggregateProfitAndReturnRate() {
         long[] stocks = startLeagueWithThreePlayers();
-        // 플레이어 1: 현금 5,000만 원 + 2,500주 × 9,000 + 1,250주 × 6,120 + 1,250주 × 6,000
-        //   = 87,650,000 → 손익 -12,350,000, -12.35%는 절댓값 기준 반올림으로 -12.4%
+        // 플레이어 1: 현금 5,833만 원 + 2,501주 × 9,000 + 833주 × 6,120 + 833주 × 6,000
+        //   = 90,934,960 → 손익 -9,065,040, -9.06504%는 절댓값 기준 반올림으로 -9.1%
         List<PlayerTotalAsset> assets = service.aggregateTotalAssets(LEAGUE_ID,
                 Map.of(stocks[0], 9_000L, stocks[1], 6_120L, stocks[2], 6_000L));
 
         PlayerTotalAsset first = assets.get(0);
-        assertThat(first.totalAsset()).isEqualTo(87_650_000L);
-        assertThat(first.totalProfit()).isEqualTo(-12_350_000L);
-        assertThat(first.totalReturnRate()).isEqualTo(new BigDecimal("-12.4"));
+        assertThat(first.totalAsset()).isEqualTo(90_934_960L);
+        assertThat(first.totalProfit()).isEqualTo(-9_065_040L);
+        assertThat(first.totalReturnRate()).isEqualTo(new BigDecimal("-9.1"));
         assertThat(assets).allSatisfy(asset ->
                 assertThat(asset.totalProfit()).isEqualTo(asset.totalAsset() - 100_000_000L));
     }
@@ -241,8 +243,8 @@ class AssetQueryServiceTest {
         assertThat(first.holdings()).extracting(HoldingTotal::evaluationPrice)
                 .containsExactly(9_000L, 11_000L, 10_000L);
         assertThat(first.holdings()).extracting(HoldingTotal::valuation)
-                .containsExactly(22_500_000L, 13_750_000L, 12_500_000L);
-        assertThat(first.totalAsset()).isEqualTo(50_000_000L + 48_750_000L);
+                .containsExactly(22_509_000L, 9_163_000L, 8_330_000L);
+        assertThat(first.totalAsset()).isEqualTo(58_330_000L + 40_002_000L);
     }
 
     @Test
@@ -267,7 +269,7 @@ class AssetQueryServiceTest {
         long stockA = listStock(1L, "가나다");
         long stockB = listStock(2L, "라마바");
         allocationService.allocate(LEAGUE_ID, List.of(
-                new ListedStock(stockA, 1L), new ListedStock(stockB, 2L)));
+                new ListedStock(stockA, 1L), new ListedStock(stockB, 2L)), BOT_ID);
         // 종목 A 보유 수량을 모두 0으로 만든다. 수량 0 종목은 결과에서 빠지고 가격도 필요 없다
         entityManager.flush();
         entityManager.getEntityManager()
@@ -313,12 +315,13 @@ class AssetQueryServiceTest {
         long otherA = persistStock(2L, 11L, "다른가");
         long otherB = persistStock(2L, 12L, "다른나");
         allocationService.allocate(2L, List.of(
-                new ListedStock(otherA, 11L), new ListedStock(otherB, 12L)));
+                new ListedStock(otherA, 11L), new ListedStock(otherB, 12L)), 98L);
 
         List<PlayerTotalAsset> assets = service.aggregateTotalAssets(LEAGUE_ID,
                 Map.of(stocks[0], 9_000L, stocks[1], 11_000L, stocks[2], 10_000L));
 
-        assertThat(assets).extracting(PlayerTotalAsset::playerId).containsExactly(1L, 2L, 3L);
+        assertThat(assets).extracting(PlayerTotalAsset::playerId)
+                .containsExactly(1L, 2L, 3L, BOT_ID);
     }
 
     @Test
@@ -340,7 +343,7 @@ class AssetQueryServiceTest {
         assertThat(first.deposit()).isZero();
         assertThat(first.withdrawn()).isTrue();
         assertThat(first.holdings()).extracting(HoldingTotal::quantity)
-                .containsExactly(2_500L, 1_250L, 1_250L);
+                .containsExactly(2_501L, 833L, 833L);
         assertThat(first.totalAsset()).isEqualTo(first.stockValuation());
     }
 
@@ -351,7 +354,7 @@ class AssetQueryServiceTest {
         long stockC = listStock(3L, "사아자");
         allocationService.allocate(LEAGUE_ID, List.of(
                 new ListedStock(stockA, 1L), new ListedStock(stockB, 2L),
-                new ListedStock(stockC, 3L)));
+                new ListedStock(stockC, 3L)), BOT_ID);
         setCurrentPrice(stockA, 12_000);
         setCurrentPrice(stockB, 10_000);
         setCurrentPrice(stockC, 8_000);

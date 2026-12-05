@@ -18,7 +18,7 @@ public enum CancelReason {
     /** 시장가 체결 없이 전량 취소 (ORD-05). */
     MARKET_NOT_FILLED("체결 가능 수량 없음"),
 
-    /** 자전거래 방지 (ORD-04). */
+    /** 자전거래 방지 (ORD-04). 시장가 주문만 해당한다. */
     SELF_TRADE_PREVENTED("내 주문 간 체결 방지"),
 
     /** 거래일 변경 만료 (ORD-09). 상태 {@code EXPIRED}와 짝이다. */

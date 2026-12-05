@@ -51,7 +51,7 @@ public interface PlayerRepository {
     Optional<Player> findByLeagueIdAndMemberId(Long leagueId, Long memberId);
 
     /**
-     * 리그에 입장한 플레이어(참여자 + 대기자) 수를 센다.
+     * 리그에 입장한 플레이어(참여자 + 대기자) 수를 센다. 대기실에서만 호출한다. 봇은 시작 후 생기므로 포함되지 않는다.
      *
      * @param leagueId 리그 ID
      * @return 플레이어 수
@@ -59,7 +59,7 @@ public interface PlayerRepository {
     long countByLeagueId(Long leagueId);
 
     /**
-     * 리그에서 상장을 마친 참여자 수를 센다.
+     * 리그에서 상장을 마친 참여자 수를 센다. 대기실에서만 호출한다. 봇은 시작 후 생기므로 포함되지 않는다.
      *
      * @param leagueId 리그 ID
      * @return 참여자 수
@@ -67,12 +67,23 @@ public interface PlayerRepository {
     long countByLeagueIdAndListedTrue(Long leagueId);
 
     /**
-     * 리그에 입장한 플레이어(참여자 + 대기자)를 모두 찾는다. 한 리그는 최대 10명이라 한 번에 조회한다.
+     * 리그에 입장한 주어진 유형의 플레이어를 모두 찾는다. 한 리그는 최대 10명이라 한 번에 조회한다.
+     * 사용자 대상 조회는 {@code NORMAL}을 명시해 유동성 봇이 섞이지 않게 한다.
      *
      * @param leagueId 리그 ID
+     * @param type 플레이어 유형
      * @return 플레이어 목록
      */
-    List<Player> findAllByLeagueId(Long leagueId);
+    List<Player> findAllByLeagueIdAndType(Long leagueId, PlayerType type);
+
+    /**
+     * 리그의 주어진 유형 플레이어를 찾는다. 리그당 하나뿐인 유동성 봇을 찾을 때 쓴다.
+     *
+     * @param leagueId 리그 ID
+     * @param type 플레이어 유형
+     * @return 플레이어, 없으면 빈 값
+     */
+    Optional<Player> findByLeagueIdAndType(Long leagueId, PlayerType type);
 
     /**
      * 회원이 입장한 리그 중 주어진 상태인 리그 수를 센다.
@@ -112,10 +123,11 @@ public interface PlayerRepository {
             Collection<LeagueStatus> leagueStatuses);
 
     /**
-     * 주어진 리그들에 입장한 플레이어(참여자 + 대기자)를 모두 찾는다.
+     * 주어진 리그들에 입장한 주어진 유형의 플레이어를 모두 찾는다.
      *
      * @param leagueIds 리그 ID 목록
+     * @param type 플레이어 유형
      * @return 플레이어 목록
      */
-    List<Player> findAllByLeagueIdIn(Collection<Long> leagueIds);
+    List<Player> findAllByLeagueIdInAndType(Collection<Long> leagueIds, PlayerType type);
 }

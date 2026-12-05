@@ -446,22 +446,46 @@ class LimitOrderServiceTest {
     }
 
     @Test
-    @DisplayName("자전거래가 되는 신규 주문은 미체결 잔량이 취소되고 예약이 해제되며 기존 대기 주문은 유지된다")
-    void selfTradePreventedReleasesReservation() {
+    @DisplayName("지정가 자전거래 차례가 되면 신규 주문은 대기하고 잔량의 현금 예약이 유지되며 기존 대기 주문도 유지된다")
+    void limitSelfTradeKeepsReservation() {
         PlacedOrder sell = place(SELLER, OrderSide.SELL, 11_000, 10);
 
         PlacedOrder buy = place(SELLER, OrderSide.BUY, 11_000, 5);
 
-        assertThat(buy.status()).isEqualTo(OrderStatus.CANCELED);
-        assertThat(account(SELLER).getReservedDeposit()).isZero();
+        assertThat(buy.status()).isEqualTo(OrderStatus.PENDING);
+        assertThat(buy.remainingQuantity()).isEqualTo(5);
+        assertThat(account(SELLER).getReservedDeposit()).isEqualTo(55_000);
         assertThat(entityManager.find(Order.class, sell.orderId()).getStatus())
                 .isEqualTo(OrderStatus.PENDING);
-        assertThat(entityManager.find(Order.class, sell.orderId()).getCancelReason()).isNull();
-        Order canceledBuy = entityManager.find(Order.class, buy.orderId());
-        assertThat(canceledBuy.getCancelReason()).isEqualTo(CancelReason.SELF_TRADE_PREVENTED);
-        assertThat(canceledBuy.getCanceledAt())
-                .isEqualTo(NOW).isEqualTo(canceledBuy.getOrderedAt());
+        assertThat(entityManager.find(Order.class, buy.orderId()).getCancelReason()).isNull();
         assertThat(events.stream(TradeExecuted.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("지정가 매도가 본인 매수 주문을 만나면 매도 잔량은 대기하고 주식 예약이 유지된다")
+    void limitSelfTradeSellKeepsStockReservation() {
+        place(SELLER, OrderSide.BUY, 11_000, 5);
+
+        PlacedOrder sell = place(SELLER, OrderSide.SELL, 11_000, 5);
+
+        assertThat(sell.status()).isEqualTo(OrderStatus.PENDING);
+        assertThat(sell.remainingQuantity()).isEqualTo(5);
+        assertThat(holding(SELLER).getReservedQuantity()).isEqualTo(5);
+        assertThat(events.stream(TradeExecuted.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("자전거래로 대기한 지정가 잔량은 이후 다른 참여자의 신규 주문과 체결된다")
+    void restingSelfTradeOrderFillsWithOthers() {
+        place(SELLER, OrderSide.SELL, 11_000, 10);
+        PlacedOrder selfBuy = place(SELLER, OrderSide.BUY, 11_000, 5);
+
+        PlacedOrder otherSell = place(LISTER, OrderSide.SELL, 11_000, 5);
+
+        assertThat(otherSell.status()).isEqualTo(OrderStatus.FILLED);
+        assertThat(entityManager.find(Order.class, selfBuy.orderId()).getStatus())
+                .isEqualTo(OrderStatus.FILLED);
+        assertThat(account(SELLER).getReservedDeposit()).isZero();
     }
 
     @Test
@@ -670,14 +694,14 @@ class LimitOrderServiceTest {
     }
 
     @Test
-    @DisplayName("자전거래로 취소된 잔량은 거래량에 들어가지 않고 체결된 수량만 합산된다")
-    void selfTradeCanceledNoVolume() {
+    @DisplayName("지정가 자전거래로 멈춘 잔량은 거래량에 들어가지 않고 체결된 수량만 합산된다")
+    void limitSelfTradeRestingNoVolume() {
         place(LISTER, OrderSide.SELL, 10_400, 1);
         place(SELLER, OrderSide.SELL, 10_500, 2);
 
         PlacedOrder buy = place(SELLER, OrderSide.BUY, 10_500, 5);
 
-        assertThat(buy.status()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(buy.status()).isEqualTo(OrderStatus.PARTIALLY_FILLED);
         assertThat(buy.remainingQuantity()).isEqualTo(4);
         assertThat(currentPrice()).isEqualTo(10_400);
         assertThat(volume(TRADING_DAY)).isEqualTo(1);

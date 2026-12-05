@@ -27,6 +27,7 @@ import kr.ject.naspi.league.domain.LeagueResultRepository;
 import kr.ject.naspi.league.domain.LeagueResultStockRepository;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.PlayerRepository;
+import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.market.application.LeagueStock;
 import kr.ject.naspi.market.application.StockQueryService;
 import lombok.RequiredArgsConstructor;
@@ -94,7 +95,8 @@ public class LeagueResultQueryUseCase {
                         .toList())
                 .stream()
                 .collect(Collectors.groupingBy(LeagueResultHolding::getLeagueResultPlayerId));
-        Map<Long, Player> players = playerRepository.findAllByLeagueId(leagueId).stream()
+        Map<Long, Player> players = playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL).stream()
                 .collect(Collectors.toMap(Player::getId, Function.identity()));
         List<LeagueStock> leagueStocks = stockQueryService.findAllByLeagueId(leagueId);
         Map<Long, LeagueStock> stocksById = leagueStocks.stream()

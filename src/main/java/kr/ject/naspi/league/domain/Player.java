@@ -22,6 +22,8 @@ import lombok.NoArgsConstructor;
  * 상장 완료 여부로 참여자와 대기자를 구분한다.
  * 방장이 대기실을 나가면 상장일시가 빠른 참여자부터 다음 방장이 된다.
  * 한 회원은 같은 리그에 한 번만 입장할 수 있다.
+ *
+ * <p>유동성 봇도 리그 시작 시 플레이어 행으로 생기며 회원이 없다.
  */
 @Entity
 @Table(name = "player",
@@ -72,6 +74,14 @@ public class Player {
         this.listed = false;
     }
 
+    private Player(long leagueId, LocalDateTime joinedAt, PlayerType type) {
+        this.leagueId = leagueId;
+        this.memberId = null;
+        this.type = type;
+        this.joinedAt = Objects.requireNonNull(joinedAt, "joinedAt");
+        this.listed = false;
+    }
+
     /**
      * 회원을 대기자로 리그에 입장시킨다.
      *
@@ -82,6 +92,26 @@ public class Player {
      */
     public static Player enter(long leagueId, long memberId, LocalDateTime joinedAt) {
         return new Player(leagueId, memberId, joinedAt);
+    }
+
+    /**
+     * 리그 시작 시 유동성 봇 플레이어를 만든다. 회원이 없고 상장하지 않으므로 참여자가 아니다.
+     *
+     * @param leagueId 리그 ID
+     * @param createdAt 생성일시 (리그 시작 일시)
+     * @return 봇 플레이어
+     */
+    public static Player createBot(long leagueId, LocalDateTime createdAt) {
+        return new Player(leagueId, createdAt, PlayerType.BOT);
+    }
+
+    /**
+     * 유동성 봇인지 확인한다.
+     *
+     * @return 봇이면 true
+     */
+    public boolean isBot() {
+        return type == PlayerType.BOT;
     }
 
     /**

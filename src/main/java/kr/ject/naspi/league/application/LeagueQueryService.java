@@ -20,6 +20,7 @@ import kr.ject.naspi.league.domain.LeagueRepository;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.PlayerRepository;
+import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.league.domain.TradingSchedule;
 import kr.ject.naspi.member.application.MemberService;
 import lombok.RequiredArgsConstructor;
@@ -77,7 +78,8 @@ public class LeagueQueryService {
      */
     public LeaguePlayers getPlayers(long memberId, long leagueId) {
         League league = getLeague(leagueId);
-        List<Player> players = playerRepository.findAllByLeagueId(leagueId);
+        List<Player> players = playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL);
         // 리그 참여 여부 확인
         boolean joined = players.stream()
                 .anyMatch(player -> Objects.equals(player.getMemberId(), memberId));
@@ -99,7 +101,8 @@ public class LeagueQueryService {
      */
     public LeaguePlayers getPlayersInLeague(long leagueId) {
         League league = getLeague(leagueId);
-        return toLeaguePlayers(league, playerRepository.findAllByLeagueId(leagueId), null);
+        return toLeaguePlayers(league, playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL), null);
     }
 
     /**
@@ -152,8 +155,10 @@ public class LeagueQueryService {
         leagueRepository.findAllByIdIn(leagueIds)
                 .forEach(league -> leagues.put(league.getId(), league));
         Map<Long, List<Player>> playersByLeague = new HashMap<>();
-        playerRepository.findAllByLeagueIdIn(leagueIds).forEach(player -> playersByLeague
-                .computeIfAbsent(player.getLeagueId(), id -> new ArrayList<>()).add(player));
+        playerRepository.findAllByLeagueIdInAndType(leagueIds, PlayerType.NORMAL)
+                .forEach(player -> playersByLeague
+                        .computeIfAbsent(player.getLeagueId(), id -> new ArrayList<>())
+                        .add(player));
 
         return myPlayers.stream()
                 .sorted(Comparator.comparing(Player::getJoinedAt).reversed()
@@ -266,6 +271,17 @@ public class LeagueQueryService {
     }
 
     /**
+     * 리그의 유동성 봇 플레이어 ID를 조회한다. 리그 상태는 따지지 않는다.
+     *
+     * @param leagueId 리그 ID
+     * @return 봇 플레이어 ID, 봇이 생기기 전(시작 전 리그)이면 빈 값
+     */
+    public Optional<Long> findBotPlayerId(long leagueId) {
+        return playerRepository.findByLeagueIdAndType(leagueId, PlayerType.BOT)
+                .map(Player::getId);
+    }
+
+    /**
      * 리그 플레이어들의 표시 이름을 조회한다. 리그 상태와 관계없이 조회하며, 입장 확인은 호출하는 쪽이
      * {@link #findPlayerId}로 한다.
      *
@@ -274,7 +290,8 @@ public class LeagueQueryService {
      * @return 플레이어 ID별 이름. 탈퇴한 참여자는 '탈퇴한 사용자'. 이 리그에 없는 플레이어 ID는 빠진다
      */
     public Map<Long, String> getPlayerNames(long leagueId, Collection<Long> playerIds) {
-        List<Player> players = playerRepository.findAllByLeagueId(leagueId).stream()
+        List<Player> players = playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL).stream()
                 .filter(player -> playerIds.contains(player.getId()))
                 .toList();
         Map<Long, String> names = memberService.getNames(players.stream()

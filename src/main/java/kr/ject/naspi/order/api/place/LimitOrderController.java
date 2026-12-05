@@ -51,9 +51,9 @@ class LimitOrderController {
                     **성공 시** HTTP 200, `code` `"000"`, `data`에 다음 값.
                     - `orderId`: 주문 ID
                     - `status`: `PENDING`(대기), `PARTIALLY_FILLED`(부분 체결), \
-                    `FILLED`(체결 완료), `CANCELED`(자전거래로 취소)
+                    `FILLED`(체결 완료)
                     - `quantity`: 주문 수량, `remainingQuantity`: 미체결 잔여 수량 \
-                    (자전거래로 취소된 경우 취소된 수량)
+                    (본인 반대 주문을 만나 체결이 멈춰도 잔량은 취소되지 않고 대기한다)
 
                     **실패 응답** (`code`는 3자리 문자열)
 

@@ -135,6 +135,20 @@ class OrderBookQueryServiceTest {
     }
 
     @Test
+    @DisplayName("같은 참여자의 교차 호가도 주문자 구분 없이 가격별 잔량 합산으로 노출한다")
+    void selfTradeCrossedQuotesAreShown() {
+        limit(sellerPlayer, OrderSide.SELL, 10_100, 5);
+        limit(sellerPlayer, OrderSide.BUY, 10_100, 3);
+        limit(sellerPlayer, OrderSide.BUY, 10_200, 2);
+
+        OrderBookView view = queryService.getOrderBook(BUYER_MEMBER, leagueId, stockId);
+
+        assertThat(view.asks()).containsExactly(new OrderBookView.PriceLevel(10_100, 5));
+        assertThat(view.bids()).containsExactly(
+                new OrderBookView.PriceLevel(10_200, 2), new OrderBookView.PriceLevel(10_100, 3));
+    }
+
+    @Test
     @DisplayName("체결 완료·취소·만료 주문은 호가에 포함되지 않고 부분 체결은 잔여 수량만 반영한다")
     void excludesNonRestingOrders() {
         limit(sellerPlayer, OrderSide.SELL, 10_100, 10);

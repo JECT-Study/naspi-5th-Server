@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
+import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.domain.League;
@@ -28,6 +29,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * 회원 탈퇴 UseCase가 league에서 처리하는 대기실 퇴장과 탈퇴 일시 기록.
@@ -43,6 +45,10 @@ import org.springframework.test.context.ActiveProfiles;
         InitialAssetAllocationService.class, OrderClosingTestConfig.class,
         MutableClock.Config.class})
 class MemberWithdrawalLeagueTest {
+
+    /** 리그 시작과 무관한 테스트라 봇 초기 주문 접수는 목으로 대체한다. */
+    @MockitoBean
+    private LiquidityBotInitialOrderService liquidityBotInitialOrderService;
 
     private long kakaoId = 1000L;
 

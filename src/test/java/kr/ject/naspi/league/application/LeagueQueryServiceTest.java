@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
+import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeaguePlayers.LeaguePlayer;
@@ -28,6 +29,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ActiveProfiles("test")
@@ -38,6 +40,10 @@ import org.springframework.test.util.ReflectionTestUtils;
         LeagueStartUseCase.class,
         StockOpeningService.class, InitialAssetAllocationService.class, MutableClock.Config.class})
 class LeagueQueryServiceTest {
+
+    /** 리그 시작과 무관한 테스트라 봇 초기 주문 접수는 목으로 대체한다. */
+    @MockitoBean
+    private LiquidityBotInitialOrderService liquidityBotInitialOrderService;
 
     private long kakaoId = 1000L;
 
@@ -297,6 +303,55 @@ class LeagueQueryServiceTest {
                 guest.playerId(), otherLeague.hostPlayerId())))
                 .containsExactlyInAnyOrderEntriesOf(Map.of(
                         league.hostPlayerId(), "방장", guest.playerId(), "탈퇴한 사용자"));
+    }
+
+    @Test
+    @DisplayName("시작된 리그의 플레이어 목록과 참여 인원에 유동성 봇은 포함되지 않는다")
+    void startedLeaguePlayersExcludeBot() {
+        CreatedLeague league = leagueWithParticipants(3);
+        long host = memberOf(league);
+        leagueStartUseCase.start(host, league.leagueId());
+
+        assertThat(queryService.getPlayers(host, league.leagueId()).players()).hasSize(3);
+        assertThat(queryService.getPlayersInLeague(league.leagueId()).players()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("내 리그 목록의 입장 인원과 참여자 수에 유동성 봇은 포함되지 않는다")
+    void myLeaguesExcludeBot() {
+        long me = member("나");
+        startedLeagueOf(me, "진행");
+
+        assertThat(queryService.getMyLeagues(me))
+                .extracting(MyLeague::playerCount, MyLeague::participantCount)
+                .containsExactly(tuple(3L, 3L));
+    }
+
+    @Test
+    @DisplayName("플레이어 이름 조회에 유동성 봇 ID를 넘기면 결과에서 빠진다")
+    void playerNamesExcludeBot() {
+        CreatedLeague league = leagueWithParticipants(3);
+        leagueStartUseCase.start(memberOf(league), league.leagueId());
+        long botId = queryService.findBotPlayerId(league.leagueId()).orElseThrow();
+
+        assertThat(queryService.getPlayerNames(league.leagueId(),
+                List.of(league.hostPlayerId(), botId)))
+                .containsOnlyKeys(league.hostPlayerId());
+    }
+
+    @Test
+    @DisplayName("리그의 유동성 봇 플레이어 ID는 시작 후에 조회되고, 시작 전에는 빈 값이다")
+    void findBotPlayerId() {
+        CreatedLeague league = leagueWithParticipants(3);
+
+        assertThat(queryService.findBotPlayerId(league.leagueId())).isEmpty();
+
+        leagueStartUseCase.start(memberOf(league), league.leagueId());
+
+        Long botId = queryService.findBotPlayerId(league.leagueId()).orElseThrow();
+        Player bot = entityManager.find(Player.class, botId);
+        assertThat(bot.isBot()).isTrue();
+        assertThat(bot.getMemberId()).isNull();
     }
 
     @Test

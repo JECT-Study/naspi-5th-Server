@@ -1,6 +1,7 @@
 package kr.ject.naspi.order.application;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import kr.ject.naspi.order.domain.OrderFill;
 import kr.ject.naspi.order.domain.OrderRepository;
 import kr.ject.naspi.order.domain.OrderSide;
 import kr.ject.naspi.order.domain.OrderStatus;
+import kr.ject.naspi.order.domain.OrderType;
 import kr.ject.naspi.order.domain.Trade;
 import kr.ject.naspi.order.domain.TradeRepository;
 import lombok.RequiredArgsConstructor;
@@ -102,6 +104,26 @@ public class OrderQueryService {
                 .map(order -> OrderSummary.of(order, stockIn(stocks, order),
                         totals.getOrDefault(order.getId(),
                                 OrderExecutionTotal.none(order.getId()))))
+                .toList();
+    }
+
+    /**
+     * 플레이어가 리그에서 체결을 기다리는 지정가 주문(대기·부분 체결)을 접수 순서로 조회한다. 회원 인증 없이
+     * 플레이어 ID로 조회하므로 유동성 봇처럼 회원이 없는 플레이어가 자기 주문을 확인할 때 쓴다.
+     *
+     * @param leagueId 리그 ID
+     * @param playerId 플레이어 ID
+     * @return 열린 지정가 주문 목록. 접수 순서(id 오름차순)
+     */
+    @Transactional(readOnly = true)
+    public List<OpenLimitOrder> findOpenLimitOrders(long leagueId, long playerId) {
+        return orderRepository.findAllByPlayerIdAndStatusInOrderByIdDesc(playerId,
+                        OrderStatus.openStatuses()).stream()
+                .filter(order -> order.getLeagueId() == leagueId
+                        && order.getType() == OrderType.LIMIT)
+                .sorted(Comparator.comparing(Order::getId))
+                .map(order -> new OpenLimitOrder(order.getId(), order.getStockId(),
+                        order.getSide(), order.getPrice(), order.getRemainingQuantity()))
                 .toList();
     }
 

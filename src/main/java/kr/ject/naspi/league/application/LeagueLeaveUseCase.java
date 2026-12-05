@@ -9,6 +9,7 @@ import kr.ject.naspi.league.domain.LeagueRepository;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.PlayerRepository;
+import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.market.application.StockListingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -70,7 +71,8 @@ public class LeagueLeaveUseCase {
 
     private LeftLeague leaveLocked(League league, long memberId) {
         long leagueId = league.getId();
-        List<Player> players = playerRepository.findAllByLeagueId(leagueId);
+        List<Player> players = playerRepository
+                .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL);
         Player leaver = players.stream()
                 .filter(player -> Objects.equals(player.getMemberId(), memberId))
                 .findFirst()

@@ -32,7 +32,8 @@ public class LeagueTradingService {
 
     /**
      * 리그에 거래 락을 걸고 거래 가능 여부를 판정한다. 주문을 처리하는 트랜잭션 안에서 호출해야 한다.
-     * 시작 상태 리그는 초기 자산 배분이 끝난 것이므로(LeagueStartUseCase가 같은 트랜잭션으로 처리) 별도로 보지 않는다.
+     * 시작 상태 리그는 초기 자산 배분과 봇 초기 주문이 끝난 것이므로(LeagueStartUseCase가 같은 트랜잭션으로
+     * 처리) 별도로 보지 않는다.
      *
      * @param leagueId 리그 ID
      * @return 거래 가능하다고 판정한 시각. 호출한 쪽이 주문 접수·체결 시각으로 쓴다

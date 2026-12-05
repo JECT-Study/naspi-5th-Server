@@ -20,7 +20,7 @@
   - [X] 자산 예약 실패 시 거절
   - [X] 접수 직후 매칭(ORD-03), 미체결 잔량은 대기 주문으로 유지
   - [X] 09:00 정각 이후 접수 주문은 새 거래일 주문
-- 진행: `LimitOrderService.placeLimitOrder`(리그 락 → 상·하한가 → 예약 → 호가창 조회 → 저장 → 매칭 → 체결마다 정산·`TradeExecuted` 발행)를 구현했다. 매칭 직후 정산과 이벤트 발행, 자전거래 취소 시 예약 해제까지 이 서비스가 처리한다. 리그 락·거래 가능 상태 확인(`LeagueTradingService.lockForTrading`, 시작 상태만 거래 가능)과 `TradeExecuted` 이벤트 클래스를 만들었다. 접수 서비스는 상위 모듈(league, market, asset)의 Service만 호출한다.
+- 진행: `LimitOrderService.placeLimitOrder`(리그 락 → 상·하한가 → 예약 → 호가창 조회 → 저장 → 매칭 → 체결마다 정산·`TradeExecuted` 발행)를 구현했다. 매칭 직후 정산과 이벤트 발행, 시장가 자전거래 취소 시 예약 해제까지 시장가 서비스가 처리한다. 리그 락·거래 가능 상태 확인(`LeagueTradingService.lockForTrading`, 시작 상태만 거래 가능)과 `TradeExecuted` 이벤트 클래스를 만들었다. 접수 서비스는 상위 모듈(league, market, asset)의 Service만 호출한다.
 - 진행 (API): `POST /api/leagues/{leagueId}/orders/limit`(`LimitOrderController`)를 만들었다. `OrderPlacementService`가 로그인 회원의 플레이어를 `LeagueQueryService.findPlayerId`로 직접 찾아(리그에 입장하지 않은 회원은 `FORBIDDEN`) `LimitOrderService`에 넘기므로, 요청 본문의 플레이어·회원 ID는 쓰지 않는다.
 - 진행 (MKT-06): 거래일은 `LeagueTradingService#requireTradingDayOpened`, 상·하한가는 `StockQueryService#getDailyPriceLimit`로 조회한다. `basePrice` 인자와 임시 기준가를 없앴다
 
@@ -50,11 +50,11 @@
 - 정책: [order.md#체결](../../policies/v1/domain/order.md#체결)
 - 선행: ORD-03
 - 완료 조건
-  - [ ] 신규 주문과 본인 대기 주문이 모두 지정가이면 본인 주문을 만난 시점에 추가 체결 탐색을 멈추고, 신규 미체결 잔량은 취소하지 않고 대기 (자산 예약 유지, 이후 다른 참여자의 신규 주문과 체결 가능) (정책 변경으로 재확인 필요)
+  - [X] 신규 주문과 본인 대기 주문이 모두 지정가이면 본인 주문을 만난 시점에 추가 체결 탐색을 멈추고, 신규 미체결 잔량은 취소하지 않고 대기 (자산 예약 유지, 이후 다른 참여자의 신규 주문과 체결 가능)
   - [X] 신규 주문이 시장가이면 신규 주문의 미체결 잔량 취소
   - [X] 기존 대기 주문과 이미 체결된 부분 유지
-- 진행: 취소 시 사유 `SELF_TRADE_PREVENTED`와 취소 일시 기록 (`OrderMatcher`). 시장가가 자전거래로 멈추면 시장가 사유보다 우선한다.
-- 비고: 정책 변경으로 지정가끼리는 잔량을 취소하지 않으므로 `SELF_TRADE_PREVENTED`는 시장가 주문에만 남는다. 현재 구현은 지정가도 잔량을 취소하므로 `OrderMatcher` 수정이 필요하다
+- 진행: 본인 대기 주문을 만나면 탐색을 멈추고(`OrderMatcher`), 지정가는 잔량을 대기시키며 시장가만 잔량을 `SELF_TRADE_PREVENTED`와 취소 일시로 취소한다. 시장가가 자전거래로 멈추면 시장가 사유보다 우선한다.
+- 비고: 정책 변경으로 지정가끼리는 잔량을 취소하지 않으므로 `SELF_TRADE_PREVENTED`는 시장가 주문에만 남는다
 
 ### ORD-05 참여자는 수량만 지정해 최우선 호가 기준 5% 이내에서 즉시 체결되는 시장가 주문을 넣을 수 있다
 - Jira: ND-38
