@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
 import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
+import kr.ject.naspi.bot.application.LiquidityBotOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.domain.League;
@@ -37,7 +39,8 @@ import org.springframework.test.context.ActiveProfiles;
         InviteCodeIssuer.class, LeagueJoinLimit.class, StockListingService.class,
         StockQueryService.class, LocalStockSnapshotCache.class,
         InitialAssetAllocationService.class, MutableClock.Config.class, LeagueQueryService.class,
-        MemberService.class, LiquidityBotInitialOrderService.class, LimitOrderTestConfig.class,
+        MemberService.class, LiquidityBotInitialOrderService.class, LiquidityBotOrderService.class,
+        AssetQueryService.class, LimitOrderTestConfig.class,
         StockTradingDayService.class})
 class LeagueStartUseCaseTest {
 

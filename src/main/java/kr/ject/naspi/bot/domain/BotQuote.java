@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 /**
  * 유동성 봇의 종목별 직전 호가 산정 기준 가격 (ERD: bot_quote). 리그당 종목마다 한 행이다.
  *
- * <p>리그 시작 초기 주문에서 시초가 10,000원으로 만들고, 이후 정기 실행이 갱신한다.
+ * <p>리그 시작 초기 주문에서 시초가 10,000원으로 만들고, 이후 거래일 전환 주문과 정기 실행이 갱신한다.
  */
 @Entity
 @Table(name = "bot_quote",
@@ -67,5 +67,16 @@ public class BotQuote {
     public static BotQuote open(long leagueId, long stockId, long botPlayerId,
             long referencePrice, LocalDateTime updatedAt) {
         return new BotQuote(leagueId, stockId, botPlayerId, referencePrice, updatedAt);
+    }
+
+    /**
+     * 정기 실행 결과를 기록한다. 기준 가격이 같아도 갱신 시각은 실행 기록으로 남긴다.
+     *
+     * @param referencePrice 이번 호가 산정 기준 가격 (원)
+     * @param updatedAt 실행 시각
+     */
+    public void refresh(long referencePrice, LocalDateTime updatedAt) {
+        this.referencePrice = referencePrice;
+        this.updatedAt = updatedAt;
     }
 }

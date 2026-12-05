@@ -1,5 +1,6 @@
 package kr.ject.naspi.order.infra;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import kr.ject.naspi.order.domain.OrderExecutionTotal;
@@ -26,6 +27,18 @@ interface TradeJpaRepository extends Repository<Trade, Long>, TradeRepository {
             """)
     TradeTotal sumByStockIdAndTradingDay(@Param("stockId") long stockId,
             @Param("tradingDay") int tradingDay);
+
+    @Override
+    @Query("""
+            select new kr.ject.naspi.order.domain.TradeTotal(
+                coalesce(sum(t.quantity), 0L), coalesce(sum(t.amount), 0L))
+            from Trade t
+            where t.stockId = :stockId and t.tradingDay = :tradingDay
+                and t.executedAt >= :from and t.executedAt <= :to
+            """)
+    TradeTotal sumByStockIdAndTradingDayAndExecutedAtBetween(@Param("stockId") long stockId,
+            @Param("tradingDay") int tradingDay, @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 
     @Override
     default List<Trade> findRecentByStockId(long stockId, int limit) {
