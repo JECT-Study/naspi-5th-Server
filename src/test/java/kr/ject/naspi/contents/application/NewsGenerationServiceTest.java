@@ -26,6 +26,9 @@ import kr.ject.naspi.contents.domain.NewsSentiment;
 import kr.ject.naspi.contents.domain.NewsSource;
 import kr.ject.naspi.contents.domain.NewsStatus;
 import kr.ject.naspi.contents.domain.NewsType;
+import kr.ject.naspi.market.application.LeagueStock;
+import kr.ject.naspi.market.application.StockQueryService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -71,6 +74,16 @@ class NewsGenerationServiceTest {
 
     @MockitoBean
     private ImageStorage imageStorage;
+
+    @MockitoBean
+    private StockQueryService stockQueryService;
+
+    @BeforeEach
+    void stubStocks() {
+        given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
+                new LeagueStock(STOCK_ID, "수빈전자", "소개", null, AUTHOR_PLAYER_ID, null),
+                new LeagueStock(OTHER_STOCK_ID, "민영네트워크", "소개", null, 71L, null)));
+    }
 
     @Test
     @DisplayName("공시 1건으로 뉴스 1개를 만들고, 제목·본문·호재/악재를 함께 저장해 종목에 연결한다")
@@ -159,6 +172,7 @@ class NewsGenerationServiceTest {
 
         ArgumentCaptor<NewsSource> source = ArgumentCaptor.forClass(NewsSource.class);
         then(newsGenerator).should().generate(source.capture());
+        assertThat(source.getValue().stockName()).isEqualTo("수빈전자");
         assertThat(source.getValue().title()).isEqualTo("새 공시");
         assertThat(source.getValue().body()).isEqualTo("새 본문");
         assertThat(source.getValue().imageUrls()).containsExactly("https://signed/key-0");

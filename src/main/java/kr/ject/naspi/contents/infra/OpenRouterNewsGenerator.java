@@ -97,11 +97,12 @@ class OpenRouterNewsGenerator implements NewsGenerator {
                 %s
                 </past_summaries>
                 <disclosure>
+                <stock_name>%s</stock_name>
                 <title>%s</title>
                 <body>%s</body>
                 <image_count>%d</image_count>
-                </disclosure>""".formatted(
-                pastSummaries, source.title(), source.body(), source.imageUrls().size())));
+                </disclosure>""".formatted(pastSummaries, source.stockName(),
+                source.title(), source.body(), source.imageUrls().size())));
         source.imageUrls().forEach(url -> parts.add(OpenRouterRequest.ContentPart.image(url)));
         return parts;
     }
