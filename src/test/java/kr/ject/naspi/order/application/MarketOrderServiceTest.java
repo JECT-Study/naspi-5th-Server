@@ -488,6 +488,8 @@ class MarketOrderServiceTest {
         League waiting = entityManager.persistAndFlush(League.create(
                 LeagueName.of("대기실"), InviteCode.of("BBBBBBB"), NOW.minusDays(1)));
         League ended = startedLeague("DDDDDDD", NOW.minusDays(8));
+        ended.end(ended.getEndsAt());
+        entityManager.flush();
 
         assertThatThrownBy(() -> service.placeMarketOrder(
                 new PlaceMarketOrder(waiting.getId(), BUYER, stockId, OrderSide.BUY, 1)))

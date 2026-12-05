@@ -69,7 +69,7 @@ public class FeedQueryService {
      * @param cursor 이전 페이지의 {@link FeedPage#nextCursor()}. 첫 페이지면 null
      * @param size 한 페이지 개수 (1~{@value #MAX_PAGE_SIZE})
      * @return 통합 피드 한 페이지
-     * @throws NaspiBizException 리그에 입장하지 않았거나, 종료 시각이 지난 리그이거나, 커서 형식이 올바르지 않은 경우
+     * @throws NaspiBizException 리그에 입장하지 않았거나, 종료된 리그이거나, 커서 형식이 올바르지 않은 경우
      */
     public FeedPage find(long memberId, long leagueId, Long stockId, FeedItemType type,
                          String cursor, int size) {

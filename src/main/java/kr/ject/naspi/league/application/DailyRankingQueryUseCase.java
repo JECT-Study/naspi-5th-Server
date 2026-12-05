@@ -74,7 +74,7 @@ public class DailyRankingQueryUseCase {
      * @param leagueId 리그 ID
      * @return 일일 랭킹. 대기실·1일차이거나 마감된 거래일이 없으면 공개되지 않은 빈 랭킹
      * @throws NaspiBizException 리그에 입장하지 않은 회원이거나({@code FORBIDDEN}), 리그가 없거나 만료·삭제된
-     *         대기실이거나({@code LEAGUE_NOT_FOUND}), 종료 시각이 지난 리그인 경우({@code LEAGUE_ALREADY_ENDED})
+     *         대기실이거나({@code LEAGUE_NOT_FOUND}), 종료된 리그인 경우({@code LEAGUE_ALREADY_ENDED})
      * @throws NaspiRuntimeException 마감된 기준 거래일에 집계가 없거나, 집계 대상의 플레이어가 없는 경우 (데이터 오류)
      */
     public DailyRankingView getDailyRanking(long memberId, long leagueId) {

@@ -269,10 +269,11 @@ class OrderQueryServiceTest {
     }
 
     @Test
-    @DisplayName("종료 시각 이후의 리그는 종료된 리그 코드로 거절한다")
+    @DisplayName("종료 상태인 리그는 종료된 리그 코드로 거절한다")
     void endedLeague() {
         long sell = limit(sellerPlayer, OrderSide.SELL, 11_000, 10);
         setClock(league.getEndsAt());
+        endLeague();
 
         assertThatThrownBy(() -> queryService.getOrderDetail(SELLER_MEMBER, leagueId, sell))
                 .isInstanceOfSatisfying(NaspiBizException.class,
@@ -478,6 +479,7 @@ class OrderQueryServiceTest {
                                 .isEqualTo(ErrorCode.LEAGUE_NOT_TRADABLE));
 
         setClock(league.getEndsAt());
+        endLeague();
         assertThatThrownBy(() -> queryService.getOrders(SELLER_MEMBER, leagueId,
                 OrderListType.PENDING, null))
                 .isInstanceOfSatisfying(NaspiBizException.class,
@@ -525,5 +527,11 @@ class OrderQueryServiceTest {
         created.start(players, startedAt);
         TradingDay.of(created.getId(), created.tradingSchedule()).forEach(entityManager::persist);
         return entityManager.persistAndFlush(created);
+    }
+
+    private void endLeague() {
+        League ended = entityManager.find(League.class, leagueId);
+        ended.end(ended.getEndsAt());
+        entityManager.flush();
     }
 }

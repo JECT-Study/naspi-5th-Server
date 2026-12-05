@@ -29,7 +29,7 @@ public class LeagueDetailController {
      * @param loginMember 로그인한 회원
      * @param leagueId 리그 ID
      * @return 리그 상세 정보
-     * @throws NaspiBizException 리그가 없거나, 리그에 입장하지 않은 회원이거나, 종료 시각이 지난 리그인 경우
+     * @throws NaspiBizException 리그가 없거나, 리그에 입장하지 않은 회원이거나, 종료된 리그인 경우
      */
     @Operation(
             summary = "리그 상세 조회",
@@ -37,7 +37,7 @@ public class LeagueDetailController {
                     리그에 입장한 사용자(방장·참여자·대기자) 목록과 각 참여자의 종목, \
                     리그 시작 가능 여부, 시작된 리그면 현재 거래일과 종료 일시를 조회한다. \
                     해당 리그에 입장한 회원만 조회할 수 있다. \
-                    종료 시각부터는 조회할 수 없고 리그 결과(`GET /api/leagues/{leagueId}/result`)만 열린다.
+                    종료 상태부터는 조회할 수 없고 리그 결과(`GET /api/leagues/{leagueId}/result`)만 열린다.
 
                     **요청**
                     - 로그인 세션 쿠키가 필요하다. \
@@ -70,7 +70,7 @@ public class LeagueDetailController {
                     |---|---|---|---|
                     | 200 | `"004"` | 리그에 입장하지 않은 회원 | 메시지 표시 |
                     | 200 | `"204"` | 리그가 없음 | 메시지 표시 |
-                    | 200 | `"212"` | 종료 시각이 지난 리그 (종료 처리 전 포함) | 결과 페이지로 이동 |
+                    | 200 | `"212"` | 종료된 리그 | 결과 페이지로 이동 |
                     | 401 | `"003"` | 로그인하지 않음 (세션 만료) | 카카오 로그인부터 다시 |
                     """)
     @GetMapping("/api/leagues/{leagueId}/detail")

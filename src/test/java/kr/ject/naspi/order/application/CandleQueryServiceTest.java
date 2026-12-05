@@ -220,9 +220,10 @@ class CandleQueryServiceTest {
     }
 
     @Test
-    @DisplayName("종료 시각이 지난 리그는 캔들을 조회할 수 없다")
+    @DisplayName("종료 상태인 리그는 캔들을 조회할 수 없다")
     void endedLeagueRejected() {
         setClock(league.getEndsAt());
+        endLeague();
 
         assertThatThrownBy(() -> queryService.getCandles(SELLER_MEMBER, leagueId, stockId,
                 CandleInterval.DAY_1))
@@ -319,5 +320,11 @@ class CandleQueryServiceTest {
         created.start(players, STARTED_AT);
         TradingDay.of(created.getId(), created.tradingSchedule()).forEach(entityManager::persist);
         return entityManager.persistAndFlush(created);
+    }
+
+    private void endLeague() {
+        League ended = entityManager.find(League.class, leagueId);
+        ended.end(ended.getEndsAt());
+        entityManager.flush();
     }
 }

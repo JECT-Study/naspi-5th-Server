@@ -72,8 +72,8 @@ public class LeagueQueryService {
      * @param leagueId 리그 ID
      * @return 참여일시 순 플레이어 목록, 시작 가능 여부, 현재 거래일 (대기실이면 {@code null})
      * @throws NaspiBizException 리그가 없거나 (만료된 대기실 포함, {@code LEAGUE_NOT_FOUND}), 조회하는 회원이 리그에
-     *         입장하지 않았거나({@code FORBIDDEN}), 종료 시각이 지난 리그인 경우({@code LEAGUE_ALREADY_ENDED}).
-     *         종료 시각부터는 결과 페이지만 접근할 수 있다
+     *         입장하지 않았거나({@code FORBIDDEN}), 종료된 리그인 경우({@code LEAGUE_ALREADY_ENDED}).
+     *         종료 상태부터는 결과 페이지만 접근할 수 있다
      */
     public LeaguePlayers getPlayers(long memberId, long leagueId) {
         League league = getLeague(leagueId);
@@ -84,8 +84,8 @@ public class LeagueQueryService {
         if (!joined) {
             throw new NaspiBizException(ErrorCode.FORBIDDEN);
         }
-        // 종료 시각부터는 결과 페이지만 열린다 (종료 처리 전이라도 시각 기준).
-        league.requireOngoing(LocalDateTime.now(clock));
+        // 종료 상태부터는 결과 페이지만 열린다.
+        league.requireOngoing();
         return toLeaguePlayers(league, players, memberId);
     }
 
@@ -184,8 +184,7 @@ public class LeagueQueryService {
      * <p>정책 (docs/policies/v1/domain/league.md "리그 시작 및 운영", market.md "시장"): 거래일은 매일 09:00 KST에
      * 1일씩 늘어나고, 00:00~09:00에 시작한 리그는 당일 09:00까지도 1일차로 표시한다.
      *
-     * <p>TODO: 종료 시각이 지나면 결과 페이지만 열려야 한다. 리그 종료(LEA-12)가 생기기 전까지 종료 시각 이후에는
-     * 마지막 거래일(7일차)로 응답한다.
+     * <p>종료 시각이 지났어도 종료 상태로 전환되기 전에는 마지막 거래일(7일차)로 응답한다.
      */
     private LeagueTradingDay tradingDayOf(League league) {
         if (league.getStatus() == LeagueStatus.WAITING) {
@@ -208,16 +207,16 @@ public class LeagueQueryService {
     public void requireTradable(long leagueId) {
         League league = leagueRepository.findById(leagueId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND));
-        league.requireTradable(LocalDateTime.now(clock));
+        league.requireTradable();
     }
 
     /**
      * 리그 화면에 접근할 수 있는 회원의 플레이어 ID를 조회한다. 리그 결과 페이지를 제외한 리그 화면 API(자산,
      * 종목, 공시, 뉴스, 댓글, 피드 등)는 입장 확인에 {@link #findPlayerId} 대신 이 메서드를 쓴다.
      *
-     * <p>정책 (docs/policies/v1/domain/league.md "리그 시작 및 운영", "리그 결과"): 종료 시각부터는 리그 결과
-     * 페이지만 접근할 수 있고, 그 외 해당 리그 기록 전체에 접근할 수 없다. 종료 처리 전이라도 종료 시각이 지났으면
-     * 종료로 본다.
+     * <p>정책 (docs/policies/v1/domain/league.md "리그 시작 및 운영", "리그 결과"): 종료 상태부터는 리그 결과
+     * 페이지만 접근할 수 있고, 그 외 해당 리그 기록 전체에 접근할 수 없다. 종료 시각이 지났어도 종료 상태로
+     * 전환되기 전(최대 1분)에는 접근할 수 있다.
      *
      * <p>입장 여부를 먼저 확인해 입장하지 않은 회원에게는 리그 상태를 알리지 않는다.
      *
@@ -225,14 +224,14 @@ public class LeagueQueryService {
      * @param leagueId 리그 ID
      * @return 플레이어 ID
      * @throws NaspiBizException 리그에 입장하지 않은 회원이거나({@code FORBIDDEN}), 리그가 없거나 만료·삭제된
-     *         대기실이거나({@code LEAGUE_NOT_FOUND}), 종료 시각이 지난 리그인 경우({@code LEAGUE_ALREADY_ENDED})
+     *         대기실이거나({@code LEAGUE_NOT_FOUND}), 종료된 리그인 경우({@code LEAGUE_ALREADY_ENDED})
      */
     public long requireAccessiblePlayer(long memberId, long leagueId) {
         long playerId = findPlayerId(memberId, leagueId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.FORBIDDEN));
         League league = leagueRepository.findById(leagueId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND));
-        league.requireOngoing(LocalDateTime.now(clock));
+        league.requireOngoing();
         return playerId;
     }
 
@@ -242,7 +241,7 @@ public class LeagueQueryService {
      *
      * @param memberId 회원 ID
      * @param leagueId 리그 ID
-     * @return 플레이어 ID. 입장하지 않았거나, 리그가 없거나 만료·삭제되었거나, 종료 시각이 지났으면 빈 값
+     * @return 플레이어 ID. 입장하지 않았거나, 리그가 없거나 만료·삭제되었거나, 종료 상태이면 빈 값
      */
     public Optional<Long> findAccessiblePlayerId(long memberId, long leagueId) {
         try {
@@ -306,12 +305,12 @@ public class LeagueQueryService {
      * 작성됐는지 기록할 때 쓴다.
      *
      * @param leagueId 리그 ID
-     * @return 현재 거래일. 진행 중이 아닌 리그(대기실, 종료, 종료 처리 전이라도 종료 시각 이후)면 빈 값
+     * @return 현재 거래일. 진행 중이 아닌 리그(대기실, 종료 상태)면 빈 값
      * @throws NaspiBizException 리그가 없는 경우 (만료·삭제된 대기실 포함)
      */
     public Optional<LeagueTradingDay> findCurrentTradingDay(long leagueId) {
         League league = getLeague(leagueId);
-        if (!league.isTradable(LocalDateTime.now(clock))) {
+        if (!league.isTradable()) {
             return Optional.empty();
         }
         return Optional.of(tradingDayOf(league));

@@ -218,16 +218,8 @@ class StockEditServiceTest {
     }
 
     @Test
-    @DisplayName("종료된 리그(종료 시각이 지난 진행 중 리그 포함)에서는 종목 소개를 수정할 수 없다")
+    @DisplayName("종료된 리그에서는 종목 소개를 수정할 수 없다")
     void rejectChangeDescriptionAfterEnd() {
-        ReflectionTestUtils.setField(league, "status", LeagueStatus.STARTED);
-        ReflectionTestUtils.setField(league, "endsAt", NOW);
-
-        assertThatThrownBy(() -> service.changeDescription(
-                leagueId, OWNER_MEMBER, stockId, "소개"))
-                .isInstanceOf(NaspiBizException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
-
         ReflectionTestUtils.setField(league, "status", LeagueStatus.ENDED);
         assertThatThrownBy(() -> service.changeDescription(
                 leagueId, OWNER_MEMBER, stockId, "소개"))

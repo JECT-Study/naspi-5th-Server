@@ -337,7 +337,7 @@ class LeagueQueryServiceTest {
     }
 
     @Test
-    @DisplayName("주문 조회는 진행 중인 리그에서만 가능하며 대기실·종료 리그를 사유별 코드로 거절한다")
+    @DisplayName("주문 조회는 진행 중인 리그에서만 가능하며 대기실·종료 상태 리그를 사유별 코드로 거절한다")
     void requireTradable() {
         clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
         CreatedLeague league = leagueWithParticipants(3);
@@ -349,7 +349,12 @@ class LeagueQueryServiceTest {
         clock.setTo(LocalDateTime.of(2026, 11, 23, 8, 59, 59));
         queryService.requireTradable(league.leagueId());
 
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 거래할 수 있다
         clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
+        queryService.requireTradable(league.leagueId());
+
+        entityManager.find(League.class, league.leagueId()).end(LocalDateTime.now(clock));
+        entityManager.flush();
         assertThatThrownBy(() -> queryService.requireTradable(league.leagueId()))
                 .isInstanceOfSatisfying(NaspiBizException.class,
                         e -> assertThat(e.getErrorCode())
@@ -378,7 +383,7 @@ class LeagueQueryServiceTest {
     }
 
     @Test
-    @DisplayName("종료 시각부터 결과 페이지 외 리그 화면에 접근할 수 없다")
+    @DisplayName("종료 상태부터 결과 페이지 외 리그 화면에 접근할 수 없다")
     void requireAccessiblePlayerAfterEndsAt() {
         clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
         CreatedLeague league = leagueWithParticipants(3);
@@ -395,29 +400,28 @@ class LeagueQueryServiceTest {
         assertThat(queryService.requireAccessiblePlayer(host, league.leagueId()))
                 .isEqualTo(league.hostPlayerId());
 
-        // 종료 처리 전이라도 종료 시각부터 막는다
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 접근할 수 있다
         clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
-        assertThatThrownBy(() -> queryService.requireAccessiblePlayer(host, league.leagueId()))
-                .isInstanceOfSatisfying(NaspiBizException.class, e -> assertThat(e.getErrorCode())
-                        .isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED));
-        assertThat(queryService.findAccessiblePlayerId(host, league.leagueId())).isEmpty();
+        assertThat(queryService.requireAccessiblePlayer(host, league.leagueId()))
+                .isEqualTo(league.hostPlayerId());
 
         // 입장하지 않은 회원에게는 리그 상태를 알리지 않는다
         assertThatThrownBy(() -> queryService.requireAccessiblePlayer(outsider, league.leagueId()))
                 .isInstanceOfSatisfying(NaspiBizException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
-        // 종료 상태로 바뀐 뒤에도 막는다
+        // 종료 상태로 바뀌면 막는다
         League ended = entityManager.find(League.class, league.leagueId());
         ended.end(LocalDateTime.now(clock));
         entityManager.flush();
         assertThatThrownBy(() -> queryService.requireAccessiblePlayer(host, league.leagueId()))
                 .isInstanceOfSatisfying(NaspiBizException.class, e -> assertThat(e.getErrorCode())
                         .isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED));
+        assertThat(queryService.findAccessiblePlayerId(host, league.leagueId())).isEmpty();
     }
 
     @Test
-    @DisplayName("종료 시각부터 공시·댓글·반응을 작성할 수 없다 (현재 거래일이 없다)")
+    @DisplayName("종료 상태부터 공시·댓글·반응을 작성할 수 없다 (현재 거래일이 없다)")
     void currentTradingDayEmptyAfterEndsAt() {
         clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
         CreatedLeague league = leagueWithParticipants(3);
@@ -427,7 +431,12 @@ class LeagueQueryServiceTest {
         assertThat(queryService.findCurrentTradingDay(league.leagueId()))
                 .get().extracting(LeagueTradingDay::dayNumber).isEqualTo(7);
 
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 현재 거래일이 있다
         clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
+        assertThat(queryService.findCurrentTradingDay(league.leagueId())).isPresent();
+
+        entityManager.find(League.class, league.leagueId()).end(LocalDateTime.now(clock));
+        entityManager.flush();
         assertThat(queryService.findCurrentTradingDay(league.leagueId())).isEmpty();
     }
 

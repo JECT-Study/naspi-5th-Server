@@ -37,7 +37,7 @@ member ← league ← market ← asset ← order ← bot
 | 리그 시작 | league (`LeagueStartUseCase`) | league: 유동성 봇 플레이어 생성 / asset: 초기 자산 배분 (봇 포함) / market: 시초가 적용 / bot: 초기 주문 접수·예약 (거래 개시 전, BOT-01) |
 | 회원 탈퇴 | member (`MemberWithdrawalUseCase`) | league: 대기실 퇴장, 시작된 리그 플레이어에 탈퇴 일시 기록 / order: 미체결 주문 취소 (예약 해제 포함) → asset: 진행 중인 리그의 유동성 봇에게 현금·보유 주식 승계 (AST-07, 주문 취소 뒤 순서 보장, 종료된 리그는 승계 없음) / market: 처리 없음 (상장 종목은 그대로 남아 계속 거래, MKT-09) |
 | 거래일 전환 (매일 09:00 KST) | league (`TradingDayChangeUseCase`) | market: 종가 확정·기준가 적용 / asset: 확정 종가로 총자산 집계 (AST-08) → league: 거래일별 자산 집계 저장 (LEA-18, 탈퇴자 포함) / order: 미체결 만료 |
-| 리그 종료 (매분 확인, 종료 시각 도달 리그) | league (`LeagueEndUseCase`) | league: 밀린 거래일 전환 보정 / market: 7일차 종가 확정 / order: 미체결 전체 취소 (예약 해제 포함) / market: 종료 평가 가격 (MKT-07) / asset: 총자산 집계 (AST-08) / league: 7일차 거래일별 자산 집계 저장 (LEA-18, 같은 집계 재사용, 탈퇴자 포함) / league: 결과 산정·스냅샷 저장 (LEA-13, 종료 전 탈퇴자 제외) → 종료 상태 전환·초대 코드 폐기 |
+| 리그 종료 (매분 확인, 종료 시각 도달 리그) | league (`LeagueEndUseCase`) | ① league: 종료 상태 전환·초대 코드 폐기 (별도 트랜잭션, 먼저 커밋) → `LeagueEnded` 발행 ② 집계 (종료 상태이고 결과 스냅샷이 없는 리그, 실패 시 매분 재시도): league: 밀린 거래일 전환 보정 / market: 7일차 종가 확정 / order: 미체결 전체 취소 (예약 해제 포함) / market: 종료 평가 가격 (MKT-07) / asset: 총자산 집계 (AST-08) / league: 7일차 거래일별 자산 집계 저장 (LEA-18, 같은 집계 재사용, 탈퇴자 포함) / league: 결과 산정·스냅샷 저장 (LEA-13, 종료 전 탈퇴자 제외). 스냅샷 저장이 집계 완료 기준 |
 
 체결 시 market 현재가·거래량 갱신은 order가 상위 모듈인 market을 직접 호출한다.
 
@@ -54,7 +54,7 @@ Spring 이벤트는 `websocket` 발행과 모듈 내부 비동기 처리에만 �
 | 제보 작성 (`ReportSubmitted`) | contents | contents: 제보 기반 AI 뉴스 비동기 생성 |
 | 뉴스 생성 완료 (`NewsGenerationCompleted`) | contents | websocket: 원문 작성자(공시 작성자, 제보자)에게 뉴스 생성 결과 알림 (커밋 이후) |
 | 거래일 전환 (`TradingDayChanged`) | league | websocket: 그 리그 구독자에게 거래일 갱신 알림 (주문 만료자는 주문 취소 알림, 커밋 이후. 리그 종료 처리 중 보정에서는 발행 안 함) |
-| 리그 종료 (`LeagueEnded`) | league (`LeagueEndScheduler`, 종료 처리 직전 트랜잭션 밖. 재처리 때 다시 발행) | websocket: 리그 종료 알림 `LEAGUE_ENDED` (`@EventListener` + 비동기, WS-04) |
+| 리그 종료 (`LeagueEnded`) | league (`LeagueEndScheduler`, 종료 상태 전환 커밋 직후 트랜잭션 밖. 전환 때 한 번만 발행) | websocket: 리그 종료 알림 `LEAGUE_ENDED` (`@EventListener` + 비동기, WS-04) |
 
 ## 작성 규칙
 

@@ -441,13 +441,14 @@ class DailyRankingQueryUseCaseTest {
     }
 
     @Test
-    @DisplayName("리그 종료 시각부터는 일일 랭킹에 접근할 수 없다")
+    @DisplayName("리그가 종료 상태이면 일일 랭킹에 접근할 수 없다")
     void rejectsAfterEndsAt() {
         League league = league();
         Player a = player(league, "가", STARTED_AT.minusHours(3));
         Player b = player(league, "나", STARTED_AT.minusHours(2));
         Player c = player(league, "다", STARTED_AT.minusHours(1));
         start(league, a, b, c);
+        league.end(ENDS_AT);
         flushAndClear();
         clock.setTo(ENDS_AT);
 

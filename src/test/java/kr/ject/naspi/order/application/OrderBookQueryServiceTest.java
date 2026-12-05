@@ -185,9 +185,10 @@ class OrderBookQueryServiceTest {
     }
 
     @Test
-    @DisplayName("종료 시각이 지난 리그의 호가는 조회할 수 없다")
+    @DisplayName("종료 상태인 리그의 호가는 조회할 수 없다")
     void endedLeagueRejected() {
         setClock(league.getEndsAt());
+        endLeague();
 
         assertThatThrownBy(() -> queryService.getOrderBook(SELLER_MEMBER, leagueId, stockId))
                 .isInstanceOfSatisfying(NaspiBizException.class,
@@ -254,5 +255,11 @@ class OrderBookQueryServiceTest {
         created.start(players, startedAt);
         TradingDay.of(created.getId(), created.tradingSchedule()).forEach(entityManager::persist);
         return entityManager.persistAndFlush(created);
+    }
+
+    private void endLeague() {
+        League ended = entityManager.find(League.class, leagueId);
+        ended.end(ended.getEndsAt());
+        entityManager.flush();
     }
 }

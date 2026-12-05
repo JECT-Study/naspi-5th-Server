@@ -33,6 +33,14 @@ interface LeagueJpaRepository extends Repository<League, Long>, LeagueRepository
     List<League> findAllByStatusAndEndsAtLessThanEqual(LeagueStatus status, LocalDateTime now);
 
     @Override
+    @Query("""
+            select l.id from League l
+            where l.status = kr.ject.naspi.league.domain.LeagueStatus.ENDED
+              and not exists (select 1 from LeagueResult r where r.leagueId = l.id)
+            """)
+    List<Long> findIdsEndedWithoutResult();
+
+    @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<League> findAllWithLockByStatusAndCreatedAtLessThanEqual(LeagueStatus status,
             LocalDateTime createdAt);

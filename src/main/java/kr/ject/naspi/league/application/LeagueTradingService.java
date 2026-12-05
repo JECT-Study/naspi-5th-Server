@@ -37,7 +37,7 @@ public class LeagueTradingService {
      * @param leagueId 리그 ID
      * @return 거래 가능하다고 판정한 시각. 호출한 쪽이 주문 접수·체결 시각으로 쓴다
      * @throws NaspiBizException 리그가 없거나 만료·삭제된 대기실인 경우({@link ErrorCode#LEAGUE_NOT_FOUND}),
-     *     종료되었거나 종료 시각 이후인 경우({@link ErrorCode#LEAGUE_ALREADY_ENDED}), 아직 시작하지 않은 경우
+     *     종료된 경우({@link ErrorCode#LEAGUE_ALREADY_ENDED}), 아직 시작하지 않은 경우
      *     ({@link ErrorCode#LEAGUE_NOT_TRADABLE})
      * @throws org.springframework.transaction.IllegalTransactionStateException 진행 중인 트랜잭션이
      *     없는 경우 (락이 바로 풀려 직렬화가 되지 않는다)
@@ -47,13 +47,13 @@ public class LeagueTradingService {
         League league = leagueRepository.findWithLockById(leagueId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND));
         LocalDateTime now = LocalDateTime.now(clock);
-        league.requireTradable(now);
+        league.requireTradable();
         return now;
     }
 
     /**
-     * 거래 가능 판정 없이 리그에 락만 건다. 접수·취소·체결·만료와 같은 리그 락으로 직렬화한다. 종료 시각이
-     * 지났지만 상태가 아직 시작인 리그도 잠글 수 있어야 하는 일괄 취소(회원 탈퇴 ORD-11, 리그 종료 ORD-10)에서 쓴다.
+     * 거래 가능 판정 없이 리그에 락만 건다. 접수·취소·체결·만료와 같은 리그 락으로 직렬화한다. 종료된 리그도
+     * 잠글 수 있어야 하는 일괄 취소(회원 탈퇴 ORD-11, 리그 종료 ORD-10)에서 쓴다.
      *
      * @param leagueId 리그 ID
      * @return 락을 잡은 뒤의 시각. 호출한 쪽이 취소 시각으로 쓴다

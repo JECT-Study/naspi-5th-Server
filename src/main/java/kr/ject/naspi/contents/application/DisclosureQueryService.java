@@ -89,7 +89,7 @@ public class DisclosureQueryService {
      * @param cursor 이전 페이지의 {@link DisclosurePage#nextCursor()}. 첫 페이지면 null
      * @param size 한 페이지 개수 (1~{@value #MAX_PAGE_SIZE})
      * @return 공시 목록 한 페이지
-     * @throws NaspiBizException 리그에 입장하지 않았거나, 종료 시각이 지난 리그이거나, 커서 형식이 올바르지 않은 경우
+     * @throws NaspiBizException 리그에 입장하지 않았거나, 종료된 리그이거나, 커서 형식이 올바르지 않은 경우
      */
     public DisclosurePage findByStock(long memberId, long leagueId, long stockId, String cursor,
                                       int size) {
@@ -150,7 +150,7 @@ public class DisclosureQueryService {
      * @param stockId 종목 ID
      * @param disclosureId 공시 ID
      * @return 공시 상세
-     * @throws NaspiBizException 리그에 입장하지 않았거나, 종료 시각이 지난 리그이거나, 공시가 없거나 삭제된 경우
+     * @throws NaspiBizException 리그에 입장하지 않았거나, 종료된 리그이거나, 공시가 없거나 삭제된 경우
      */
     public DisclosureDetail getDetail(long memberId, long leagueId, long stockId,
                                       long disclosureId) {
@@ -182,7 +182,7 @@ public class DisclosureQueryService {
                 .findFirst();
     }
 
-    /** 리그 참여자만 공시를 볼 수 있다. 종료 시각이 지난 리그는 결과 페이지 외에 접근할 수 없어 조회할 수 없다. */
+    /** 리그 참여자만 공시를 볼 수 있다. 종료된 리그는 결과 페이지 외에 접근할 수 없어 조회할 수 없다. */
     private long viewerPlayerId(long memberId, long leagueId) {
         return leagueQueryService.requireAccessiblePlayer(memberId, leagueId);
     }
