@@ -19,9 +19,11 @@ import kr.ject.naspi.league.domain.LeagueStatus;
  * @param startedAt 리그 시작 일시 (KST). 시작 전이면 {@code null}
  * @param endsAt 리그 종료 일시 (KST). 시작 전이면 {@code null}
  * @param tradingDay 현재 거래일. 진행 중이 아니면 {@code null}
+ * @param rank 회원의 최종 순위 (1부터, 공동 순위면 같은 값). 종료(ENDED) 리그이고 결과 집계가 끝난 경우에만
+ *         값이 있고, 그 외에는 {@code null}
  */
 public record MyLeague(long leagueId, String name, LeagueStatus status, long playerCount,
         long participantCount, boolean host, boolean listed, LocalDateTime joinedAt,
         LocalDateTime createdAt, LocalDateTime waitingRoomExpiresAt, LocalDateTime startedAt,
-        LocalDateTime endsAt, LeagueTradingDay tradingDay) {
+        LocalDateTime endsAt, LeagueTradingDay tradingDay, Integer rank) {
 }

@@ -17,6 +17,7 @@ import kr.ject.naspi.league.application.LeaguePlayers.LeaguePlayer;
 import kr.ject.naspi.league.domain.InviteCode;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueRepository;
+import kr.ject.naspi.league.domain.LeagueResultPlayerRepository;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.PlayerRepository;
@@ -40,6 +41,7 @@ public class LeagueQueryService {
 
     private final LeagueRepository leagueRepository;
     private final PlayerRepository playerRepository;
+    private final LeagueResultPlayerRepository leagueResultPlayerRepository;
     private final MemberService memberService;
     private final Clock clock;
 
@@ -139,7 +141,8 @@ public class LeagueQueryService {
 
     /**
      * 회원이 입장한 대기실·진행 중·종료 리그 목록을 조회한다. 저장된 리그 상태를 그대로 응답하며, 저장 상태가
-     * 삭제·만료인 리그는 제외한다. 상장 전인 대기자가 입장한 대기실도 포함한다.
+     * 삭제·만료인 리그는 제외한다. 상장 전인 대기자가 입장한 대기실도 포함한다. 종료 리그는 결과 집계가 끝났으면
+     * 회원의 최종 순위를 함께 담는다.
      *
      * @param memberId 조회하는 회원 ID
      * @return 회원의 입장 일시 최신순(같으면 리그 ID 내림차순) 리그 목록. 입장한 리그가 없으면 빈 목록
@@ -159,23 +162,46 @@ public class LeagueQueryService {
                 .forEach(player -> playersByLeague
                         .computeIfAbsent(player.getLeagueId(), id -> new ArrayList<>())
                         .add(player));
+        Map<Long, Integer> ranks = finalRanksOf(myPlayers, leagues);
 
         return myPlayers.stream()
                 .sorted(Comparator.comparing(Player::getJoinedAt).reversed()
                         .thenComparing(Comparator.comparing(Player::getLeagueId).reversed()))
                 .map(player -> toMyLeague(leagues.get(player.getLeagueId()), player,
-                        playersByLeague.get(player.getLeagueId())))
+                        playersByLeague.get(player.getLeagueId()), ranks.get(player.getId())))
                 .toList();
     }
 
-    private MyLeague toMyLeague(League league, Player me, List<Player> players) {
+    /**
+     * 종료 리그에서 회원 플레이어의 최종 순위를 찾는다. 결과 행은 리그 종료 처리와 같은 트랜잭션에서 저장되므로
+     * 행이 있으면 집계가 끝난 것이다.
+     *
+     * @return 플레이어 ID별 최종 순위. 결과 행이 없는 플레이어는 빠진다
+     */
+    private Map<Long, Integer> finalRanksOf(List<Player> myPlayers, Map<Long, League> leagues) {
+        List<Long> endedPlayerIds = myPlayers.stream()
+                .filter(player -> leagues.get(player.getLeagueId()).getStatus()
+                        == LeagueStatus.ENDED)
+                .map(Player::getId)
+                .toList();
+        if (endedPlayerIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> ranks = new HashMap<>();
+        leagueResultPlayerRepository.findAllByPlayerIdIn(endedPlayerIds)
+                .forEach(result -> ranks.put(result.getPlayerId(), result.getFinalRank()));
+        return ranks;
+    }
+
+    private MyLeague toMyLeague(League league, Player me, List<Player> players, Integer rank) {
         boolean waiting = league.getStatus() == LeagueStatus.WAITING;
         return new MyLeague(league.getId(), league.getName().getValue(), league.getStatus(),
                 players.size(), players.stream().filter(Player::isListed).count(),
                 league.isHost(me), me.isListed(), me.getJoinedAt(), league.getCreatedAt(),
                 waiting ? league.waitingRoomExpiresAt() : null, league.getStartedAt(),
                 league.getEndsAt(),
-                league.getStatus() == LeagueStatus.STARTED ? tradingDayOf(league) : null);
+                league.getStatus() == LeagueStatus.STARTED ? tradingDayOf(league) : null,
+                league.getStatus() == LeagueStatus.ENDED ? rank : null);
     }
 
     private String displayNameOf(Player player, Map<Long, String> names) {

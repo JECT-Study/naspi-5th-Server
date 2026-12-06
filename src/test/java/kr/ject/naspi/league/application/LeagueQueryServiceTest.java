@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -12,9 +13,13 @@ import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeaguePlayers.LeaguePlayer;
+import kr.ject.naspi.league.domain.FinalAsset;
 import kr.ject.naspi.league.domain.League;
+import kr.ject.naspi.league.domain.LeagueResult;
+import kr.ject.naspi.league.domain.LeagueResultPlayer;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
+import kr.ject.naspi.league.domain.Ranked;
 import kr.ject.naspi.market.application.StockListingService;
 import kr.ject.naspi.market.application.StockOpeningService;
 import kr.ject.naspi.market.application.StockQueryService;
@@ -592,6 +597,49 @@ class LeagueQueryServiceTest {
     }
 
     @Test
+    @DisplayName("종료 리그이고 결과 집계가 끝났으면 내 최종 순위를 함께 조회한다")
+    void getMyLeaguesEndedWithResultHasRank() {
+        long me = member("나");
+        CreatedLeague ended = startedLeagueOf(me, "종료");
+        end(ended.leagueId());
+        LeagueResult result = entityManager.persist(
+                LeagueResult.of(ended.leagueId(), LocalDateTime.now(clock)));
+        entityManager.persist(LeagueResultPlayer.of(result.getId(), ended.leagueId(),
+                new Ranked<>(2, finalAsset(ended.hostPlayerId())), "나"));
+        entityManager.flush();
+
+        assertThat(queryService.getMyLeagues(me))
+                .singleElement()
+                .extracting(MyLeague::status, MyLeague::rank)
+                .containsExactly(LeagueStatus.ENDED, 2);
+    }
+
+    @Test
+    @DisplayName("종료 리그라도 결과 집계 전이면 순위는 null이다")
+    void getMyLeaguesEndedWithoutResultHasNoRank() {
+        long me = member("나");
+        CreatedLeague ended = startedLeagueOf(me, "종료");
+        end(ended.leagueId());
+
+        assertThat(queryService.getMyLeagues(me))
+                .singleElement()
+                .extracting(MyLeague::rank)
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("대기실과 진행 중인 리그는 순위가 null이다")
+    void getMyLeaguesNotEndedHasNoRank() {
+        long me = member("나");
+        startedLeagueOf(me, "진행");
+        useCase.create(me, "대기", "대기종목", "소개");
+
+        assertThat(queryService.getMyLeagues(me))
+                .extracting(MyLeague::rank)
+                .containsOnlyNulls();
+    }
+
+    @Test
     @DisplayName("상장 전인 대기자도 입장한 대기실이 목록에 보이고 상장 여부가 false다")
     void getMyLeaguesIncludesWaitingPlayer() {
         CreatedLeague league = useCase.create(member("방장"), "리그", "나스피", "소개");
@@ -786,6 +834,17 @@ class LeagueQueryServiceTest {
         Member member = entityManager.persist(
                 Member.join(kakaoId++, MemberName.of(name), LocalDateTime.now()));
         return member.getId();
+    }
+
+    private void end(long leagueId) {
+        ReflectionTestUtils.setField(entityManager.find(League.class, leagueId),
+                "status", LeagueStatus.ENDED);
+        entityManager.flush();
+    }
+
+    private static FinalAsset finalAsset(long playerId) {
+        return new FinalAsset(playerId, 100_000_000L, 100_000_000L, 0L, BigDecimal.ZERO,
+                List.of());
     }
 
     private void expire(long leagueId) {
