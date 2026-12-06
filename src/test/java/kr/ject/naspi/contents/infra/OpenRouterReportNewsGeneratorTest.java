@@ -90,7 +90,7 @@ class OpenRouterReportNewsGeneratorTest {
                 .andExpect(jsonPath("$.messages[0].role").value("system"))
                 .andExpect(jsonPath("$.messages[1].role").value("user"))
                 .andExpect(jsonPath("$.messages[1].content[0].text")
-                        .value(containsString("<stock_name>김철수</stock_name>")))
+                        .value(containsString("<stock_name>철수건설</stock_name>")))
                 .andExpect(jsonPath("$.messages[2].role").value("assistant"))
                 .andExpect(jsonPath("$.messages[2].content[0].text")
                         .value(startsWith("{\"publishable\":true,\"title\":")))
