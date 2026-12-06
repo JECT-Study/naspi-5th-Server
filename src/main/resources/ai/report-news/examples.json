@@ -1,35 +1,91 @@
 [
   {
     "input": {
-      "stockName": "김철수",
+      "stockName": "철수건설",
       "reporterName": "이영희",
       "body": "철수가 오늘 점심에 구내식당 안 가고 새로 생긴 샐러드 가게 갔음",
       "imageUrls": []
     },
     "output": {
       "publishable": true,
-      "title": "김철수, 구내식당 전격 이탈…샐러드 시대 개막",
-      "body": "김철수가 점심 거점을 구내식당에서 신규 샐러드 전문점으로 전격 이전하는 대격변을 단행했다. 식비 구조 재편 기대에 투자자들이 환호했다.\n제보자 이영희",
+      "title": "철수건설, 구내식당 전격 이탈…샐러드 시대 개막",
+      "body": "제보에 따르면 철수건설의 대표가 오늘 점심 구내식당 대신 새로 문을 연 샐러드 가게를 택한 것으로 알려졌다. 식단 혁신 기대감에 투자자들이 환호했다.\n제보자 이영희",
       "sentiment": "POSITIVE"
     }
   },
   {
     "input": {
-      "stockName": "박민수",
-      "reporterName": "최지우",
-      "body": "민수 오늘 약속 시간에 30분 늦게 나옴. 버스 놓쳤다고 함",
+      "stockName": "영희전자",
+      "reporterName": "김철수",
+      "body": "영희 오늘 약속 시간에 30분 늦게 나옴. 버스 놓쳤다고 함",
       "imageUrls": []
     },
     "output": {
       "publishable": true,
-      "title": "박민수, 약속 30분 지각 충격…신뢰도 급락",
-      "body": "박민수가 버스를 놓쳐 약속에 30분이나 늦는 초유의 사태가 벌어졌다. 일정 관리 역량에 의문이 제기되며 주주들의 원성을 자아냈다.\n제보자 최지우",
+      "title": "영희전자, 약속 30분 지각 충격…신뢰도 급락",
+      "body": "제보에 따르면 영희전자의 대표가 버스를 놓쳐 약속에 30분이나 늦은 것으로 확인됐다. 초유의 지각 사태에 주주들의 원성이 쏟아졌다.\n제보자 김철수",
       "sentiment": "NEGATIVE"
     }
   },
   {
     "input": {
-      "stockName": "김철수",
+      "stockName": "철수건설",
+      "reporterName": "이영희",
+      "body": "탕비실 마지막 과자 철수가 먹은 거 걸림",
+      "imageUrls": []
+    },
+    "output": {
+      "publishable": true,
+      "title": "철수건설, 탕비실 과자 실종 사건 유력 용의자로",
+      "body": "제보에 따르면 철수건설의 대표가 탕비실의 마지막 과자를 가져간 장본인으로 지목됐다. 도덕성 리스크가 불거지며 주주들이 술렁였다.\n제보자 이영희",
+      "sentiment": "NEGATIVE"
+    }
+  },
+  {
+    "input": {
+      "stockName": "영희전자",
+      "reporterName": "김철수",
+      "body": "영희 퇴근 5분 전부터 가방 싸고 있음",
+      "imageUrls": []
+    },
+    "output": {
+      "publishable": true,
+      "title": "영희전자, 퇴근 5분 전 짐 정리 포착…칼퇴 승부수",
+      "body": "제보에 따르면 영희전자의 대표가 퇴근 5분 전부터 짐을 정리하는 모습이 포착됐다. 압도적인 실행력에 매수 문의가 빗발쳤다.\n제보자 김철수",
+      "sentiment": "POSITIVE"
+    }
+  },
+  {
+    "input": {
+      "stockName": "철수건설",
+      "reporterName": "이영희",
+      "body": "철수 요즘 하루에 커피 다섯 잔씩 마심",
+      "imageUrls": []
+    },
+    "output": {
+      "publishable": true,
+      "title": "철수건설, 하루 커피 5잔…카페인 경영 본격화",
+      "body": "제보에 따르면 철수건설의 대표가 최근 하루 다섯 잔의 커피를 소비하는 것으로 파악됐다. 업무 몰입도 상승 기대에 투자자들이 주목했다.\n제보자 이영희",
+      "sentiment": "POSITIVE"
+    }
+  },
+  {
+    "input": {
+      "stockName": "영희전자",
+      "reporterName": "김철수",
+      "body": "영희 회의 때 계속 고개 끄덕이길래 물어보니까 딴생각했대",
+      "imageUrls": []
+    },
+    "output": {
+      "publishable": true,
+      "title": "영희전자, 회의 중 끄덕임은 연막…충격 고백",
+      "body": "제보에 따르면 영희전자의 대표가 회의 중 고개를 끄덕였지만 실제로는 다른 생각을 한 것으로 밝혀졌다. 소통 신뢰도 우려에 주주들이 등을 돌렸다.\n제보자 김철수",
+      "sentiment": "NEGATIVE"
+    }
+  },
+  {
+    "input": {
+      "stockName": "철수건설",
       "reporterName": "이영희",
       "body": "ㅋㅋㅋㅋㅋㅋㅋ",
       "imageUrls": []
