@@ -80,3 +80,16 @@
   - [ ] 출처 기반 리다이렉트 코드가 남아 있지 않다 — `grep -rn "LoginRedirect\|OriginSavingAuthorizationRequestResolver" src/` 결과 없음
   - [ ] dev, prod ConfigMap에 각 환경의 `NASPI_LOGIN_*`, `NASPI_CORS_ALLOWED_ORIGINS` 값이 있다 — naspi-manifest에서 `kubectl kustomize common/overlay/dev`, `kubectl kustomize common/overlay/prod`
 - 결정 필요: prod 리다이렉트 출처(`naspi.my` / `www.naspi.my`) 통일 (dev 리다이렉트 URL은 `https://dev.naspi.my`로 결정)
+
+### GLB-10 브라우저·크롤러의 자동 요청은 로그인 세션에 영향을 주지 않는다
+- Jira: ND-125
+- 목적: Swagger UI 사용 중 브라우저가 자동으로 보내는 `/favicon.ico` 요청이 401을 받으며 세션이 무효화되어 `IllegalStateException: Session was invalidated`가 나는 문제를 막는다
+- 내용
+  - `/favicon.ico`, `/robots.txt`, `/.well-known/**`, `/apple-touch-icon*.png`를 별도 보안 체인에서 인증 없이 허용하고, 세션·요청 캐시를 쓰지 않는다 (`SecurityConfig.browserAutoRequestSecurityFilterChain`)
+  - 응답할 리소스가 없으면 404로 응답한다
+  - 모든 수집을 금지하고 어떤 정보도 수집·수정해서는 안 된다는 문구를 담은 `robots.txt`를 추가한다 (`src/main/resources/static/robots.txt`). local 프로필은 정적 리소스 경로를 `/local-images/**`로 바꿔 두어 404로 응답한다
+- 완료 조건 (확인 방법)
+  - [x] 자동 요청 경로는 인증 없이 404로 응답하고 세션 쿠키를 내리지 않는다 — `./gradlew test --tests "kr.ject.naspi.common.security.BrowserAutoRequestSecurityTest"`
+  - [x] `/robots.txt`는 인증 없이 `User-agent: *`, `Disallow: /`로 응답한다 — `./gradlew test --tests "kr.ject.naspi.common.security.BrowserAutoRequestSecurityTest"`
+  - [x] 다른 경로는 여전히 로그인을 요구한다 — `./gradlew test --tests "kr.ject.naspi.common.security.BrowserAutoRequestSecurityTest"`
+  - [ ] dev 서버의 Swagger UI에서 API 호출 중 `Session was invalidated` 오류가 나지 않는다 — dev 배포 후 Swagger UI에서 확인
