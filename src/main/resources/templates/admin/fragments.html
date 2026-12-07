@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!--/* 화면 공통 조각. 레이아웃(GNB·LNB)은 layout.html */-->
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* 상태 태그. 색은 AdminStyles 가 정한다 */-->
+<span th:fragment="tag(value)" th:if="${value != null}" class="tag"
+      th:classappend="${@adminStyles.tag(value)}" th:text="${value}"></span>
+
+<!--/* 이전·다음 페이지. 검색 조건은 pageQuery 로 유지한다 */-->
+<nav th:fragment="pager(page)" class="pagination is-small is-right mt-3" aria-label="pagination">
+    <a class="pagination-previous" th:if="${page.hasPrevious()}"
+       th:href="|?${pageQuery}page=${page.number - 1}|">이전</a>
+    <a class="pagination-next" th:if="${page.hasNext()}"
+       th:href="|?${pageQuery}page=${page.number + 1}|">다음</a>
+    <ul class="pagination-list">
+        <li><span class="pagination-link is-current" th:text="${page.number + 1}">1</span></li>
+    </ul>
+</nav>
+
+</body>
+</html>

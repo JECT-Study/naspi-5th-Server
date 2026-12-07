@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('뉴스', 'news', ~{::main})}">
+<body>
+<main>
+
+<form class="box" method="get" th:action="@{/admin/news}">
+    <div class="columns is-multiline">
+        <div class="column is-4 field">
+            <label class="label is-small">키워드 (제목·본문)</label>
+            <input class="input is-small" type="text" name="keyword" th:value="${search.keyword}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">뉴스 ID</label>
+            <input class="input is-small" type="number" name="newsId" th:value="${search.newsId}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">리그 ID</label>
+            <input class="input is-small" type="number" name="leagueId" th:value="${search.leagueId}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">리그 이름</label>
+            <input class="input is-small" type="text" name="leagueName" th:value="${search.leagueName}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">종목 이름</label>
+            <input class="input is-small" type="text" name="stockName" th:value="${search.stockName}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">원본 공시 ID</label>
+            <input class="input is-small" type="number" name="disclosureId" th:value="${search.disclosureId}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">유형</label>
+            <div class="select is-small is-fullwidth">
+                <select name="type">
+                    <option value="">전체</option>
+                    <option th:each="t : ${types}" th:value="${t}" th:text="${t}"
+                            th:selected="${search.type == t}"></option>
+                </select>
+            </div>
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">호재·악재</label>
+            <div class="select is-small is-fullwidth">
+                <select name="sentiment">
+                    <option value="">전체</option>
+                    <option th:each="s : ${sentiments}" th:value="${s}" th:text="${s}"
+                            th:selected="${search.sentiment == s}"></option>
+                </select>
+            </div>
+        </div>
+        <div class="column is-1 field">
+            <label class="label is-small">거래일</label>
+            <input class="input is-small" type="number" min="1" name="tradingDay" th:value="${search.tradingDay}">
+        </div>
+        <div class="column is-3 field">
+            <label class="label is-small">생성일</label>
+            <div class="field has-addons">
+                <input class="input is-small" type="date" name="createdFrom" th:value="${search.createdFrom}">
+                <input class="input is-small" type="date" name="createdTo" th:value="${search.createdTo}">
+            </div>
+        </div>
+        <div class="column is-12 field">
+            <label class="label is-small">상태</label>
+            <label class="checkbox mr-4" th:each="s : ${statuses}">
+                <input type="checkbox" name="statuses" th:value="${s}" th:checked="${search.hasStatus(s)}">
+                <span th:replace="~{admin/fragments :: tag(${s})}"></span>
+            </label>
+        </div>
+    </div>
+    <div class="buttons">
+        <button class="button is-small is-link" type="submit">검색</button>
+        <a class="button is-small is-light" th:href="@{/admin/news}">초기화</a>
+    </div>
+</form>
+
+<div class="table-container box p-0">
+    <table class="table is-narrow is-striped is-hoverable is-fullwidth">
+        <thead class="nowrap">
+        <tr>
+            <th>ID</th><th>리그</th><th>종목</th><th>유형</th><th>호재·악재</th>
+            <th style="min-width: 24rem">제목 / 본문</th><th>상태</th><th>거래일</th>
+            <th>원본</th><th>생성 / 게시</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="n : ${page.items}">
+            <td th:text="${n.id}"></td>
+            <td class="nowrap"><a th:href="@{/admin/leagues/{id}(id=${n.leagueId})}" th:text="|${n.leagueName} #${n.leagueId}|"></a></td>
+            <td class="nowrap" th:text="${n.stockName}"></td>
+            <td><span th:replace="~{admin/fragments :: tag(${n.type})}"></span></td>
+            <td><span th:replace="~{admin/fragments :: tag(${n.sentiment})}"></span></td>
+            <td>
+                <p class="has-text-weight-semibold" th:text="${n.title}"></p>
+                <p class="pre has-text-grey-dark" th:text="${n.body}"></p>
+            </td>
+            <td><span th:replace="~{admin/fragments :: tag(${n.status})}"></span></td>
+            <td class="nowrap" th:text="${n.tradingDay}"></td>
+            <td class="nowrap">
+                <a th:if="${n.disclosureId != null}"
+                   th:href="@{/admin/disclosures(disclosureId=${n.disclosureId})}"
+                   th:text="|공시 #${n.disclosureId}|"></a>
+                <span th:if="${n.reportId != null}" th:text="|제보 #${n.reportId}|"></span>
+            </td>
+            <td class="nowrap">
+                <p th:text="${n.createdAt}"></p>
+                <p class="has-text-grey" th:text="${n.publishedAt}"></p>
+            </td>
+        </tr>
+        <tr th:if="${page.items.isEmpty()}">
+            <td colspan="10" class="has-text-centered has-text-grey">검색 결과가 없습니다</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+<nav th:replace="~{admin/fragments :: pager(${page})}"></nav>
+</main>
+</body>
+</html>
