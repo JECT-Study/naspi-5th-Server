@@ -1,5 +1,6 @@
 package kr.ject.naspi.order.domain;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -25,6 +26,18 @@ public interface TradeRepository {
      * @return 합계. 체결이 없으면 0이다
      */
     TradeTotal sumByStockIdAndTradingDay(long stockId, int tradingDay);
+
+    /**
+     * 종목의 거래일 체결 중 체결 일시가 구간 안인 체결의 수량과 금액 합계를 구한다.
+     *
+     * @param stockId 종목 ID
+     * @param tradingDay 거래일 번호
+     * @param from 구간 시작 (포함)
+     * @param to 구간 끝 (포함)
+     * @return 합계. 체결이 없으면 0이다
+     */
+    TradeTotal sumByStockIdAndTradingDayAndExecutedAtBetween(long stockId, int tradingDay,
+            LocalDateTime from, LocalDateTime to);
 
     /**
      * 종목의 가장 최근 체결부터 최대 {@code limit}건을 조회한다. 같은 체결 일시면 나중에 저장된 체결이 먼저다.

@@ -21,6 +21,7 @@ import kr.ject.naspi.asset.application.AssetReservationService;
 import kr.ject.naspi.asset.application.AssetSettlementService;
 import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.Holding;
+import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.global.config.ClockConfig;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
@@ -114,6 +115,9 @@ class TradingDayExpirationConcurrencyTest {
             return instant;
         }
     }
+
+    @MockitoBean
+    private LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
 
     @MockitoBean
     private MemberService memberService;

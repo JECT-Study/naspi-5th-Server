@@ -58,6 +58,24 @@ class TradeQueryServiceTest {
     }
 
     @Test
+    @DisplayName("구간 안의 같은 거래일 체결 수량·금액만 합산한다")
+    void totalBetween() {
+        LocalDateTime from = NOW.minusMinutes(15);
+        save(1L, 7, 10_000, 1, from);
+        save(1L, 7, 11_000, 2, NOW);
+        save(1L, 7, 99_000, 4, from.minusSeconds(1));
+        save(1L, 7, 99_000, 4, NOW.plusSeconds(1));
+        save(1L, 6, 99_000, 4, NOW);
+        save(2L, 7, 99_000, 4, NOW);
+        entityManager.flush();
+
+        assertThat(service.getTotalBetween(1L, 7, from, NOW))
+                .isEqualTo(new TradeDailyTotal(3, 32_000));
+        assertThat(service.getTotalBetween(3L, 7, from, NOW))
+                .isEqualTo(new TradeDailyTotal(0, 0));
+    }
+
+    @Test
     @DisplayName("최근 체결은 체결 일시 역순, 같은 시각이면 나중에 저장된 체결이 먼저이며 다른 종목은 제외한다")
     void findRecentOrdersByExecutedAtThenIdDesc() {
         save(1L, 1, 10_000, 1, NOW);

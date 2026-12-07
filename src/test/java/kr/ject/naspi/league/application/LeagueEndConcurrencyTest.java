@@ -21,6 +21,7 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.domain.Account;
+import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.league.domain.InviteCode;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueName;
@@ -66,6 +67,9 @@ class LeagueEndConcurrencyTest {
     private static final LocalDateTime STARTED_AT = LocalDateTime.of(2026, 11, 15, 10, 0);
     private static final LocalDateTime ENDS_AT = LocalDateTime.of(2026, 11, 22, 9, 0);
     private static final int THREADS = 4;
+
+    @MockitoBean
+    private LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
 
     @MockitoBean
     private MemberService memberService;

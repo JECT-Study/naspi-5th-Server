@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.LongStream;
+import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.Holding;
 import kr.ject.naspi.bot.domain.BotQuote;
@@ -45,7 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ActiveProfiles("test")
 @DataJpaTest
-@Import({LiquidityBotInitialOrderService.class, LimitOrderTestConfig.class,
+@Import({LiquidityBotInitialOrderService.class, LiquidityBotOrderService.class,
+        AssetQueryService.class, LimitOrderTestConfig.class,
         StockTradingDayService.class, LiquidityBotInitialOrderServiceTest.FixedClockConfig.class})
 class LiquidityBotInitialOrderServiceTest {
 
@@ -137,12 +139,13 @@ class LiquidityBotInitialOrderServiceTest {
     void skipsAlreadyPlacedOrders() {
         long leagueId = league(3, "DDDDDDD");
         long firstStock = stockIds(leagueId).getFirst();
-        limitOrderService.placeLimitOrder(new PlaceLimitOrder(leagueId, BOT, firstStock,
-                OrderSide.BUY, 9_900, 50));
+        long placedId = limitOrderService.placeLimitOrder(new PlaceLimitOrder(leagueId, BOT,
+                firstStock, OrderSide.BUY, 9_900, 50)).orderId();
 
         service.placeInitialOrders(leagueId, BOT);
 
-        assertThat(orderQueryService.findOpenLimitOrders(leagueId, BOT)).hasSize(6);
+        assertThat(orderQueryService.findOpenLimitOrders(leagueId, BOT)).hasSize(6)
+                .extracting(OpenLimitOrder::orderId).contains(placedId);
         service.placeInitialOrders(leagueId, BOT);
         assertThat(orderQueryService.findOpenLimitOrders(leagueId, BOT)).hasSize(6);
         assertThat(quotesOf(leagueId)).hasSize(3);

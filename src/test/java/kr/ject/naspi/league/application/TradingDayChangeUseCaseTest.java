@@ -6,6 +6,9 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,6 +18,7 @@ import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.application.AssetReservationService;
 import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.Holding;
+import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.league.domain.DailyAssetSnapshot;
 import kr.ject.naspi.league.domain.InviteCode;
@@ -67,6 +71,9 @@ class TradingDayChangeUseCaseTest {
     private static final long LISTER = 10L;
     private static final long SELLER = 20L;
     private static final long BUYER = 30L;
+
+    @MockitoBean
+    private LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
 
     @MockitoBean
     private MemberService memberService;
@@ -136,6 +143,43 @@ class TradingDayChangeUseCaseTest {
         assertThat(useCase.change(league.getId(), league.getEndsAt().plusDays(1))).isEqualTo(3);
 
         assertThat(closedDayNumbers(league)).containsExactly(1, 2, 3, 4, 5, 6);
+    }
+
+    @Test
+    @DisplayName("거래일 전환이 있으면 새 거래일 거래 개시 전에 봇 주문 접수를 한 번 호출하고 전환이 없으면 호출하지 않는다")
+    void placesBotOrdersOnceAfterChange() {
+        League league = startedLeague();
+
+        useCase.change(league.getId(), DAY2.minusSeconds(1));
+        verify(liquidityBotTradingDayOrderService, never()).placeTradingDayOrders(anyLong());
+
+        useCase.change(league.getId(), DAY2.plusDays(2).plusSeconds(1));
+        verify(liquidityBotTradingDayOrderService, times(1))
+                .placeTradingDayOrders(league.getId());
+    }
+
+    @Test
+    @DisplayName("리그 종료 시각 이후 밀린 전환을 보정할 때는 봇 주문 접수를 호출하지 않는다")
+    void skipsBotOrdersAfterEndDue() {
+        League league = startedLeague();
+
+        useCase.change(league.getId(), league.getEndsAt().plusDays(1));
+
+        verify(liquidityBotTradingDayOrderService, never()).placeTradingDayOrders(anyLong());
+    }
+
+    @Test
+    @DisplayName("봇 주문 접수가 실패하면 거래일 마감이 롤백된다")
+    void rollbackOnBotOrderFailure() {
+        League league = startedLeague();
+        willThrow(new IllegalStateException("봇 주문 실패"))
+                .given(liquidityBotTradingDayOrderService).placeTradingDayOrders(anyLong());
+
+        assertThatThrownBy(() -> useCase.change(league.getId(), DAY2))
+                .isInstanceOf(IllegalStateException.class);
+        entityManager.clear();
+
+        assertThat(closedDayNumbers(league)).isEmpty();
     }
 
     @Test

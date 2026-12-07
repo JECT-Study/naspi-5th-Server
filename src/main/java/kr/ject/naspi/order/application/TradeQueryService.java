@@ -1,5 +1,6 @@
 package kr.ject.naspi.order.application;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import kr.ject.naspi.order.domain.Trade;
 import kr.ject.naspi.order.domain.TradeRepository;
@@ -28,6 +29,22 @@ public class TradeQueryService {
      */
     public TradeDailyTotal getDailyTotal(long stockId, int tradingDay) {
         TradeTotal total = tradeRepository.sumByStockIdAndTradingDay(stockId, tradingDay);
+        return new TradeDailyTotal(total.quantity(), total.amount());
+    }
+
+    /**
+     * 종목의 거래일 체결 중 체결 일시가 구간 안인 체결 합계를 구한다. 구간 양 끝을 포함한다.
+     *
+     * @param stockId 종목 ID
+     * @param tradingDay 거래일 번호
+     * @param from 구간 시작 (포함)
+     * @param to 구간 끝 (포함)
+     * @return 체결 수량·금액 합계. 체결이 없으면 수량·금액 0
+     */
+    public TradeDailyTotal getTotalBetween(long stockId, int tradingDay, LocalDateTime from,
+            LocalDateTime to) {
+        TradeTotal total = tradeRepository.sumByStockIdAndTradingDayAndExecutedAtBetween(stockId,
+                tradingDay, from, to);
         return new TradeDailyTotal(total.quantity(), total.amount());
     }
 

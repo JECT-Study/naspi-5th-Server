@@ -66,6 +66,33 @@ public class AssetQueryService {
     }
 
     /**
+     * 한 플레이어의 현금과 한 종목의 보유 주식을 가볍게 조회한다. 현재가 평가 없이 목표 수량 산정과 접수 직전
+     * 확인에 필요한 값만 돌려준다. 락을 잡지 않으므로 호출하는 쪽이 리그 락 등으로 직렬화한다.
+     *
+     * @param leagueId 리그 ID
+     * @param playerId 플레이어 ID
+     * @param stockId 종목 ID
+     * @return 전체·주문 가능 현금과 종목 전체·매도 가능 수량. 보유 행이 없으면 수량은 0
+     * @throws NaspiBizException 참여자의 자산이 없는 경우 ({@link ErrorCode#ASSET_NOT_FOUND})
+     */
+    @Transactional(readOnly = true)
+    public OrderableAsset getOrderableAsset(long leagueId, long playerId, long stockId) {
+        Account account = accountRepository.findByLeagueIdAndPlayerId(leagueId, playerId)
+                .orElseThrow(() -> new NaspiBizException(ErrorCode.ASSET_NOT_FOUND));
+        Holding holding = holdingRepository.findAllByLeagueIdAndPlayerId(leagueId, playerId)
+                .stream()
+                .filter(each -> each.getStockId() == stockId)
+                .findFirst()
+                .orElse(null);
+        if (holding == null) {
+            return new OrderableAsset(account.getDeposit(), account.orderableDeposit(), 0, 0);
+        }
+        boolean treasuryStock = stockQueryService.isListedBy(leagueId, stockId, playerId);
+        return new OrderableAsset(account.getDeposit(), account.orderableDeposit(),
+                holding.getQuantity(), holding.orderableQuantity(treasuryStock));
+    }
+
+    /**
      * 같은 리그 참여자 여러 명의 자산을 한 번에 조회한다. 웹소켓 주기 발행처럼 한 리그의 여러 구독자에게
      * 보낼 때 쓴다. 넘기는 플레이어는 구독할 때 본인 확인을 마친 플레이어여야 한다.
      *

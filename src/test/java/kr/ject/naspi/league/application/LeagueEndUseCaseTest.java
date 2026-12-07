@@ -18,6 +18,7 @@ import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.application.AssetReservationService;
 import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.Holding;
+import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
@@ -79,6 +80,9 @@ class LeagueEndUseCaseTest {
     private static final long BUYER = 30_000L;
 
     private static final long INITIAL_CASH = 100_000_000L;
+
+    @MockitoBean
+    private LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
 
     @MockitoBean
     private MemberService memberService;

@@ -112,6 +112,53 @@ class AssetQueryServiceTest {
     }
 
     @Test
+    @DisplayName("전체 보유 현금·보유 수량은 예약분을 포함하고 사용 가능 자산은 예약분을 제외한다")
+    void getOrderableAsset() {
+        long[] stocks = startLeagueWithThreePlayers();
+        reservationService.reserveCashForBuy(LEAGUE_ID, 1L, 10_000, 30);
+        reservationService.reserveStockForSell(LEAGUE_ID, 1L, stocks[1], 100);
+
+        OrderableAsset asset = service.getOrderableAsset(LEAGUE_ID, 1L, stocks[1]);
+
+        assertThat(asset.deposit()).isEqualTo(58_330_000);
+        assertThat(asset.orderableDeposit()).isEqualTo(58_330_000 - 300_000);
+        assertThat(asset.quantity()).isEqualTo(833);
+        assertThat(asset.orderableQuantity()).isEqualTo(733);
+    }
+
+    @Test
+    @DisplayName("보유 행이 없는 종목은 보유 0주로 조회한다")
+    void getOrderableAssetWithoutHolding() {
+        startLeagueWithThreePlayers();
+
+        OrderableAsset asset = service.getOrderableAsset(LEAGUE_ID, 1L, 123_456L);
+
+        assertThat(asset.quantity()).isZero();
+        assertThat(asset.orderableQuantity()).isZero();
+        assertThat(asset.deposit()).isEqualTo(58_330_000);
+    }
+
+    @Test
+    @DisplayName("자사주는 매도 가능 수량에서 최소 유지분 1,000주를 뺀다")
+    void getOrderableAssetTreasuryStock() {
+        long[] stocks = startLeagueWithThreePlayers();
+        reservationService.reserveStockForSell(LEAGUE_ID, 1L, stocks[0], 100);
+
+        OrderableAsset asset = service.getOrderableAsset(LEAGUE_ID, 1L, stocks[0]);
+
+        assertThat(asset.quantity()).isEqualTo(2_501);
+        assertThat(asset.orderableQuantity()).isEqualTo(2_501 - 100 - 1_000);
+    }
+
+    @Test
+    @DisplayName("자산이 배분되지 않은 플레이어의 주문 가능 자산은 조회할 수 없다")
+    void getOrderableAssetNotFound() {
+        assertThatThrownBy(() -> service.getOrderableAsset(LEAGUE_ID, 1L, 1L))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.ASSET_NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("다른 리그의 자산은 조회되지 않는다")
     void otherLeague() {
         long stockA = listStock(1L, "가나다");
