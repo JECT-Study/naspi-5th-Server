@@ -32,14 +32,16 @@ class LeagueEndSchedulerTest {
 
     private final LeagueRepository leagueRepository = mock(LeagueRepository.class);
     private final LeagueEndUseCase useCase = mock(LeagueEndUseCase.class);
+    private final LeagueEndAggregationUseCase aggregationUseCase =
+            mock(LeagueEndAggregationUseCase.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final Clock clock = Clock.fixed(NOW.atZone(ClockConfig.KST).toInstant(),
             ClockConfig.KST);
-    private final LeagueEndScheduler scheduler =
-            new LeagueEndScheduler(leagueRepository, useCase, eventPublisher, clock);
+    private final LeagueEndScheduler scheduler = new LeagueEndScheduler(leagueRepository, useCase,
+            aggregationUseCase, eventPublisher, clock);
 
     @Test
-    @DisplayName("한 리그의 종료가 실패해도 다른 리그의 종료는 계속 처리된다")
+    @DisplayName("한 리그의 종료 상태 전환이 실패해도 다른 리그의 전환은 계속 처리된다")
     void continueAfterLeagueFailure() {
         dueLeagues(league(1L), league(2L));
         when(useCase.end(eq(1L), eq(NOW))).thenThrow(new IllegalStateException("실패"));
@@ -49,10 +51,12 @@ class LeagueEndSchedulerTest {
 
         verify(useCase).end(1L, NOW);
         verify(useCase).end(2L, NOW);
+        verify(eventPublisher, never()).publishEvent(new LeagueEnded(1L, ENDS_AT));
+        verify(eventPublisher).publishEvent(new LeagueEnded(2L, ENDS_AT));
     }
 
     @Test
-    @DisplayName("종료 시각이 지난 진행 중인 리그만 종료 대상이다")
+    @DisplayName("종료 시각이 지난 진행 중인 리그만 종료 상태 전환 대상이다")
     void onlyDueLeagues() {
         dueLeagues(league(3L));
 
@@ -65,46 +69,88 @@ class LeagueEndSchedulerTest {
     }
 
     @Test
-    @DisplayName("리그는 종료 시각에 끝나므로 결과 산정 전에 종료 알림을 먼저 발행하고 종료 처리한다")
-    void publishBeforeEnd() {
+    @DisplayName("종료 상태 전환이 커밋된 뒤에 종료 알림을 발행한다")
+    void publishAfterEnd() {
         dueLeagues(league(1L));
+        when(useCase.end(1L, NOW)).thenReturn(true);
 
         scheduler.endLeagues();
 
-        InOrder order = inOrder(eventPublisher, useCase);
-        order.verify(eventPublisher).publishEvent(new LeagueEnded(1L, ENDS_AT));
+        InOrder order = inOrder(useCase, eventPublisher);
         order.verify(useCase).end(1L, NOW);
+        order.verify(eventPublisher).publishEvent(new LeagueEnded(1L, ENDS_AT));
     }
 
     @Test
-    @DisplayName("종료 알림 발행이 실패해도 리그 종료 처리는 계속된다")
-    void endEvenIfPublishFails() {
+    @DisplayName("종료 상태로 전환하지 않은 리그는 종료 알림을 발행하지 않는다")
+    void noPublishWhenNotEnded() {
         dueLeagues(league(1L));
+        when(useCase.end(1L, NOW)).thenReturn(false);
+
+        scheduler.endLeagues();
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    @DisplayName("종료 알림 발행이 실패해도 결과 집계는 계속된다")
+    void aggregateEvenIfPublishFails() {
+        dueLeagues(league(1L));
+        when(useCase.end(1L, NOW)).thenReturn(true);
         doThrow(new IllegalStateException("발행 실패")).when(eventPublisher)
                 .publishEvent(any(Object.class));
+        when(leagueRepository.findIdsEndedWithoutResult()).thenReturn(List.of(1L));
 
         scheduler.endLeagues();
 
-        verify(useCase).end(1L, NOW);
+        verify(aggregationUseCase).aggregate(1L, NOW);
     }
 
     @Test
-    @DisplayName("종료 처리가 실패한 리그는 다음 실행에서 종료 알림과 종료 처리를 다시 한다")
-    void retryPublishesAgain() {
-        dueLeagues(league(1L));
-        when(useCase.end(eq(1L), eq(NOW))).thenThrow(new IllegalStateException("실패"))
+    @DisplayName("종료 상태이지만 결과가 없는 리그를 집계 대상으로 삼는다")
+    void aggregateEndedLeaguesWithoutResult() {
+        dueLeagues();
+        when(leagueRepository.findIdsEndedWithoutResult()).thenReturn(List.of(4L, 5L));
+
+        scheduler.endLeagues();
+
+        verify(aggregationUseCase).aggregate(4L, NOW);
+        verify(aggregationUseCase).aggregate(5L, NOW);
+    }
+
+    @Test
+    @DisplayName("한 리그의 집계가 실패해도 다른 리그의 집계는 계속 처리된다")
+    void continueAfterAggregationFailure() {
+        dueLeagues();
+        when(leagueRepository.findIdsEndedWithoutResult()).thenReturn(List.of(4L, 5L));
+        when(aggregationUseCase.aggregate(eq(4L), eq(NOW)))
+                .thenThrow(new IllegalStateException("실패"));
+
+        scheduler.endLeagues();
+
+        verify(aggregationUseCase).aggregate(5L, NOW);
+    }
+
+    @Test
+    @DisplayName("집계가 실패한 리그는 종료 알림을 다시 보내지 않고 다음 실행에서 집계만 다시 한다")
+    void retryAggregationWithoutRepublish() {
+        League due = league(1L);
+        when(leagueRepository.findAllByStatusAndEndsAtLessThanEqual(LeagueStatus.STARTED, NOW))
+                .thenReturn(List.of(due)).thenReturn(List.of());
+        when(useCase.end(1L, NOW)).thenReturn(true);
+        when(leagueRepository.findIdsEndedWithoutResult()).thenReturn(List.of(1L));
+        when(aggregationUseCase.aggregate(1L, NOW)).thenThrow(new IllegalStateException("실패"))
                 .thenReturn(true);
 
         scheduler.endLeagues();
         scheduler.endLeagues();
 
-        verify(eventPublisher, times(2))
-                .publishEvent(new LeagueEnded(1L, ENDS_AT));
-        verify(useCase, times(2)).end(1L, NOW);
+        verify(eventPublisher, times(1)).publishEvent(new LeagueEnded(1L, ENDS_AT));
+        verify(aggregationUseCase, times(2)).aggregate(1L, NOW);
     }
 
     @Test
-    @DisplayName("종료 처리가 실패해도 결과 집계 중 상태가 길게 이어지지 않도록 매분 0초(KST)에 실행한다")
+    @DisplayName("집계가 실패해도 결과 집계 중 상태가 길게 이어지지 않도록 매분 0초(KST)에 실행한다")
     void runsEveryMinute() throws NoSuchMethodException {
         Scheduled scheduled = LeagueEndScheduler.class.getDeclaredMethod("endLeagues")
                 .getAnnotation(Scheduled.class);

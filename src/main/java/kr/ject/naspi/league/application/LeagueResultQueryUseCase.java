@@ -1,10 +1,9 @@
 package kr.ject.naspi.league.application;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.ject.naspi.global.exception.ErrorCode;
@@ -59,7 +58,6 @@ public class LeagueResultQueryUseCase {
     private final LeagueResultStockRepository leagueResultStockRepository;
     private final DailyAssetSnapshotRepository dailyAssetSnapshotRepository;
     private final StockQueryService stockQueryService;
-    private final Clock clock;
 
     /**
      * 종료된 리그의 최종 결과를 조회한다. 리그에 입장한 회원(참여자)만 조회할 수 있다.
@@ -74,20 +72,17 @@ public class LeagueResultQueryUseCase {
      * @param leagueId 리그 ID
      * @return 리그 최종 결과
      * @throws NaspiBizException 리그에 입장하지 않은 회원이거나({@code FORBIDDEN}), 리그가 없거나 만료·삭제된
-     *         대기실이거나({@code LEAGUE_NOT_FOUND}), 종료 시각이 지났지만 종료 처리 전이거나
-     *         ({@code LEAGUE_RESULT_CALCULATING}), 종료 시각 전인 경우({@code LEAGUE_NOT_ENDED})
-     * @throws NaspiRuntimeException 종료된 리그인데 결과가 없는 경우 (데이터 오류)
+     *         대기실이거나({@code LEAGUE_NOT_FOUND}), 종료 상태이지만 결과 집계 중이거나
+     *         ({@code LEAGUE_RESULT_CALCULATING}), 아직 종료되지 않은 경우({@code LEAGUE_NOT_ENDED})
      */
     public LeagueResultView getResult(long memberId, long leagueId) {
         Player viewer = playerRepository.findByLeagueIdAndMemberId(leagueId, memberId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.FORBIDDEN));
         League league = leagueRepository.findById(leagueId)
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND));
-        league.requireResultReady(LocalDateTime.now(clock));
-
-        LeagueResult result = leagueResultRepository.findByLeagueId(leagueId)
-                .orElseThrow(() -> new NaspiRuntimeException(
-                        "종료된 리그에 결과가 없습니다. leagueId=" + leagueId));
+        Optional<LeagueResult> savedResult = leagueResultRepository.findByLeagueId(leagueId);
+        league.requireResultReady(savedResult.isPresent());
+        LeagueResult result = savedResult.orElseThrow();
         List<LeagueResultPlayer> rows =
                 leagueResultPlayerRepository.findAllByLeagueResultId(result.getId());
         Map<Long, List<LeagueResultHolding>> holdingsByRow = leagueResultHoldingRepository

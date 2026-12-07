@@ -36,8 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 리그의 전환 전체가 롤백되어 다음 실행에서 보정된다. 새 거래일 거래 개시 전에 bot 거래일 전환 주문 접수·예약
  * (BOT-05)을 같은 트랜잭션에서 호출한다 (밀린 전환은 마지막 전환 뒤 한 번, 종료 시각 이후 보정은 제외).
  *
- * <p>전환을 처리하면 리그당 한 번 {@link TradingDayChanged}를 발행한다. 종료 시각이 지난 리그(리그 종료 처리 중
- * 보정, 종료 후 기동 시 보정)는 발행하지 않는다.
+ * <p>전환을 처리하면 리그당 한 번 {@link TradingDayChanged}를 발행한다. 종료된 리그(종료 후 기동 시
+ * 보정)와 종료 상태 리그의 집계 중 보정({@link #catchUpAfterEnd})은 발행하지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -64,6 +64,38 @@ public class TradingDayChangeUseCase {
         if (league == null || league.getStatus() != LeagueStatus.STARTED) {
             return 0;
         }
+        PendingChanges changes = closePendingDays(leagueId, changedAt);
+        // 종료 시각 이후 보정에서는 봇 주문을 접수하지 않고 거래일 갱신 알림도 보내지 않는다 (정책 "주문 알림").
+        // 접수하면 종료 시각 이후라 거절되어 전환 전체가 롤백된다.
+        if (!changes.closures().isEmpty() && !league.isEndDue(changedAt)) {
+            // 마지막 전환 뒤 한 번, 같은 트랜잭션·리그 락 안에서 접수한다. 실패하면 전환 전체가 롤백된다.
+            liquidityBotTradingDayOrderService.placeTradingDayOrders(leagueId);
+            int newDayNumber = changes.closures().get(changes.closures().size() - 1)
+                    .getDayNumber() + 1;
+            eventPublisher.publishEvent(new TradingDayChanged(leagueId, newDayNumber,
+                    Set.copyOf(changes.expiredPlayerIds())));
+        }
+        return changes.closures().size();
+    }
+
+    /**
+     * 종료 상태로 전환된 리그의 밀린 거래일 전환을 처리한다. 리그 종료 후 집계({@link LeagueEndAggregationUseCase})
+     * 안에서 호출한다. 이미 종료된 리그이므로 거래일 갱신 알림을 보내지 않는다.
+     *
+     * @param leagueId 리그 ID
+     * @param changedAt 실행 시각
+     * @return 처리한 전환 수 (종료 상태가 아니거나 처리할 전환이 없으면 0)
+     */
+    @Transactional
+    public int catchUpAfterEnd(long leagueId, LocalDateTime changedAt) {
+        League league = leagueRepository.findWithLockById(leagueId).orElse(null);
+        if (league == null || league.getStatus() != LeagueStatus.ENDED) {
+            return 0;
+        }
+        return closePendingDays(leagueId, changedAt).closures().size();
+    }
+
+    private PendingChanges closePendingDays(long leagueId, LocalDateTime changedAt) {
         List<TradingDay> closures = TradingDay.pendingClosures(
                 tradingDayRepository.findAllByLeagueIdOrderByDayNumber(leagueId), changedAt);
         Set<Long> expiredPlayerIds = new HashSet<>();
@@ -71,16 +103,10 @@ public class TradingDayChangeUseCase {
             expiredPlayerIds.addAll(changeTo(closingDay).playerIds());
             closingDay.close(changedAt);
         }
-        // 리그 종료 처리 중 밀린 전환 보정에서는 봇 주문을 접수하지 않고 거래일 갱신 알림도 보내지 않는다
-        // (정책 "주문 알림"). 접수하면 종료 시각 이후라 거절되어 리그 종료 전체가 롤백된다.
-        if (!closures.isEmpty() && !league.isEndDue(changedAt)) {
-            // 마지막 전환 뒤 한 번, 같은 트랜잭션·리그 락 안에서 접수한다. 실패하면 전환 전체가 롤백된다.
-            liquidityBotTradingDayOrderService.placeTradingDayOrders(leagueId);
-            int newDayNumber = closures.get(closures.size() - 1).getDayNumber() + 1;
-            eventPublisher.publishEvent(new TradingDayChanged(leagueId, newDayNumber,
-                    Set.copyOf(expiredPlayerIds)));
-        }
-        return closures.size();
+        return new PendingChanges(closures, expiredPlayerIds);
+    }
+
+    private record PendingChanges(List<TradingDay> closures, Set<Long> expiredPlayerIds) {
     }
 
     /**

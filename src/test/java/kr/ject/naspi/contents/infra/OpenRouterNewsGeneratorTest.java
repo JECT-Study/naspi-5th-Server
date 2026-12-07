@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 class OpenRouterNewsGeneratorTest {
 
     private static final String URL = "https://openrouter.test/chat/completions";
-    private static final NewsSource SOURCE = new NewsSource(
+    private static final NewsSource SOURCE = new NewsSource("수빈전자",
             "오늘 헬스장 등록", "3개월 끊었습니다", List.of("https://img.test/1.png"),
             List.of("다이어트 선언", "야식 끊기 3일차"));
 
@@ -51,7 +51,7 @@ class OpenRouterNewsGeneratorTest {
 
     @Test
     @DisplayName("응답 형식을 JSON Schema(strict)로 지정하고, 이를 지원하는 공급자에게만 보내며, "
-            + "과거 공시 요약(오래된 순)과 이미지를 함께 보낸다")
+            + "공시한 종목 이름, 과거 공시 요약(오래된 순)과 이미지를 함께 보낸다")
     void requestFormat() {
         server.expect(once(), requestTo(URL))
                 .andExpect(method(HttpMethod.POST))
@@ -64,6 +64,8 @@ class OpenRouterNewsGeneratorTest {
                 .andExpect(jsonPath("$.messages[-1].role").value("user"))
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
                         .value(containsString("1. 다이어트 선언\n2. 야식 끊기 3일차")))
+                .andExpect(jsonPath("$.messages[-1].content[0].text")
+                        .value(containsString("<stock_name>수빈전자</stock_name>")))
                 .andExpect(jsonPath("$.messages[-1].content[1].image_url.url")
                         .value("https://img.test/1.png"))
                 .andRespond(ok(output("헬스장 3개월 등록", "체력 개선 기대감")));

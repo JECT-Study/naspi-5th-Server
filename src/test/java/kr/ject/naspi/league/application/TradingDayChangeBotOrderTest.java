@@ -54,7 +54,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 /** 거래일 전환 시 봇 주문 접수(BOT-05)와 리그 종료 시 봇 주문 취소를 실제 빈으로 검증한다. */
 @ActiveProfiles("test")
 @DataJpaTest
-@Import({TradingDayChangeUseCase.class, LeagueEndUseCase.class, StockTradingDayService.class,
+@Import({TradingDayChangeUseCase.class, LeagueEndUseCase.class,
+        LeagueEndAggregationUseCase.class, StockTradingDayService.class,
         DailyAssetSnapshotUseCase.class, AssetQueryService.class, LimitOrderTestConfig.class,
         LiquidityBotTradingDayOrderService.class, LiquidityBotOrderService.class,
         LiquidityBotRunService.class, TradeQueryService.class, LeagueResultUseCase.class,
@@ -74,6 +75,9 @@ class TradingDayChangeBotOrderTest {
 
     @Autowired
     private LeagueEndUseCase endUseCase;
+
+    @Autowired
+    private LeagueEndAggregationUseCase aggregationUseCase;
 
     @Autowired
     private LiquidityBotRunService runService;
@@ -265,6 +269,7 @@ class TradingDayChangeBotOrderTest {
         clock.setTo(endsAt);
 
         assertThat(endUseCase.end(leagueId, endsAt)).isTrue();
+        assertThat(aggregationUseCase.aggregate(leagueId, endsAt)).isTrue();
         entityManager.flush();
         entityManager.clear();
 
@@ -292,6 +297,7 @@ class TradingDayChangeBotOrderTest {
         clock.setTo(endsAt);
 
         assertThat(endUseCase.end(leagueId, endsAt)).isTrue();
+        assertThat(aggregationUseCase.aggregate(leagueId, endsAt)).isTrue();
 
         assertThat(orderQueryService.findOpenLimitOrders(leagueId, BOT)).isEmpty();
     }
@@ -332,15 +338,17 @@ class TradingDayChangeBotOrderTest {
     }
 
     @Test
-    @DisplayName("종료 시각 이후에는 봇 정기 실행이 주문을 내지 않고 종료가 우선한다")
+    @DisplayName("리그가 종료 상태로 바뀐 뒤에는 봇 정기 실행이 주문을 내지 않고 종료가 우선한다")
     void endWinsOverBotRun() {
         long leagueId = league(1, "MMMMMMM");
         LocalDateTime sixth = STARTED_AT.toLocalDate().plusDays(6).atTime(9, 0);
         clock.setTo(sixth);
         changeUseCase.change(leagueId, sixth);
-        List<Long> before = orderQueryService.findOpenLimitOrders(leagueId, BOT).stream()
+        final List<Long> before = orderQueryService.findOpenLimitOrders(leagueId, BOT).stream()
                 .map(OpenLimitOrder::orderId).toList();
         LocalDateTime endsAt = endsAt(leagueId);
+        clock.setTo(endsAt);
+        assertThat(endUseCase.end(leagueId, endsAt)).isTrue();
         clock.setTo(endsAt.plusMinutes(30));
 
         try {

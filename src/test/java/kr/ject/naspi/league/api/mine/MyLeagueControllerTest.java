@@ -54,9 +54,9 @@ class MyLeagueControllerTest {
         given(leagueQueryService.getMyLeagues(MEMBER_ID)).willReturn(List.of(
                 new MyLeague(2L, "진행", LeagueStatus.STARTED, 3, 3, true, true, NOW, NOW, null,
                         NOW, endsAt, new LeagueTradingDay(1, 7,
-                                LocalDateTime.of(2026, 11, 17, 9, 0), NOW, endsAt)),
+                                LocalDateTime.of(2026, 11, 17, 9, 0), NOW, endsAt), null),
                 new MyLeague(1L, "대기", LeagueStatus.WAITING, 2, 1, false, false, NOW, NOW,
-                        NOW.plusDays(7), null, null, null)));
+                        NOW.plusDays(7), null, null, null, null)));
 
         mockMvc.perform(get("/api/leagues/me").with(loginMember()))
                 .andExpect(status().isOk())
@@ -77,7 +77,23 @@ class MyLeagueControllerTest {
                 .andExpect(jsonPath("$.data[1].waitingRoomExpiresAt")
                         .value("2026-11-23T15:00:00"))
                 .andExpect(jsonPath("$.data[1].startedAt").isEmpty())
-                .andExpect(jsonPath("$.data[1].tradingDay").isEmpty());
+                .andExpect(jsonPath("$.data[1].tradingDay").isEmpty())
+                .andExpect(jsonPath("$.data[0].rank").isEmpty())
+                .andExpect(jsonPath("$.data[1].rank").isEmpty());
+    }
+
+    @Test
+    @DisplayName("결과 집계가 끝난 종료 리그는 내 최종 순위를 함께 응답한다")
+    void getMyLeaguesEndedWithRank() throws Exception {
+        LocalDateTime endsAt = LocalDateTime.of(2026, 11, 23, 9, 0);
+        given(leagueQueryService.getMyLeagues(MEMBER_ID)).willReturn(List.of(
+                new MyLeague(3L, "종료", LeagueStatus.ENDED, 3, 3, false, true, NOW, NOW, null,
+                        NOW, endsAt, null, 2)));
+
+        mockMvc.perform(get("/api/leagues/me").with(loginMember()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].status").value("ENDED"))
+                .andExpect(jsonPath("$.data[0].rank").value(2));
     }
 
     @Test

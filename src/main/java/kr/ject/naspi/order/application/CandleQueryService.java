@@ -48,7 +48,7 @@ public class CandleQueryService {
      * @param interval 봉 단위
      * @return 오래된 순 캔들. 시작 전 리그(대기실)면 빈 목록
      * @throws NaspiBizException 리그에 입장하지 않은 회원이거나({@link ErrorCode#FORBIDDEN}), 리그가 없거나
-     *     ({@link ErrorCode#LEAGUE_NOT_FOUND}), 종료 시각이 지난 리그이거나
+     *     ({@link ErrorCode#LEAGUE_NOT_FOUND}), 종료된 리그이거나
      *     ({@link ErrorCode#LEAGUE_ALREADY_ENDED}), 리그에 없는 종목인 경우
      *     ({@link ErrorCode#STOCK_NOT_FOUND})
      */

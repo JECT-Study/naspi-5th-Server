@@ -180,7 +180,7 @@ class LeagueDetailUseCaseTest {
     }
 
     @Test
-    @DisplayName("종료 시각부터 리그 상세는 조회할 수 없다 (결과 페이지만 열린다)")
+    @DisplayName("종료 상태부터 리그 상세는 조회할 수 없다 (결과 페이지만 열린다)")
     void endedLeagueBlocked() {
         clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
         long host = member("방장");
@@ -196,8 +196,13 @@ class LeagueDetailUseCaseTest {
         clock.setTo(LocalDateTime.of(2026, 11, 23, 8, 59, 59));
         assertThat(detailUseCase.getDetail(host, league.leagueId()).players()).hasSize(3);
 
-        // 종료 처리 전이라도 종료 시각 정각부터 막는다
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 조회할 수 있다
         clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
+        assertThat(detailUseCase.getDetail(host, league.leagueId()).players()).hasSize(3);
+
+        // 종료 상태로 전환되면 막는다
+        entityManager.find(League.class, league.leagueId()).end(LocalDateTime.now(clock));
+        entityManager.flush();
         assertThatThrownBy(() -> detailUseCase.getDetail(host, league.leagueId()))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
@@ -205,13 +210,6 @@ class LeagueDetailUseCaseTest {
         assertThatThrownBy(() -> detailUseCase.getDetail(outsider, league.leagueId()))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
-
-        // 종료 처리 후에도 막는다
-        entityManager.find(League.class, league.leagueId()).end(LocalDateTime.now(clock));
-        entityManager.flush();
-        assertThatThrownBy(() -> detailUseCase.getDetail(host, league.leagueId()))
-                .isInstanceOf(NaspiBizException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
     }
 
     private long member(String name) {

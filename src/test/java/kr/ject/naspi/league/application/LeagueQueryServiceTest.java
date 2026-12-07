@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -12,9 +13,13 @@ import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.application.LeaguePlayers.LeaguePlayer;
+import kr.ject.naspi.league.domain.FinalAsset;
 import kr.ject.naspi.league.domain.League;
+import kr.ject.naspi.league.domain.LeagueResult;
+import kr.ject.naspi.league.domain.LeagueResultPlayer;
 import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
+import kr.ject.naspi.league.domain.Ranked;
 import kr.ject.naspi.market.application.StockListingService;
 import kr.ject.naspi.market.application.StockOpeningService;
 import kr.ject.naspi.market.application.StockQueryService;
@@ -392,7 +397,7 @@ class LeagueQueryServiceTest {
     }
 
     @Test
-    @DisplayName("주문 조회는 진행 중인 리그에서만 가능하며 대기실·종료 리그를 사유별 코드로 거절한다")
+    @DisplayName("주문 조회는 진행 중인 리그에서만 가능하며 대기실·종료 상태 리그를 사유별 코드로 거절한다")
     void requireTradable() {
         clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
         CreatedLeague league = leagueWithParticipants(3);
@@ -404,7 +409,12 @@ class LeagueQueryServiceTest {
         clock.setTo(LocalDateTime.of(2026, 11, 23, 8, 59, 59));
         queryService.requireTradable(league.leagueId());
 
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 거래할 수 있다
         clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
+        queryService.requireTradable(league.leagueId());
+
+        entityManager.find(League.class, league.leagueId()).end(LocalDateTime.now(clock));
+        entityManager.flush();
         assertThatThrownBy(() -> queryService.requireTradable(league.leagueId()))
                 .isInstanceOfSatisfying(NaspiBizException.class,
                         e -> assertThat(e.getErrorCode())
@@ -433,7 +443,7 @@ class LeagueQueryServiceTest {
     }
 
     @Test
-    @DisplayName("종료 시각부터 결과 페이지 외 리그 화면에 접근할 수 없다")
+    @DisplayName("종료 상태부터 결과 페이지 외 리그 화면에 접근할 수 없다")
     void requireAccessiblePlayerAfterEndsAt() {
         clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
         CreatedLeague league = leagueWithParticipants(3);
@@ -450,29 +460,28 @@ class LeagueQueryServiceTest {
         assertThat(queryService.requireAccessiblePlayer(host, league.leagueId()))
                 .isEqualTo(league.hostPlayerId());
 
-        // 종료 처리 전이라도 종료 시각부터 막는다
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 접근할 수 있다
         clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
-        assertThatThrownBy(() -> queryService.requireAccessiblePlayer(host, league.leagueId()))
-                .isInstanceOfSatisfying(NaspiBizException.class, e -> assertThat(e.getErrorCode())
-                        .isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED));
-        assertThat(queryService.findAccessiblePlayerId(host, league.leagueId())).isEmpty();
+        assertThat(queryService.requireAccessiblePlayer(host, league.leagueId()))
+                .isEqualTo(league.hostPlayerId());
 
         // 입장하지 않은 회원에게는 리그 상태를 알리지 않는다
         assertThatThrownBy(() -> queryService.requireAccessiblePlayer(outsider, league.leagueId()))
                 .isInstanceOfSatisfying(NaspiBizException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
-        // 종료 상태로 바뀐 뒤에도 막는다
+        // 종료 상태로 바뀌면 막는다
         League ended = entityManager.find(League.class, league.leagueId());
         ended.end(LocalDateTime.now(clock));
         entityManager.flush();
         assertThatThrownBy(() -> queryService.requireAccessiblePlayer(host, league.leagueId()))
                 .isInstanceOfSatisfying(NaspiBizException.class, e -> assertThat(e.getErrorCode())
                         .isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED));
+        assertThat(queryService.findAccessiblePlayerId(host, league.leagueId())).isEmpty();
     }
 
     @Test
-    @DisplayName("종료 시각부터 공시·댓글·반응을 작성할 수 없다 (현재 거래일이 없다)")
+    @DisplayName("종료 상태부터 공시·댓글·반응을 작성할 수 없다 (현재 거래일이 없다)")
     void currentTradingDayEmptyAfterEndsAt() {
         clock.setTo(LocalDateTime.of(2026, 11, 16, 15, 0));
         CreatedLeague league = leagueWithParticipants(3);
@@ -482,7 +491,12 @@ class LeagueQueryServiceTest {
         assertThat(queryService.findCurrentTradingDay(league.leagueId()))
                 .get().extracting(LeagueTradingDay::dayNumber).isEqualTo(7);
 
+        // 종료 시각이 지나도 종료 상태로 전환되기 전에는 현재 거래일이 있다
         clock.setTo(LocalDateTime.of(2026, 11, 23, 9, 0));
+        assertThat(queryService.findCurrentTradingDay(league.leagueId())).isPresent();
+
+        entityManager.find(League.class, league.leagueId()).end(LocalDateTime.now(clock));
+        entityManager.flush();
         assertThat(queryService.findCurrentTradingDay(league.leagueId())).isEmpty();
     }
 
@@ -580,6 +594,49 @@ class LeagueQueryServiceTest {
                         tuple(waiting.leagueId(), LeagueStatus.WAITING),
                         tuple(started.leagueId(), LeagueStatus.STARTED),
                         tuple(ended.leagueId(), LeagueStatus.ENDED));
+    }
+
+    @Test
+    @DisplayName("종료 리그이고 결과 집계가 끝났으면 내 최종 순위를 함께 조회한다")
+    void getMyLeaguesEndedWithResultHasRank() {
+        long me = member("나");
+        CreatedLeague ended = startedLeagueOf(me, "종료");
+        end(ended.leagueId());
+        LeagueResult result = entityManager.persist(
+                LeagueResult.of(ended.leagueId(), LocalDateTime.now(clock)));
+        entityManager.persist(LeagueResultPlayer.of(result.getId(), ended.leagueId(),
+                new Ranked<>(2, finalAsset(ended.hostPlayerId())), "나"));
+        entityManager.flush();
+
+        assertThat(queryService.getMyLeagues(me))
+                .singleElement()
+                .extracting(MyLeague::status, MyLeague::rank)
+                .containsExactly(LeagueStatus.ENDED, 2);
+    }
+
+    @Test
+    @DisplayName("종료 리그라도 결과 집계 전이면 순위는 null이다")
+    void getMyLeaguesEndedWithoutResultHasNoRank() {
+        long me = member("나");
+        CreatedLeague ended = startedLeagueOf(me, "종료");
+        end(ended.leagueId());
+
+        assertThat(queryService.getMyLeagues(me))
+                .singleElement()
+                .extracting(MyLeague::rank)
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("대기실과 진행 중인 리그는 순위가 null이다")
+    void getMyLeaguesNotEndedHasNoRank() {
+        long me = member("나");
+        startedLeagueOf(me, "진행");
+        useCase.create(me, "대기", "대기종목", "소개");
+
+        assertThat(queryService.getMyLeagues(me))
+                .extracting(MyLeague::rank)
+                .containsOnlyNulls();
     }
 
     @Test
@@ -777,6 +834,17 @@ class LeagueQueryServiceTest {
         Member member = entityManager.persist(
                 Member.join(kakaoId++, MemberName.of(name), LocalDateTime.now()));
         return member.getId();
+    }
+
+    private void end(long leagueId) {
+        ReflectionTestUtils.setField(entityManager.find(League.class, leagueId),
+                "status", LeagueStatus.ENDED);
+        entityManager.flush();
+    }
+
+    private static FinalAsset finalAsset(long playerId) {
+        return new FinalAsset(playerId, 100_000_000L, 100_000_000L, 0L, BigDecimal.ZERO,
+                List.of());
     }
 
     private void expire(long leagueId) {

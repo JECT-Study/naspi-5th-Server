@@ -160,51 +160,48 @@ class LeagueTest {
     }
 
     @Test
-    @DisplayName("대기실·진행 중 리그는 통과하고, 만료·삭제된 대기실은 리그 없음, 종료된 리그는 거절한다")
+    @DisplayName("대기실·진행 중 리그는 통과하고, 만료·삭제된 대기실은 리그 없음, 종료 상태 리그는 거절한다")
     void requireOngoing() {
         League waiting = newLeague();
-        waiting.requireOngoing(EXPIRES_AT);
+        waiting.requireOngoing();
 
         League expired = newLeague();
         expired.expire(EXPIRES_AT);
-        assertThatThrownBy(() -> expired.requireOngoing(EXPIRES_AT))
+        assertThatThrownBy(expired::requireOngoing)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
 
         League deleted = newLeague();
         ReflectionTestUtils.setField(deleted, "status", LeagueStatus.DELETED);
-        assertThatThrownBy(() -> deleted.requireOngoing(CREATED_AT))
+        assertThatThrownBy(deleted::requireOngoing)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
 
         League started = newLeague();
         started.start(participants(3), STARTED_AT);
-        started.requireOngoing(started.getEndsAt().minusNanos(1));
-        assertThatThrownBy(() -> started.requireOngoing(started.getEndsAt()))
-                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
+        started.requireOngoing();
 
         League ended = newLeague();
         ReflectionTestUtils.setField(ended, "status", LeagueStatus.ENDED);
-        assertThatThrownBy(() -> ended.requireOngoing(STARTED_AT))
+        assertThatThrownBy(ended::requireOngoing)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
     }
 
     @Test
-    @DisplayName("진행 중인 리그는 종료 시각 직전까지 거래할 수 있고, 종료 시각 09:00 정각부터는 이미 종료된 리그로 거절한다")
+    @DisplayName("종료 시각이 지났어도 종료 상태로 전환되기 전까지 진행 중인 리그는 거래할 수 있다")
     void requireTradable() {
         League started = newLeague();
         started.start(participants(3), STARTED_AT);
 
-        started.requireTradable(started.getEndsAt().minusNanos(1));
-        assertThatThrownBy(() -> started.requireTradable(started.getEndsAt()))
-                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
+        started.requireTradable();
+        assertThat(started.isEndDue(started.getEndsAt().plusSeconds(59))).isTrue();
     }
 
     @Test
-    @DisplayName("종료 상태 리그는 종료 시각 전이라도 거래할 수 없다")
+    @DisplayName("종료 상태 리그는 거래할 수 없다")
     void requireTradableEnded() {
         League ended = newLeague();
         ReflectionTestUtils.setField(ended, "status", LeagueStatus.ENDED);
 
-        assertThatThrownBy(() -> ended.requireTradable(STARTED_AT))
+        assertThatThrownBy(ended::requireTradable)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_ALREADY_ENDED);
     }
 
@@ -213,7 +210,7 @@ class LeagueTest {
     void requireTradableWaiting() {
         League waiting = newLeague();
 
-        assertThatThrownBy(() -> waiting.requireTradable(EXPIRES_AT.minusNanos(1)))
+        assertThatThrownBy(waiting::requireTradable)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_TRADABLE);
     }
 
@@ -222,12 +219,12 @@ class LeagueTest {
     void requireTradableUnavailable() {
         League expired = newLeague();
         ReflectionTestUtils.setField(expired, "status", LeagueStatus.EXPIRED);
-        assertThatThrownBy(() -> expired.requireTradable(CREATED_AT))
+        assertThatThrownBy(expired::requireTradable)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
 
         League deleted = newLeague();
         ReflectionTestUtils.setField(deleted, "status", LeagueStatus.DELETED);
-        assertThatThrownBy(() -> deleted.requireTradable(CREATED_AT))
+        assertThatThrownBy(deleted::requireTradable)
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
     }
 
@@ -289,50 +286,50 @@ class LeagueTest {
     }
 
     @Test
-    @DisplayName("종료 시각부터는 종료 처리 전이라도 거래할 수 없는 리그로 본다")
-    void isTradableUntilEndsAt() {
+    @DisplayName("거래 가능 여부는 시작 상태인지로만 판단하고, 종료 상태로 전환되면 거래할 수 없다")
+    void isTradableByStatus() {
         League waiting = newLeague();
-        assertThat(waiting.isTradable(STARTED_AT)).isFalse();
+        assertThat(waiting.isTradable()).isFalse();
 
         League started = newLeague();
         started.start(participants(3), STARTED_AT);
-        assertThat(started.isTradable(started.getEndsAt().minusNanos(1))).isTrue();
-        assertThat(started.isTradable(started.getEndsAt())).isFalse();
+        assertThat(started.isTradable()).isTrue();
+
+        started.end(started.getEndsAt());
+        assertThat(started.isTradable()).isFalse();
     }
 
     @Test
-    @DisplayName("종료 처리된 리그는 결과를 조회할 수 있다")
-    void resultReadyWhenEnded() {
+    @DisplayName("종료 상태이고 결과 집계가 끝난 리그는 결과를 조회할 수 있다")
+    void resultReadyWhenCalculated() {
         League league = newLeague();
         league.start(participants(3), STARTED_AT);
         league.end(league.getEndsAt());
 
-        league.requireResultReady(league.getEndsAt());
-        league.requireResultReady(league.getEndsAt().plusYears(1));
+        league.requireResultReady(true);
     }
 
     @Test
-    @DisplayName("종료 시각이 지났지만 종료 처리 전이면 결과 집계 중으로 안내한다")
-    void resultCalculatingAfterEndsAt() {
+    @DisplayName("종료 상태이지만 결과 스냅샷이 없으면 결과 집계 중으로 안내한다")
+    void resultCalculatingWhenEndedWithoutResult() {
         League league = newLeague();
         league.start(participants(3), STARTED_AT);
+        league.end(league.getEndsAt());
 
-        assertThatThrownBy(() -> league.requireResultReady(league.getEndsAt()))
-                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_RESULT_CALCULATING);
-        assertThatThrownBy(() -> league.requireResultReady(league.getEndsAt().plusMinutes(1)))
+        assertThatThrownBy(() -> league.requireResultReady(false))
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_RESULT_CALCULATING);
     }
 
     @Test
-    @DisplayName("종료 시각 전이거나 대기실인 리그는 아직 종료되지 않았다고 안내한다")
-    void resultNotEndedBeforeEndsAt() {
+    @DisplayName("종료 시각이 지났어도 종료 상태 전환 전이거나 대기실인 리그는 아직 종료되지 않았다고 안내한다")
+    void resultNotEndedBeforeEndState() {
         League started = newLeague();
         started.start(participants(3), STARTED_AT);
-        assertThatThrownBy(() -> started.requireResultReady(started.getEndsAt().minusSeconds(1)))
+        assertThatThrownBy(() -> started.requireResultReady(false))
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_ENDED);
 
         League waiting = newLeague();
-        assertThatThrownBy(() -> waiting.requireResultReady(EXPIRES_AT))
+        assertThatThrownBy(() -> waiting.requireResultReady(false))
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_ENDED);
     }
 
@@ -341,12 +338,12 @@ class LeagueTest {
     void resultOfUnavailableLeague() {
         League expired = newLeague();
         expired.expire(EXPIRES_AT);
-        assertThatThrownBy(() -> expired.requireResultReady(EXPIRES_AT))
+        assertThatThrownBy(() -> expired.requireResultReady(false))
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
 
         League deleted = newLeague();
         ReflectionTestUtils.setField(deleted, "status", LeagueStatus.DELETED);
-        assertThatThrownBy(() -> deleted.requireResultReady(CREATED_AT))
+        assertThatThrownBy(() -> deleted.requireResultReady(false))
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
     }
 

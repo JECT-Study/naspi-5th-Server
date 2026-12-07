@@ -82,7 +82,7 @@ public abstract class CommentService<T extends Comment, S> {
         CommentContent commentContent = CommentContent.of(content);
         // 리그가 없으면(204) 여기서 오류
         Optional<LeagueTradingDay> tradingDay = leagueQueryService.findCurrentTradingDay(leagueId);
-        // 입장하지 않았거나(004) 종료 시각이 지난 리그면(212) 여기서 오류
+        // 입장하지 않았거나(004) 종료된 리그면(212) 여기서 오류
         long playerId = viewerPlayerId(memberId, leagueId);
         // 남은 경우는 시작 전(대기실) 리그
         if (tradingDay.isEmpty()) {

@@ -51,6 +51,8 @@ public class MyLeagueController {
                     - `tradingDay`: 진행 중인 리그의 현재 거래일. 그 외 `null`
                       - `dayNumber`: 현재 거래일차 (1~7), `totalDays`: 전체 거래일 수 (7)
                       - `dayEndsAt`: 현재 거래일이 끝나는 일시 (다음 09:00)
+                    - `rank`: 내 최종 순위 (1부터, 공동 순위면 같은 값). \
+                    종료(`ENDED`) 리그이고 결과 집계가 끝난 경우에만 값이 있고, 그 외에는 `null`
 
                     **실패 응답** (`code`는 3자리 문자열)
 

@@ -1,5 +1,6 @@
 package kr.ject.naspi.league.domain;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -22,4 +23,12 @@ public interface LeagueResultPlayerRepository {
      * @return 참여자 결과 목록 (순서 보장 없음)
      */
     List<LeagueResultPlayer> findAllByLeagueResultId(Long leagueResultId);
+
+    /**
+     * 플레이어들의 참여자 결과를 조회한다. 결과 대상이 아니거나 결과 산정 전인 플레이어는 빠진다.
+     *
+     * @param playerIds 플레이어 ID 목록
+     * @return 참여자 결과 목록 (순서 보장 없음)
+     */
+    List<LeagueResultPlayer> findAllByPlayerIdIn(Collection<Long> playerIds);
 }

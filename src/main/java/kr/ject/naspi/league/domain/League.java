@@ -193,15 +193,14 @@ public class League {
     }
 
     /**
-     * 지금 거래할 수 있는 리그인지 확인한다. 시작되어 종료 시각 전인 리그만 거래할 수 있다.
-     * 종료 시각이 지났으면 종료 처리 전이라도 거래할 수 없다.
+     * 지금 거래할 수 있는 리그인지 확인한다. 시작 상태인 리그만 거래할 수 있다. 종료 시각이 지났어도 종료 상태로
+     * 전환되기 전(최대 1분)에는 거래할 수 있다.
      * 시작할 때 초기 자산 배분이 같은 트랜잭션에서 끝나므로 시작 상태면 배분도 완료된 것이다.
      *
-     * @param now 판정 시각
-     * @return 시작 상태이고 종료 시각 전이면 true
+     * @return 시작 상태이면 true
      */
-    public boolean isTradable(LocalDateTime now) {
-        return status == LeagueStatus.STARTED && now.isBefore(endsAt);
+    public boolean isTradable() {
+        return status == LeagueStatus.STARTED;
     }
 
     /**
@@ -323,59 +322,57 @@ public class League {
     }
 
     /**
-     * 대기실이거나 진행 중인 리그인지 확인한다. 종료 시각이 지난 리그는 종료 처리 전이라도 종료로 본다.
+     * 대기실이거나 진행 중인 리그인지 확인한다. 종료 상태인 리그는 종료로 본다.
      *
-     * @param now 현재 일시
      * @throws NaspiBizException 만료·삭제된 대기실이거나({@code LEAGUE_NOT_FOUND}), 종료된 리그인 경우
      *         ({@code LEAGUE_ALREADY_ENDED})
      */
-    public void requireOngoing(LocalDateTime now) {
+    public void requireOngoing() {
         if (isUnavailable()) {
             throw new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND);
         }
-        if (isEnded(now)) {
+        if (isEnded()) {
             throw new NaspiBizException(ErrorCode.LEAGUE_ALREADY_ENDED);
         }
     }
 
     /**
-     * 결과를 조회할 수 있는 리그인지 확인한다. 종료 처리(결과 산정)가 끝난 리그만 통과한다.
+     * 결과를 조회할 수 있는 리그인지 확인한다. 종료 상태이고 결과 집계가 끝난 리그만 통과한다.
      *
-     * <p>정책 (docs/policies/v1/domain/league.md "리그 시작 및 운영", "리그 결과"): 종료 시각부터 리그 결과
-     * 페이지만 접근할 수 있고, 최종 결과 페이지는 영구 보관한다. 종료 시각이 지났지만 종료 처리 전이면 결과를
+     * <p>정책 (docs/policies/v1/domain/league.md "리그 시작 및 운영", "리그 결과"): 종료 상태부터 리그 결과
+     * 페이지만 접근할 수 있고, 최종 결과 페이지는 영구 보관한다. 종료 상태이지만 결과 스냅샷이 아직 없으면 결과를
      * 집계하는 중으로 안내한다.
      *
-     * @param now 판정 시각
-     * @throws NaspiBizException 만료·삭제된 대기실이거나({@code LEAGUE_NOT_FOUND}), 종료 시각이 지났지만 종료
-     *         처리 전이거나({@code LEAGUE_RESULT_CALCULATING}), 종료 시각 전이거나 대기실인 경우
+     * @param resultCalculated 결과 스냅샷이 저장되어 있는지 (집계 완료 여부)
+     * @throws NaspiBizException 만료·삭제된 대기실이거나({@code LEAGUE_NOT_FOUND}), 종료 상태이지만 결과 집계
+     *         중이거나({@code LEAGUE_RESULT_CALCULATING}), 아직 종료되지 않았거나 대기실인 경우
      *         ({@code LEAGUE_NOT_ENDED})
      */
-    public void requireResultReady(LocalDateTime now) {
+    public void requireResultReady(boolean resultCalculated) {
         if (isUnavailable()) {
             throw new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND);
         }
-        if (status == LeagueStatus.ENDED) {
-            return;
+        if (status != LeagueStatus.ENDED) {
+            throw new NaspiBizException(ErrorCode.LEAGUE_NOT_ENDED);
         }
-        if (isEndDue(now)) {
+        if (!resultCalculated) {
             throw new NaspiBizException(ErrorCode.LEAGUE_RESULT_CALCULATING);
         }
-        throw new NaspiBizException(ErrorCode.LEAGUE_NOT_ENDED);
     }
 
     /**
-     * 거래할 수 있는 리그인지 검증한다. 시작되어 종료 시각 전인 리그만 통과한다.
+     * 거래할 수 있는 리그인지 검증한다. 시작 상태인 리그만 통과한다. 종료 시각이 지났어도 종료 상태로 전환되기 전에는
+     * 통과한다.
      * 시작할 때 초기 자산 배분이 같은 트랜잭션에서 끝나므로(LeagueStartUseCase) 시작 상태면 배분도 완료된 것이다.
      *
-     * @param now 판정 시각
-     * @throws NaspiBizException 만료·삭제된 대기실이거나({@code LEAGUE_NOT_FOUND}), 종료되었거나 종료 시각 이후인
-     *         경우({@code LEAGUE_ALREADY_ENDED}), 아직 시작하지 않은 경우({@code LEAGUE_NOT_TRADABLE})
+     * @throws NaspiBizException 만료·삭제된 대기실이거나({@code LEAGUE_NOT_FOUND}), 종료된 경우
+     *         ({@code LEAGUE_ALREADY_ENDED}), 아직 시작하지 않은 경우({@code LEAGUE_NOT_TRADABLE})
      */
-    public void requireTradable(LocalDateTime now) {
+    public void requireTradable() {
         if (isUnavailable()) {
             throw new NaspiBizException(ErrorCode.LEAGUE_NOT_FOUND);
         }
-        if (isEnded(now)) {
+        if (isEnded()) {
             throw new NaspiBizException(ErrorCode.LEAGUE_ALREADY_ENDED);
         }
         if (status != LeagueStatus.STARTED) {
@@ -411,9 +408,8 @@ public class League {
         closeInvitation();
     }
 
-    private boolean isEnded(LocalDateTime now) {
-        return status == LeagueStatus.ENDED
-                || (status == LeagueStatus.STARTED && !now.isBefore(endsAt));
+    private boolean isEnded() {
+        return status == LeagueStatus.ENDED;
     }
 
     private void markDeleted() {

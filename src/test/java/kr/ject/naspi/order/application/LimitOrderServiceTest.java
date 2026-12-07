@@ -222,9 +222,11 @@ class LimitOrderServiceTest {
     }
 
     @Test
-    @DisplayName("종료 시각 이후에는 지정가 주문을 접수하지 않고 자산도 예약하지 않는다")
+    @DisplayName("종료 상태에서는 지정가 주문을 접수하지 않고 자산도 예약하지 않는다")
     void rejectAfterLeagueEnd() {
         League ended = startedLeagueAt("DDDDDDD", NOW.minusDays(8));
+        ended.end(ended.getEndsAt());
+        entityManager.flush();
         entityManager.persist(Account.open(ended.getId(), ENDED_LEAGUE_BUYER, 1_000_000));
         entityManager.flush();
 
@@ -305,9 +307,11 @@ class LimitOrderServiceTest {
     }
 
     @Test
-    @DisplayName("종료 시각 이후에는 미체결 주문을 취소할 수 없다")
+    @DisplayName("종료 상태에서는 미체결 주문을 취소할 수 없다")
     void rejectCancelAfterLeagueEnd() {
         League ended = startedLeagueAt("DDDDDDD", NOW.minusDays(8));
+        ended.end(ended.getEndsAt());
+        entityManager.flush();
 
         assertThatThrownBy(() -> service.cancelOrder(ended.getId(), BUYER, 1L))
                 .isInstanceOf(NaspiBizException.class)
