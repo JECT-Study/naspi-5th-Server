@@ -58,6 +58,7 @@
 | `websocket` | 실시간 메시지 발행 (STOMP `/ws`, `/topic/**`). 도메인 이벤트·주기 조회 결과를 토픽으로 발행 |
 | `global` | 애플리케이션 전역 처리: 예외 (`ErrorCode`, `NaspiRuntimeException`, `NaspiBizException`, `GlobalExceptionHandler`) |
 | `common` | 여러 모듈이 공통으로 쓰는 코드: 응답 형식 (`Result`), 보안 설정 (`SecurityConfig`) |
+| `admin` | 개발계 전용 조회 어드민 화면 (`/admin/**`, Thymeleaf, Swagger 계정 HTTP Basic). `local`·`development`·`test` 프로필에서만 등록된다. 경계 규칙의 예외로 다른 모듈의 domain 인터페이스까지 참조할 수 있지만, 의존은 단방향(어드민 → 기존 코드)이고 기존 코드는 어드민을 위해 수정하지 않는다. 어드민은 테스트 코드를 두지 않는다. 조회는 `EntityManager` 네이티브 쿼리로 한다.|
 
 모듈 내부 구조:
 ```

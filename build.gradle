@@ -27,6 +27,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-session-data-redis'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	// 개발계 조회 전용 어드민 화면
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 	// STOMP WebSocket (실시간 메시지 발행, websocket 모듈)
 	implementation 'org.springframework.boot:spring-boot-starter-websocket'
 	// 관측성: 헬스체크·메트릭(actuator, Prometheus), 트레이스(OTLP export)

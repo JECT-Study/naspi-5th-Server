@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('현황', 'dashboard', ~{::main})}">
+<body>
+<main>
+<div class="columns is-multiline">
+    <div class="column is-3">
+        <a class="box" th:href="@{/admin/members}">
+            <p class="heading">회원</p>
+            <p class="title" th:text="${memberCount}">0</p>
+        </a>
+    </div>
+    <div class="column is-3">
+        <a class="box" th:href="@{/admin/news}">
+            <p class="heading">뉴스</p>
+            <p class="title" th:text="${newsCount}">0</p>
+        </a>
+    </div>
+    <div class="column is-3">
+        <a class="box" th:href="@{/admin/disclosures}">
+            <p class="heading">공시</p>
+            <p class="title" th:text="${disclosureCount}">0</p>
+        </a>
+    </div>
+    <div class="column is-3">
+        <a class="box" th:href="@{/admin/news-playground}">
+            <p class="heading">AI</p>
+            <p class="title is-5 mt-2">뉴스 생성 테스트 →</p>
+        </a>
+    </div>
+</div>
+<h2 class="title is-5 mt-5">리그 상태별</h2>
+<div class="columns is-multiline">
+    <div class="column is-2" th:each="entry : ${leagueCounts}">
+        <a class="box" th:href="@{/admin/leagues(statuses=${entry.key})}">
+            <span th:replace="~{admin/fragments :: tag(${entry.key})}"></span>
+            <p class="title mt-2" th:text="${entry.value}">0</p>
+        </a>
+    </div>
+</div>
+</main>
+</body>
+</html>

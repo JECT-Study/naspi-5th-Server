@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!--/*
+  어드민 공통 레이아웃 (Bulma 컴포넌트만 사용): GNB(navbar, 대분류) + LNB(menu, 소메뉴) + 본문(breadcrumb·제목·내용).
+  사용: <html th:replace="~{admin/layout :: layout('제목', '메뉴 키', ~{::main})}"> 후 <main> 에 내용을 둔다.
+  메뉴 구조는 AdminMenu 가 정한다. OS 다크 모드와 섞이지 않도록 밝은 테마로 고정한다.
+*/-->
+<html lang="ko" data-theme="light" xmlns:th="http://www.thymeleaf.org"
+      th:fragment="layout(title, menu, content)"
+      th:with="category=${@adminMenu.categoryOf(menu)}, item=${@adminMenu.item(menu)}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${title} · naspi admin|">naspi admin</title>
+    <!--/* 사이트 루트의 /favicon.ico 를 요청하지 않는다 */-->
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
+    <style>
+        .nowrap { white-space: nowrap; }
+        .pre { white-space: pre-wrap; word-break: break-word; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar is-dark" aria-label="main navigation">
+    <div class="navbar-brand">
+        <a class="navbar-item has-text-weight-bold" th:href="@{/admin/}">naspi admin</a>
+    </div>
+    <div class="navbar-menu">
+        <div class="navbar-start">
+            <a th:each="c : ${@adminMenu.categories()}" class="navbar-item is-tab"
+               th:classappend="${c.contains(menu)} ? 'is-active'"
+               th:href="@{${c.url()}}" th:text="${c.label}"></a>
+        </div>
+        <div class="navbar-end">
+            <div class="navbar-item">
+                <span class="tag is-warning">개발계 전용</span>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<div class="columns is-gapless">
+    <aside class="column is-2 has-background-white-ter" style="min-height: calc(100vh - 3.25rem)">
+        <div class="menu p-4">
+            <p class="menu-label" th:text="${category.label}"></p>
+            <ul class="menu-list">
+                <li th:each="i : ${category.items}">
+                    <a th:href="@{${i.url}}" th:text="${i.label}"
+                       th:classappend="${i.key == menu} ? 'is-active'"></a>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <div class="column" style="min-width: 0">
+        <section class="section py-5">
+            <nav class="breadcrumb is-small" aria-label="breadcrumbs">
+                <ul>
+                    <li><a th:href="@{/admin/}">홈</a></li>
+                    <li><a th:href="@{${category.url()}}" th:text="${category.label}"></a></li>
+                    <li th:if="${item != null}" th:classappend="${item.label == title} ? 'is-active'">
+                        <a th:href="@{${item.url}}" th:text="${item.label}"></a>
+                    </li>
+                    <li th:if="${item == null or item.label != title}" class="is-active">
+                        <a href="#" th:text="${title}"></a>
+                    </li>
+                </ul>
+            </nav>
+            <h1 class="title is-4" th:text="${title}">제목</h1>
+            <main th:replace="${content}"></main>
+        </section>
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('리그 상세', 'leagues', ~{::main})}">
+<body>
+<main>
+<div th:if="${league == null}" class="notification is-warning">
+    리그 <b th:text="${leagueId}"></b>을(를) 찾을 수 없습니다.
+</div>
+
+<th:block th:if="${league != null}">
+    <h2 class="subtitle is-5 mb-3">
+        <span th:text="${league.name}"></span>
+        <span class="has-text-grey is-size-5" th:text="|#${league.id}|"></span>
+        <span th:replace="~{admin/fragments :: tag(${league.status})}"></span>
+    </h2>
+    <div class="buttons">
+        <a class="button is-small is-link is-light"
+           th:href="@{/admin/news(leagueId=${league.id})}">이 리그의 뉴스</a>
+        <a class="button is-small is-link is-light"
+           th:href="@{/admin/disclosures(leagueId=${league.id})}">이 리그의 공시</a>
+        <a class="button is-small is-link is-light"
+           th:href="@{/admin/members(leagueId=${league.id})}">이 리그의 회원</a>
+    </div>
+
+    <div class="box">
+        <table class="table is-fullwidth">
+            <tbody>
+            <tr><th>초대 코드</th><td class="is-family-monospace" th:text="${league.inviteCode}"></td>
+                <th>방장</th><td th:text="${league.hostName}"></td></tr>
+            <tr><th>참여자</th><td th:text="${league.listedCount}"></td>
+                <th>대기자</th><td th:text="${league.waitingCount}"></td></tr>
+            <tr><th>생성</th><td th:text="${league.createdAt}"></td>
+                <th>시작</th><td th:text="${league.startedAt}"></td></tr>
+            <tr><th>종료 예정</th><td th:text="${league.endsAt}"></td><th></th><td></td></tr>
+            </tbody>
+        </table>
+    </div>
+</th:block>
+
+<h2 class="title is-5 mt-5">플레이어 <span class="tag" th:text="${players.size()}"></span></h2>
+<div class="table-container box p-0">
+    <table class="table is-narrow is-striped is-hoverable is-fullwidth">
+        <thead class="nowrap">
+        <tr>
+            <th>플레이어 ID</th><th>유형</th><th>회원</th><th>종목</th><th>상장</th>
+            <th>입장</th><th>상장 시각</th><th>탈퇴 시각</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="p : ${players}">
+            <td th:text="${p.id}"></td>
+            <td><span th:replace="~{admin/fragments :: tag(${p.type})}"></span></td>
+            <td>
+                <a th:if="${p.memberId != null}"
+                   th:href="@{/admin/members/{id}(id=${p.memberId})}"
+                   th:text="|${p.memberName} (#${p.memberId})|"></a>
+                <span th:if="${p.memberId == null}" class="has-text-grey">-</span>
+            </td>
+            <td th:text="${p.stockName}"></td>
+            <td th:text="${p.memberId == null} ? '-' : (${p.listed} ? '완료' : '대기')"></td>
+            <td class="nowrap" th:text="${p.joinedAt}"></td>
+            <td class="nowrap" th:text="${p.listedAt}"></td>
+            <td class="nowrap" th:text="${p.withdrawnAt}"></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<h2 class="title is-5 mt-5">거래일</h2>
+<div class="table-container box p-0">
+    <table class="table is-narrow is-striped is-fullwidth">
+        <thead class="nowrap">
+        <tr><th>일차</th><th>시작</th><th>종료</th><th>마감 처리</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="t : ${tradingDays}">
+            <td th:text="|${t.dayNumber}일차|"></td>
+            <td th:text="${t.startsAt}"></td>
+            <td th:text="${t.endsAt}"></td>
+            <td>
+                <span th:if="${t.closedAt != null}" class="tag is-dark" th:text="${t.closedAt}"></span>
+                <span th:if="${t.closedAt == null}" class="tag is-light">미마감</span>
+            </td>
+        </tr>
+        <tr th:if="${tradingDays.isEmpty()}">
+            <td colspan="4" class="has-text-centered has-text-grey">거래일이 없습니다 (시작 전)</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+</main>
+</body>
+</html>
