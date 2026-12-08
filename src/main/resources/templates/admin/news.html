@@ -80,36 +80,23 @@
         <thead class="nowrap">
         <tr>
             <th>ID</th><th>리그</th><th>종목</th><th>유형</th><th>호재·악재</th>
-            <th style="min-width: 24rem">제목 / 본문</th><th>상태</th><th>거래일</th>
-            <th>원본</th><th>생성 / 게시</th>
+            <th style="min-width: 20rem">제목</th><th>상태</th><th>거래일</th><th>생성</th>
         </tr>
         </thead>
         <tbody>
         <tr th:each="n : ${page.items}">
-            <td th:text="${n.id}"></td>
+            <td><a th:href="@{/admin/news/{id}(id=${n.id})}" th:text="${n.id}"></a></td>
             <td class="nowrap"><a th:href="@{/admin/leagues/{id}(id=${n.leagueId})}" th:text="|${n.leagueName} #${n.leagueId}|"></a></td>
             <td class="nowrap" th:text="${n.stockName}"></td>
             <td><span th:replace="~{admin/fragments :: tag(${n.type})}"></span></td>
             <td><span th:replace="~{admin/fragments :: tag(${n.sentiment})}"></span></td>
-            <td>
-                <p class="has-text-weight-semibold" th:text="${n.title}"></p>
-                <p class="pre has-text-grey-dark" th:text="${n.body}"></p>
-            </td>
+            <td th:text="${n.title}"></td>
             <td><span th:replace="~{admin/fragments :: tag(${n.status})}"></span></td>
             <td class="nowrap" th:text="${n.tradingDay}"></td>
-            <td class="nowrap">
-                <a th:if="${n.disclosureId != null}"
-                   th:href="@{/admin/disclosures(disclosureId=${n.disclosureId})}"
-                   th:text="|공시 #${n.disclosureId}|"></a>
-                <span th:if="${n.reportId != null}" th:text="|제보 #${n.reportId}|"></span>
-            </td>
-            <td class="nowrap">
-                <p th:text="${n.createdAt}"></p>
-                <p class="has-text-grey" th:text="${n.publishedAt}"></p>
-            </td>
+            <td class="nowrap" th:text="${n.createdAt}"></td>
         </tr>
         <tr th:if="${page.items.isEmpty()}">
-            <td colspan="10" class="has-text-centered has-text-grey">검색 결과가 없습니다</td>
+            <td colspan="9" class="has-text-centered has-text-grey">검색 결과가 없습니다</td>
         </tr>
         </tbody>
     </table>

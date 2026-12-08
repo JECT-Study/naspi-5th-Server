@@ -18,5 +18,28 @@
     </ul>
 </nav>
 
+<!--/* 첨부 이미지 (서명 URL). 저장소 사용량을 줄이려고 버튼을 눌러야 내려받는다 */-->
+<div th:fragment="images(images)">
+    <p th:if="${images.isEmpty()}" class="has-text-grey">첨부 이미지가 없습니다</p>
+    <div class="columns is-multiline" th:if="${!images.isEmpty()}">
+        <div class="column is-3" th:each="image : ${images}">
+            <div class="box p-2">
+                <button class="button is-small is-fullwidth is-link is-light" type="button"
+                        th:attr="data-src=${image.signedUrl}"
+                        onclick="const img = document.createElement('img');
+                                 img.src = this.dataset.src;
+                                 img.alt = this.textContent;
+                                 img.style.cssText = 'width: 100%; max-height: 16rem; object-fit: contain';
+                                 this.replaceWith(img);"
+                        th:text="|이미지 #${image.imageId} 보기|"></button>
+                <p class="is-size-7 has-text-grey mt-1">
+                    <span th:text="|URL 만료 예정 ${#temporals.format(image.expiresAt, 'HH:mm:ss')}|"></span>
+                    · <a th:href="${image.signedUrl}" target="_blank" rel="noopener">새 탭</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>

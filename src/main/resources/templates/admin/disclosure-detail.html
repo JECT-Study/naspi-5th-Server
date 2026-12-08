@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('공시 상세', 'disclosures', ~{::main})}">
+<body>
+<main>
+<div th:if="${disclosure == null}" class="notification is-warning">
+    공시 <b th:text="${disclosureId}"></b>을(를) 찾을 수 없습니다.
+</div>
+
+<th:block th:if="${disclosure != null}">
+    <h2 class="subtitle is-5 mb-3">
+        <span>공시</span>
+        <span class="has-text-grey is-size-5" th:text="|#${disclosure.id}|"></span>
+        <span th:replace="~{admin/fragments :: tag(${disclosure.status})}"></span>
+    </h2>
+    <div class="buttons">
+        <a class="button is-small is-link is-light"
+           th:href="@{/admin/news(disclosureId=${disclosure.id})}">이 공시의 뉴스</a>
+    </div>
+
+    <div class="box">
+        <table class="table is-fullwidth">
+            <tbody>
+            <tr><th>리그</th>
+                <td><a th:href="@{/admin/leagues/{id}(id=${disclosure.leagueId})}"
+                       th:text="|${disclosure.leagueName} #${disclosure.leagueId}|"></a></td>
+                <th>종목</th><td th:text="${disclosure.stockName}"></td></tr>
+            <tr><th>작성자</th><td th:text="${disclosure.authorName}"></td>
+                <th>거래일</th><td th:text="${disclosure.tradingDay}"></td></tr>
+            <tr><th>작성</th><td th:text="${disclosure.createdAt}"></td><th></th><td></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="box">
+        <h3 class="title is-5" th:text="${disclosure.title}"></h3>
+        <p class="pre" th:text="${disclosure.body}"></p>
+    </div>
+
+    <h2 class="title is-5 mt-5">AI 처리</h2>
+    <div class="box">
+        <p class="pre" th:if="${disclosure.aiSummary != null}" th:text="${disclosure.aiSummary}"></p>
+        <p class="pre has-text-warning-dark" th:if="${disclosure.aiSkipReason != null}"
+           th:text="|생략: ${disclosure.aiSkipReason}|"></p>
+        <p class="has-text-grey"
+           th:if="${disclosure.aiSummary == null and disclosure.aiSkipReason == null}">-</p>
+    </div>
+
+    <h2 class="title is-5 mt-5">이미지 <span class="tag" th:text="${images.size()}"></span></h2>
+    <div th:replace="~{admin/fragments :: images(${images})}"></div>
+</th:block>
+</main>
+</body>
+</html>

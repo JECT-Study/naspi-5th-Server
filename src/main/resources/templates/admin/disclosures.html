@@ -63,34 +63,23 @@
         <thead class="nowrap">
         <tr>
             <th>ID</th><th>리그</th><th>종목</th><th>작성자</th>
-            <th style="min-width: 24rem">제목 / 본문</th><th style="min-width: 16rem">AI 요약 / 생략 사유</th>
-            <th>상태</th><th>거래일</th><th>작성</th><th></th>
+            <th style="min-width: 20rem">제목</th><th>상태</th><th>거래일</th><th>작성</th><th></th>
         </tr>
         </thead>
         <tbody>
         <tr th:each="d : ${page.items}">
-            <td th:text="${d.id}"></td>
+            <td><a th:href="@{/admin/disclosures/{id}(id=${d.id})}" th:text="${d.id}"></a></td>
             <td class="nowrap"><a th:href="@{/admin/leagues/{id}(id=${d.leagueId})}" th:text="|${d.leagueName} #${d.leagueId}|"></a></td>
             <td class="nowrap" th:text="${d.stockName}"></td>
             <td class="nowrap" th:text="${d.authorName}"></td>
-            <td>
-                <details>
-                    <summary class="has-text-weight-semibold" th:text="${d.title}"></summary>
-                    <p class="pre mt-2" th:text="${d.body}"></p>
-                </details>
-            </td>
-            <td>
-                <p class="pre" th:if="${d.aiSummary != null}" th:text="${d.aiSummary}"></p>
-                <p class="pre has-text-warning-dark" th:if="${d.aiSkipReason != null}"
-                   th:text="|생략: ${d.aiSkipReason}|"></p>
-            </td>
+            <td th:text="${d.title}"></td>
             <td><span th:replace="~{admin/fragments :: tag(${d.status})}"></span></td>
             <td class="nowrap" th:text="${d.tradingDay}"></td>
             <td class="nowrap" th:text="${d.createdAt}"></td>
             <td class="nowrap"><a th:href="@{/admin/news(disclosureId=${d.id})}">뉴스 보기</a></td>
         </tr>
         <tr th:if="${page.items.isEmpty()}">
-            <td colspan="10" class="has-text-centered has-text-grey">검색 결과가 없습니다</td>
+            <td colspan="9" class="has-text-centered has-text-grey">검색 결과가 없습니다</td>
         </tr>
         </tbody>
     </table>
