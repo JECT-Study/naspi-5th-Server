@@ -6,6 +6,7 @@ import static kr.ject.naspi.admin.support.Rows.text;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
+import java.util.Optional;
 import kr.ject.naspi.admin.AdminProfiles;
 import kr.ject.naspi.admin.support.AdminPage;
 import kr.ject.naspi.admin.support.NativeSql;
@@ -48,6 +49,15 @@ class AdminContentsQuery {
             left join member am on am.id = ap.member_id
             """;
 
+    private static final String REPORT_SELECT = """
+            select r.id as id, r.reporter_player_id as reporter_player_id,
+                   rp.member_id as reporter_member_id, rm.name as reporter_name,
+                   r.body as body, r.trading_day as trading_day, r.created_at as created_at
+            from report r
+            left join player rp on rp.id = r.reporter_player_id
+            left join member rm on rm.id = rp.member_id
+            """;
+
     private final EntityManager em;
 
     AdminPage<NewsRow> searchNews(NewsSearch search, int page) {
@@ -85,6 +95,27 @@ class AdminContentsQuery {
                         AdminContentsQuery::toDisclosure);
     }
 
+    Optional<NewsRow> findNews(long newsId) {
+        return new NativeSql()
+                .eq("n.id = :newsId", "newsId", newsId)
+                .list(em, NEWS_SELECT, "", AdminContentsQuery::toNews)
+                .stream().findFirst();
+    }
+
+    Optional<DisclosureRow> findDisclosure(long disclosureId) {
+        return new NativeSql()
+                .eq("d.id = :disclosureId", "disclosureId", disclosureId)
+                .list(em, DISCLOSURE_SELECT, "", AdminContentsQuery::toDisclosure)
+                .stream().findFirst();
+    }
+
+    Optional<ReportRow> findReport(long reportId) {
+        return new NativeSql()
+                .eq("r.id = :reportId", "reportId", reportId)
+                .list(em, REPORT_SELECT, "", AdminContentsQuery::toReport)
+                .stream().findFirst();
+    }
+
     private static NewsRow toNews(Tuple row) {
         return new NewsRow(longValue(row, "id"), longValue(row, "league_id"),
                 text(row, "league_name"), text(row, "stock_name"), text(row, "news_type"),
@@ -100,5 +131,11 @@ class AdminContentsQuery {
                 text(row, "title"), text(row, "body"), text(row, "status"),
                 longValue(row, "trading_day"), text(row, "ai_summary"),
                 text(row, "ai_skip_reason"), dateTime(row, "created_at"));
+    }
+
+    private static ReportRow toReport(Tuple row) {
+        return new ReportRow(longValue(row, "id"), longValue(row, "reporter_player_id"),
+                longValue(row, "reporter_member_id"), text(row, "reporter_name"),
+                text(row, "body"), longValue(row, "trading_day"), dateTime(row, "created_at"));
     }
 }

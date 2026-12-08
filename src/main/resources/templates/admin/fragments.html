@@ -18,5 +18,19 @@
     </ul>
 </nav>
 
+<!--/* 첨부 이미지 (서명 URL). 클릭하면 원본을 새 탭에서 연다 */-->
+<div th:fragment="images(images)">
+    <p th:if="${images.isEmpty()}" class="has-text-grey">첨부 이미지가 없습니다</p>
+    <div class="columns is-multiline" th:if="${!images.isEmpty()}">
+        <div class="column is-3" th:each="image : ${images}">
+            <a class="box p-2 is-block" th:href="${image.signedUrl}" target="_blank" rel="noopener">
+                <img th:src="${image.signedUrl}" th:alt="|이미지 #${image.imageId}|"
+                     style="width: 100%; max-height: 16rem; object-fit: contain">
+                <p class="is-size-7 has-text-grey" th:text="|#${image.imageId} · 만료 ${image.expiresAt}|"></p>
+            </a>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>
