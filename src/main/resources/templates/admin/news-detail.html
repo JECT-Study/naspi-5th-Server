@@ -33,6 +33,8 @@
                 </td></tr>
             <tr><th>생성</th><td th:text="${news.createdAt}"></td>
                 <th>게시</th><td th:text="${news.publishedAt}"></td></tr>
+            <tr th:if="${news.status == 'SKIPPED'}"><th>미생성 사유</th>
+                <td colspan="3" class="pre" th:text="${news.skipReason ?: '(기록 없음)'}"></td></tr>
             </tbody>
         </table>
     </div>

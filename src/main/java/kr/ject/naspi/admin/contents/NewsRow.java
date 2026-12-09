@@ -17,9 +17,10 @@ package kr.ject.naspi.admin.contents;
  * @param reportId 원본 제보 ID
  * @param createdAt 생성 일시
  * @param publishedAt 게시 일시
+ * @param skipReason 미생성 사유. 미생성(SKIPPED) 뉴스에만 있다
  */
 public record NewsRow(Long id, Long leagueId, String leagueName, String stockName, String type,
                       String sentiment, String title, String body, String status,
                       Long tradingDay, Long disclosureId, Long reportId, String createdAt,
-                      String publishedAt) {
+                      String publishedAt, String skipReason) {
 }

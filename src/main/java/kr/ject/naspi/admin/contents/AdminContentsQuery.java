@@ -10,6 +10,7 @@ import java.util.Optional;
 import kr.ject.naspi.admin.AdminProfiles;
 import kr.ject.naspi.admin.support.AdminPage;
 import kr.ject.naspi.admin.support.NativeSql;
+import kr.ject.naspi.contents.domain.ReportNewsGenerationResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -30,10 +31,11 @@ class AdminContentsQuery {
                    n.title as title, n.body as body, n.status as status,
                    n.trading_day as trading_day, n.disclosure_id as disclosure_id,
                    n.report_id as report_id, n.created_at as created_at,
-                   n.published_at as published_at
+                   n.published_at as published_at, nd.ai_skip_reason as ai_skip_reason
             from news n
             join league l on l.id = n.league_id
             left join stock s on s.id = n.stock_id
+            left join disclosure nd on nd.id = n.disclosure_id
             """;
 
     private static final String DISCLOSURE_SELECT = """
@@ -117,12 +119,19 @@ class AdminContentsQuery {
     }
 
     private static NewsRow toNews(Tuple row) {
+        String status = text(row, "status");
+        Long reportId = longValue(row, "report_id");
+        String skipReason = null;
+        if ("SKIPPED".equals(status)) {
+            // 제보 뉴스 미생성 사유는 저장하지 않고 고정값이다
+            skipReason = reportId != null ? ReportNewsGenerationResult.Skipped.REASON
+                    : text(row, "ai_skip_reason");
+        }
         return new NewsRow(longValue(row, "id"), longValue(row, "league_id"),
                 text(row, "league_name"), text(row, "stock_name"), text(row, "news_type"),
-                text(row, "sentiment"), text(row, "title"), text(row, "body"),
-                text(row, "status"), longValue(row, "trading_day"),
-                longValue(row, "disclosure_id"), longValue(row, "report_id"),
-                dateTime(row, "created_at"), dateTime(row, "published_at"));
+                text(row, "sentiment"), text(row, "title"), text(row, "body"), status,
+                longValue(row, "trading_day"), longValue(row, "disclosure_id"), reportId,
+                dateTime(row, "created_at"), dateTime(row, "published_at"), skipReason);
     }
 
     private static DisclosureRow toDisclosure(Tuple row) {
