@@ -60,6 +60,14 @@ public class SecurityConfig {
 
     private static final String SWAGGER_ROLE = "SWAGGER";
 
+    /** 브라우저·크롤러가 자동으로 요청하는 경로. 세션을 건드리지 않도록 별도 체인에서 허용한다. */
+    private static final String[] BROWSER_AUTO_REQUEST_PATHS = {
+        "/favicon.ico",
+        "/robots.txt",
+        "/.well-known/**",
+        "/apple-touch-icon*.png",
+    };
+
     /** 로그인하지 않아도 접근할 수 있는 경로. */
     private static final String[] PUBLIC_PATHS = {
         "/oauth2/authorization/**",
@@ -142,6 +150,29 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable);
+        return http.build();
+    }
+
+    /**
+     * 브라우저·크롤러가 자동으로 보내는 요청({@code /favicon.ico}, {@code /robots.txt},
+     * {@code /.well-known/**} 등)을 인증 없이 허용한다.
+     *
+     * <p>세션을 읽거나 만들지 않고 요청 캐시도 쓰지 않아, 이 요청들이 로그인 세션에 영향을 주지 않는다.
+     * 응답할 리소스가 없으면 404로 응답한다.
+     *
+     * @param http 보안 설정 빌더
+     * @return 브라우저 자동 요청 경로 전용 보안 필터 체인
+     */
+    @Bean
+    @Order(3)
+    public SecurityFilterChain browserAutoRequestSecurityFilterChain(HttpSecurity http) {
+        http
+                .securityMatcher(BROWSER_AUTO_REQUEST_PATHS)
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable);
         return http.build();
     }
