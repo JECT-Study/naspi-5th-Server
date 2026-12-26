@@ -1,7 +1,7 @@
 name: push-prod
 
-# main 을 development 로 fast-forward 하면 dev 에서 확인한 이미지를 다시 빌드하지 않고 prod 저장소로 복사하고, manifest 레포의 prod 이미지 태그를 수정한다.
-# 실제 배포는 manifest 레포의 main 도 fast-forward 한 뒤 prod ArgoCD 에서 직접 Sync 한다
+# development 를 main 에 머지하면 dev 에서 확인한 이미지를 다시 빌드하지 않고 prod 저장소로 복사하고, manifest 레포의 prod 이미지 태그를 수정한다.
+# 실제 배포는 manifest 레포도 main 으로 머지한 뒤 prod ArgoCD 에서 직접 Sync 한다
 on:
   push:
     branches: [main]
@@ -36,23 +36,35 @@ jobs:
         with:
           fetch-depth: 0
 
-      # main 은 development/* 를 fast-forward 한 것이어야 한다 (커밋 해시가 같아야 dev 이미지와 짝이 맞음)
-      # squash·rebase·merge commit 으로 머지하면 새 커밋이 생겨 여기서 중단된다
-      - name: Find source branch
+      # main 은 development/* 를 merge commit 으로 머지한 것이어야 한다
+      # 머지 커밋의 두 번째 부모 = dev 이미지를 빌드한 development 커밋. squash·rebase 로 머지하면 여기서 중단된다
+      - name: Find source commit
         run: |
-          BRANCHES=$(git for-each-ref --points-at "$GITHUB_SHA" --format='%(refname:lstrip=3)' 'refs/remotes/origin/development/')
+          SOURCE_SHA=$(git rev-parse --verify --quiet "${GITHUB_SHA}^2" || true)
+          if [ -z "$SOURCE_SHA" ]; then
+            echo "::error::${GITHUB_SHA::7} 은 머지 커밋이 아닙니다. development 는 merge commit 으로만 main 에 머지해야 합니다."
+            exit 1
+          fi
+          BRANCHES=$(git for-each-ref --points-at "$SOURCE_SHA" --format='%(refname:lstrip=3)' 'refs/remotes/origin/development/')
           # 그 사이 development 에 새 커밋이 올라갔으면 이 커밋을 포함하는 브랜치에서 찾는다
           if [ -z "$BRANCHES" ]; then
-            BRANCHES=$(git for-each-ref --contains "$GITHUB_SHA" --format='%(refname:lstrip=3)' 'refs/remotes/origin/development/')
+            BRANCHES=$(git for-each-ref --contains "$SOURCE_SHA" --format='%(refname:lstrip=3)' 'refs/remotes/origin/development/')
           fi
           if [ -z "$BRANCHES" ]; then
-            echo "::error::${GITHUB_SHA::7} 이 development/* 에 없습니다. main 은 development 를 fast-forward 로만 올려야 합니다."
+            echo "::error::머지된 커밋 ${SOURCE_SHA::7} 이 development/* 에 없습니다."
             exit 1
           fi
           if [ "$(wc -l <<< "$BRANCHES")" -ne 1 ]; then
             echo "::error::development 브랜치를 하나로 정하지 못했습니다: $(tr '\n' ' ' <<< "$BRANCHES")"
             exit 1
           fi
+          # main 에만 있는 변경은 dev 이미지에 들어 있지 않으므로 중단
+          if ! git diff --quiet "$SOURCE_SHA" "$GITHUB_SHA"; then
+            git diff --stat "$SOURCE_SHA" "$GITHUB_SHA"
+            echo "::error::main 의 내용이 dev 이미지(${SOURCE_SHA::7})와 다릅니다. main 의 변경을 development 에 먼저 합치세요."
+            exit 1
+          fi
+          echo "SOURCE_SHA=${SOURCE_SHA}" >> "$GITHUB_ENV"
           # manifest 레포에서 태그를 커밋할 브랜치 = 소스 브랜치와 같은 이름 (push-dev.yml 과 동일)
           echo "GITOPS_BRANCH=${BRANCHES}" >> "$GITHUB_ENV"
 
@@ -70,9 +82,9 @@ jobs:
       - name: Resolve image tag
         run: |
           TAGS=$(crane ls "$DEV_REPOSITORY")
-          TAG=$(grep -E -- "-[0-9]{8}-${GITHUB_SHA::7}$" <<< "$TAGS" || true)
+          TAG=$(grep -E -- "-[0-9]{8}-${SOURCE_SHA::7}$" <<< "$TAGS" || true)
           if [ -z "$TAG" ] || [ "$(wc -l <<< "$TAG")" -ne 1 ]; then
-            echo "::error::커밋 ${GITHUB_SHA::7} 의 dev 이미지를 하나로 정하지 못했습니다 (찾은 태그: ${TAG:-없음}). build 가 끝났는지 확인하고 다시 실행하세요."
+            echo "::error::커밋 ${SOURCE_SHA::7} 의 dev 이미지를 하나로 정하지 못했습니다 (찾은 태그: ${TAG:-없음}). build 가 끝났는지 확인하고 다시 실행하세요."
             exit 1
           fi
           echo "TAG=${TAG}" >> "$GITHUB_ENV"
@@ -137,7 +149,7 @@ jobs:
               exit 0
             fi
             git commit -m "naspi: deploy ${TAG} to prod" \
-                       -m "source: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+                       -m "source: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${SOURCE_SHA}"
 
             if git push origin "HEAD:${GITOPS_BRANCH}"; then
               echo "::notice::${GITOPS_REPO}@${GITOPS_BRANCH} ${GITOPS_PROD_PATH} image tag -> ${TAG}"
