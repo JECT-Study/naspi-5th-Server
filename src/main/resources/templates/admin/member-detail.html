@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('회원 상세', 'members', ~{::main})}">
+<body>
+<main>
+<div th:if="${member == null}" class="notification is-warning">
+    회원 <b th:text="${memberId}"></b>을(를) 찾을 수 없습니다 (탈퇴했거나 없는 회원).
+</div>
+
+<th:block th:if="${member != null}">
+    <h2 class="subtitle is-5 mb-3">
+        <span th:text="${member.name}"></span>
+        <span class="has-text-grey is-size-5" th:text="|#${member.id}|"></span>
+    </h2>
+    <p class="subtitle is-6" th:text="|가입 ${member.joinedAt}|"></p>
+</th:block>
+
+<h2 class="title is-5 mt-5">참여 리그 <span class="tag" th:text="${leagues.size()}"></span></h2>
+<div class="table-container box p-0">
+    <table class="table is-narrow is-striped is-hoverable is-fullwidth">
+        <thead class="nowrap">
+        <tr><th>리그 ID</th><th>이름</th><th>상태</th><th>플레이어 ID</th><th>상장</th><th>입장</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="l : ${leagues}">
+            <td><a th:href="@{/admin/leagues/{id}(id=${l.leagueId})}" th:text="${l.leagueId}"></a></td>
+            <td><a th:href="@{/admin/leagues/{id}(id=${l.leagueId})}" th:text="${l.leagueName}"></a></td>
+            <td><span th:replace="~{admin/fragments :: tag(${l.leagueStatus})}"></span></td>
+            <td th:text="${l.playerId}"></td>
+            <td th:text="${l.listed} ? '완료' : '대기'"></td>
+            <td class="nowrap" th:text="${l.joinedAt}"></td>
+        </tr>
+        <tr th:if="${leagues.isEmpty()}">
+            <td colspan="6" class="has-text-centered has-text-grey">참여한 리그가 없습니다</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('회원', 'members', ~{::main})}">
+<body>
+<main>
+<p class="subtitle is-6 has-text-grey">이름 외의 개인정보는 표시하지 않습니다.</p>
+
+<form class="box" method="get" th:action="@{/admin/members}">
+    <div class="columns is-multiline">
+        <div class="column is-2 field">
+            <label class="label is-small">회원 ID</label>
+            <input class="input is-small" type="number" name="memberId" th:value="${search.memberId}">
+        </div>
+        <div class="column is-3 field">
+            <label class="label is-small">이름</label>
+            <input class="input is-small" type="text" name="name" th:value="${search.name}">
+        </div>
+        <div class="column is-3 field">
+            <label class="label is-small">가입일</label>
+            <div class="field has-addons">
+                <input class="input is-small" type="date" name="joinedFrom" th:value="${search.joinedFrom}">
+                <input class="input is-small" type="date" name="joinedTo" th:value="${search.joinedTo}">
+            </div>
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">참여 리그 ID</label>
+            <input class="input is-small" type="number" name="leagueId" th:value="${search.leagueId}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">참여 리그 상태</label>
+            <div class="select is-small is-fullwidth">
+                <select name="leagueStatus">
+                    <option value="">전체</option>
+                    <option th:each="s : ${leagueStatuses}" th:value="${s}" th:text="${s}"
+                            th:selected="${search.leagueStatus == s}"></option>
+                </select>
+            </div>
+        </div>
+    </div>
+    <div class="buttons">
+        <button class="button is-small is-link" type="submit">검색</button>
+        <a class="button is-small is-light" th:href="@{/admin/members}">초기화</a>
+    </div>
+</form>
+
+<div class="table-container box p-0">
+    <table class="table is-narrow is-striped is-hoverable is-fullwidth">
+        <thead class="nowrap">
+        <tr><th>ID</th><th>이름</th><th>가입</th><th>참여 리그 수</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${page.items}">
+            <td><a th:href="@{/admin/members/{id}(id=${m.id})}" th:text="${m.id}"></a></td>
+            <td><a th:href="@{/admin/members/{id}(id=${m.id})}" th:text="${m.name}"></a></td>
+            <td class="nowrap" th:text="${m.joinedAt}"></td>
+            <td th:text="${m.leagueCount}"></td>
+        </tr>
+        <tr th:if="${page.items.isEmpty()}">
+            <td colspan="4" class="has-text-centered has-text-grey">검색 결과가 없습니다</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+<nav th:replace="~{admin/fragments :: pager(${page})}"></nav>
+</main>
+</body>
+</html>

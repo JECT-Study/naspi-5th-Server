@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('뉴스 상세', 'news', ~{::main})}">
+<body>
+<main>
+<div th:if="${news == null}" class="notification is-warning">
+    뉴스 <b th:text="${newsId}"></b>을(를) 찾을 수 없습니다.
+</div>
+
+<th:block th:if="${news != null}">
+    <h2 class="subtitle is-5 mb-3">
+        <span>뉴스</span>
+        <span class="has-text-grey is-size-5" th:text="|#${news.id}|"></span>
+        <span th:replace="~{admin/fragments :: tag(${news.type})}"></span>
+        <span th:replace="~{admin/fragments :: tag(${news.sentiment})}"></span>
+        <span th:replace="~{admin/fragments :: tag(${news.status})}"></span>
+    </h2>
+
+    <div class="box">
+        <table class="table is-fullwidth">
+            <tbody>
+            <tr><th>리그</th>
+                <td><a th:href="@{/admin/leagues/{id}(id=${news.leagueId})}"
+                       th:text="|${news.leagueName} #${news.leagueId}|"></a></td>
+                <th>종목</th><td th:text="${news.stockName}"></td></tr>
+            <tr><th>거래일</th><td th:text="${news.tradingDay}"></td>
+                <th>원본</th>
+                <td>
+                    <a th:if="${news.disclosureId != null}"
+                       th:href="@{/admin/disclosures/{id}(id=${news.disclosureId})}"
+                       th:text="|공시 #${news.disclosureId}|"></a>
+                    <span th:if="${news.reportId != null}" th:text="|제보 #${news.reportId}|"></span>
+                </td></tr>
+            <tr><th>생성</th><td th:text="${news.createdAt}"></td>
+                <th>게시</th><td th:text="${news.publishedAt}"></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="box">
+        <h3 class="title is-5" th:text="${news.title ?: '(제목 없음)'}"></h3>
+        <p class="pre" th:text="${news.body}"></p>
+    </div>
+
+    <th:block th:if="${news.reportId != null}">
+        <h2 class="title is-5 mt-5">제보 내용</h2>
+        <div class="notification is-warning" th:if="${report == null}">
+            제보 <b th:text="${news.reportId}"></b>을(를) 찾을 수 없습니다.
+        </div>
+        <div class="box" th:if="${report != null}">
+            <table class="table is-fullwidth">
+                <tbody>
+                <tr><th>제보자</th>
+                    <td>
+                        <a th:if="${report.reporterMemberId != null}"
+                           th:href="@{/admin/members/{id}(id=${report.reporterMemberId})}"
+                           th:text="|${report.reporterName} (#${report.reporterMemberId})|"></a>
+                        <span th:if="${report.reporterMemberId == null}" class="has-text-grey"
+                              th:text="|탈퇴 (플레이어 #${report.reporterPlayerId})|"></span>
+                    </td>
+                    <th>거래일</th><td th:text="${report.tradingDay}"></td>
+                    <th>제보</th><td th:text="${report.createdAt}"></td></tr>
+                </tbody>
+            </table>
+            <p class="pre" th:text="${report.body}"></p>
+        </div>
+    </th:block>
+
+    <h2 class="title is-5 mt-5">
+        <span th:text="${news.reportId != null} ? '제보 이미지' : '공시 이미지'"></span>
+        <span class="tag" th:text="${images.size()}"></span>
+    </h2>
+    <div th:replace="~{admin/fragments :: images(${images})}"></div>
+</th:block>
+</main>
+</body>
+</html>

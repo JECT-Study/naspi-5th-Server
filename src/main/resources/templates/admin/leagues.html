@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('리그', 'leagues', ~{::main})}">
+<body>
+<main>
+
+<form class="box" method="get" th:action="@{/admin/leagues}">
+    <div class="columns is-multiline">
+        <div class="column is-2 field">
+            <label class="label is-small">리그 ID</label>
+            <input class="input is-small" type="number" name="leagueId" th:value="${search.leagueId}">
+        </div>
+        <div class="column is-3 field">
+            <label class="label is-small">리그 이름</label>
+            <input class="input is-small" type="text" name="name" th:value="${search.name}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">초대 코드</label>
+            <input class="input is-small" type="text" name="inviteCode" th:value="${search.inviteCode}">
+        </div>
+        <div class="column is-3 field">
+            <label class="label is-small">참여자·대기자 이름</label>
+            <input class="input is-small" type="text" name="memberName" th:value="${search.memberName}">
+        </div>
+        <div class="column is-2 field">
+            <label class="label is-small">정렬</label>
+            <div class="select is-small is-fullwidth">
+                <select name="sort">
+                    <option th:each="s : ${sorts}" th:value="${s}" th:text="${s.label}"
+                            th:selected="${search.sort == s}"></option>
+                </select>
+            </div>
+        </div>
+        <div class="column is-12 field">
+            <label class="label is-small">상태</label>
+            <div class="checkboxes">
+                <label class="checkbox mr-4" th:each="s : ${statuses}">
+                    <input type="checkbox" name="statuses" th:value="${s}"
+                           th:checked="${search.hasStatus(s)}">
+                    <span th:replace="~{admin/fragments :: tag(${s})}"></span>
+                </label>
+            </div>
+        </div>
+        <div class="column is-4 field">
+            <label class="label is-small">생성일</label>
+            <div class="field has-addons">
+                <input class="input is-small" type="date" name="createdFrom" th:value="${search.createdFrom}">
+                <input class="input is-small" type="date" name="createdTo" th:value="${search.createdTo}">
+            </div>
+        </div>
+        <div class="column is-4 field">
+            <label class="label is-small">시작일</label>
+            <div class="field has-addons">
+                <input class="input is-small" type="date" name="startedFrom" th:value="${search.startedFrom}">
+                <input class="input is-small" type="date" name="startedTo" th:value="${search.startedTo}">
+            </div>
+        </div>
+        <div class="column is-4 field">
+            <label class="label is-small">종료 예정일</label>
+            <div class="field has-addons">
+                <input class="input is-small" type="date" name="endsFrom" th:value="${search.endsFrom}">
+                <input class="input is-small" type="date" name="endsTo" th:value="${search.endsTo}">
+            </div>
+        </div>
+    </div>
+    <div class="buttons">
+        <button class="button is-small is-link" type="submit">검색</button>
+        <a class="button is-small is-light" th:href="@{/admin/leagues}">초기화</a>
+    </div>
+</form>
+
+<div class="table-container box p-0">
+    <table class="table is-narrow is-striped is-hoverable is-fullwidth">
+        <thead class="nowrap">
+        <tr>
+            <th>ID</th><th>이름</th><th>상태</th><th>초대 코드</th><th>방장</th>
+            <th>참여자</th><th>대기자</th><th>생성</th><th>시작</th><th>종료 예정</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="l : ${page.items}">
+            <td><a th:href="@{/admin/leagues/{id}(id=${l.id})}" th:text="${l.id}"></a></td>
+            <td><a th:href="@{/admin/leagues/{id}(id=${l.id})}" th:text="${l.name}"></a></td>
+            <td><span th:replace="~{admin/fragments :: tag(${l.status})}"></span></td>
+            <td class="is-family-monospace" th:text="${l.inviteCode}"></td>
+            <td th:text="${l.hostName}"></td>
+            <td th:text="${l.listedCount}"></td>
+            <td th:text="${l.waitingCount}"></td>
+            <td class="nowrap" th:text="${l.createdAt}"></td>
+            <td class="nowrap" th:text="${l.startedAt}"></td>
+            <td class="nowrap" th:text="${l.endsAt}"></td>
+        </tr>
+        <tr th:if="${page.items.isEmpty()}">
+            <td colspan="10" class="has-text-centered has-text-grey">검색 결과가 없습니다</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+<nav th:replace="~{admin/fragments :: pager(${page})}"></nav>
+</main>
+</body>
+</html>

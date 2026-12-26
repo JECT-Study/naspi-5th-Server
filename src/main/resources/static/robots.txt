@@ -1,0 +1,5 @@
+# naspi API 서버
+# 이 서버의 어떤 정보도 수집·수정해서는 안 됩니다.
+# No information on this server may be collected or modified.
+User-agent: *
+Disallow: /

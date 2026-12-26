@@ -1,3 +1,249 @@
 spring:
   application:
     name: naspi
+  # 프로필: local(로컬 개발), development / production(k8s, JAVA_ARGS 의 spring.profiles.active 로 지정).
+  # 프로필을 지정하지 않으면 production 으로 동작한다. 로컬 실행 시 local 을 지정한다.
+  profiles:
+    default: production
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${DB_URL:jdbc:postgresql://naspi-db-svc:5432/naspi}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    # OSIV 를 끈다. 영속성 컨텍스트와 DB 커넥션은 트랜잭션(application 계층) 안에서만 유지하고,
+    # 응답에 필요한 데이터는 트랜잭션 안에서 DTO 로 변환해 내보낸다 (트랜잭션 밖 지연 로딩 시 LazyInitializationException).
+    open-in-view: false
+  # 로그인 세션 저장소. 접속 정보는 환경 변수로 주입한다 (k8s: manifest 의 naspi-cm-common).
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+  # 파일 업로드 상한. 이미지 정책 상한(1장 50MB, 공시당 4장)은 서비스에서 검사하고 결과 코드로 응답하므로,
+  # 여기는 그보다 넉넉하게 둔다. Gateway 요청 크기 제한도 max-request-size 이상이어야 한다.
+  servlet:
+    multipart:
+      max-file-size: 60MB
+      max-request-size: 220MB
+  session:
+    # 로그인 전 세션(카카오 인증 진행 중, 가입 대기)의 유지 시간.
+    # 로그인을 마치면 naspi.auth.login-session-timeout 으로 늘린다.
+    timeout: 10m
+    data:
+      redis:
+        namespace: naspi:session
+  security:
+    # 카카오 로그인. 키는 임시 값이므로 카카오 개발자 콘솔에서 발급받은 값을 환경 변수로 주입한다.
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-name: kakao
+            client-id: ${KAKAO_CLIENT_ID}
+            client-secret: ${KAKAO_CLIENT_SECRET}
+            client-authentication-method: client_secret_post
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            # 닉네임만 받는다. 이메일은 수집하지 않는다 (정책 v1 §1).
+            scope: profile_nickname
+        # 카카오는 Spring Security에 기본 등록된 제공자가 아니므로 엔드포인트를 직접 지정한다.
+        provider:
+          kakao:
+            authorization-uri: https://kauth.kakao.com/oauth/authorize
+            token-uri: https://kauth.kakao.com/oauth/token
+            user-info-uri: https://kapi.kakao.com/v2/user/me
+            user-name-attribute: id
+
+server:
+  # TLS 는 Gateway 에서 끝나므로 X-Forwarded-* 헤더로 원래 주소(prod https://api.naspi.my, dev https://dev.api.naspi.my)를 복원한다.
+  # 없으면 카카오 redirect_uri 가 http:// 로 만들어져 카카오 콘솔 등록값과 어긋난다 (KOE006).
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        # 브라우저를 닫아도 로그인이 유지되도록 쿠키를 로그인 유지 기간만큼 둔다.
+        # 요청마다 다시 내려보내므로 마지막 요청 기준으로 연장된다 (SessionCookieRefreshFilter).
+        max-age: 7d
+        http-only: true
+        # 프론트(naspi.my)와 API(api.naspi.my)는 같은 사이트이므로 same-site 는 기본값(Lax)을 쓴다.
+        secure: true
+
+naspi:
+  auth:
+    # 로그인 유지 기간. 마지막 요청으로부터 이 기간 동안 요청이 없으면 로그아웃된다.
+    login-session-timeout: 7d
+    # 카카오 로그인 후 이동할 프론트 경로. 출처는 로그인을 시작한 프론트 출처(Referer)를 따른다 (LoginRedirect).
+    # 허용 출처(naspi.cors.allowed-origins)가 아니거나 알 수 없으면(직접 접속 등) 허용 출처의 첫 번째로 이동한다.
+    redirect:
+      # 기존 회원 로그인 완료
+      login-success-path: /
+      # 카카오 이름에 한글이 없는 신규 회원. 이름 입력 후 POST /api/members/signup 호출
+      name-input-path: /signup
+      # 카카오 인증 실패 또는 사용자 취소
+      login-failure-path: /login-failure
+  cors:
+    # API 호출과 로그인 후 이동을 허용할 프론트 출처. 여러 개면 쉼표로 구분하고, 첫 번째가 로그인 후 기본 이동 출처다.
+    # 프로필별 값은 아래 development / local 프로필에 있다. 환경 변수가 있으면 그 값을 쓴다.
+    allowed-origins: ${NASPI_CORS_ALLOWED_ORIGINS:https://www.naspi.my,https://naspi.my}
+  # 이미지 저장소 (contents 모듈). storage: gcs(기본) | local
+  # gcs 인증은 ADC 를 쓴다 (GKE: Workload Identity, 키 파일 없음). 버킷은 비공개로 두고 서명 URL 로만 내려받는다.
+  image:
+    storage: gcs
+    # 서명 URL 유효 시간. 만료 전에는 여러 번 쓸 수 있다
+    signed-url-expiration: ${NASPI_IMAGE_SIGNED_URL_EXPIRATION:5m}
+    gcs:
+      project-id: ${GCS_PROJECT_ID:naspi-511311}
+      bucket: ${GCS_BUCKET:naspi-image-storage}
+  # Swagger UI·API 문서 접속 계정 (HTTP Basic). k8s: ID는 naspi-cm-common, 비밀번호는 naspi-secret-common
+  # 로컬도 SWAGGER_PASSWORD 환경 변수를 직접 주입한다 (IDE 실행 설정 등).
+  # 기본값을 빈 값으로 둬야 변수가 없을 때 시작에 실패한다. 기본값이 없으면 "${SWAGGER_PASSWORD}" 문자열이 비밀번호가 된다.
+  swagger:
+    username: ${SWAGGER_USERNAME:nspusr}
+    password: ${SWAGGER_PASSWORD:}
+  # 모킹 로그인(E2E 테스트 전용) 키. dev 만 k8s Secret(naspi-mock-login)으로 주입한다. 비어 있으면 모든 요청을 거절한다.
+  # 운영은 MockLoginController 가 등록되지 않으므로(@Profile) 값이 있어도 쓰이지 않는다. 운영에는 넣지 않는다.
+  mock-login:
+    key: ${MOCK_LOGIN_KEY:}
+  # 실시간 메시지 (STOMP over WebSocket, 엔드포인트 /ws). WebSocketProperties 참고
+  websocket:
+    # 서버·클라이언트 heartbeat 간격
+    heartbeat: 10s
+    # 주기 발행 스레드 수. 동시에 실행될 수 있는 주기 토픽 수 이상으로 둔다
+    scheduler-pool-size: 2
+    # 주기 발행 토픽별 간격. 여기에 없는 토픽은 주기 발행하지 않는다 (이벤트 발행만 사용)
+    # 예) topics.ranking.interval: 10s
+    topics:
+      # 캔들 차트 (CandleChartTopic). 체결 때 발행하고, 체결이 없어도 봉 구간이 넘어가면 새 봉을 보내도록 주기 발행한다
+      candles:
+        interval: 1m
+  # 카카오 어드민 키 API (KakaoAdminProperties). 회원 탈퇴 시 카카오 연결 끊기에 쓴다. 타임아웃은 기본값을 쓴다
+  # 카카오 개발자 콘솔의 어드민 키 > 호출 허용 IP 에 서버 출구 IP 를 등록해야 한다 (미등록 시 -401)
+  kakao:
+    # k8s: naspi-secret-common 의 KAKAO_ADMIN_KEY. 없으면 연결 끊기를 건너뛴다
+    admin-key: ${KAKAO_ADMIN_KEY:}
+  # AI 공시브리핑 생성 (OpenRouterProperties). 타임아웃·재시도 간격은 기본값을 쓴다
+  ai:
+    openrouter:
+      # TODO: k8s manifest 의 naspi-secret-common 에 OPENROUTER_API_KEY 추가. 없으면 호출이 401 로 실패한다
+      api-key: ${OPENROUTER_API_KEY:}
+      # 이미지 입력과 structured outputs(json_schema) 를 모두 지원하는 모델이어야 한다
+      model: ${OPENROUTER_MODEL:google/gemini-3.5-flash-lite}
+
+logging:
+  structured:
+    format:
+      console: logstash
+
+# 관측성 (actuator, 메트릭, 트레이스)
+management:
+  server:
+    # actuator 는 Gateway 로 공개된 8080 이 아닌 별도 포트로만 노출한다 (Alloy 가 scrape).
+    port: 9090
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+        # k8s probe 가 실제 서비스 포트를 확인하도록 메인 포트(8080)에 /livez, /readyz 를 추가로 연다.
+        add-additional-paths: true
+      group:
+        # DB·Redis 에 연결할 수 없으면 트래픽을 받지 않는다.
+        readiness:
+          include: readinessState,db,redis
+  metrics:
+    tags:
+      application: naspi-server
+  tracing:
+    sampling:
+      # 트레이스 수집 비율 (0.0 ~ 1.0). 트래픽이 늘면 환경 변수로 낮춘다.
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # 트레이스를 보낼 OTLP(HTTP) 수신 주소. 클러스터 안의 Alloy 가 받아 Tempo 로 넘긴다.
+          endpoint: ${OTLP_TRACING_ENDPOINT:http://alloy.monitoring.svc:4318/v1/traces}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  # 로컬은 H2 인메모리 DB 를 쓴다. 테이블은 엔티티 기준으로 자동 생성되고 앱을 끄면 데이터가 사라진다.
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:naspi;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+  # H2 콘솔: http://localhost:8080/h2-console (JDBC URL 은 위 datasource.url, 사용자 sa, 비밀번호 없음)
+  h2:
+    console:
+      enabled: true
+  # 로컬 이미지 저장소(naspi.image.local.dir)를 /local-images/** 로 내려준다
+  web:
+    resources:
+      static-locations: file:./build/local-images/
+  mvc:
+    static-path-pattern: /local-images/**
+  # 로컬 Redis (docker run -d --name naspi-redis -p 6379:6379 redis:7)
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+naspi:
+  cors:
+    # 로컬 프론트 (Vite 기본 포트 5173)
+    allowed-origins: http://localhost:5173
+  # 로컬 서버 전용 값
+  mock-login:
+    key: local
+  # 로컬은 GCP 인증 없이 파일 시스템에 저장하고 /local-images/** 로 내려준다 (spring.web.resources 위 설정).
+  # 실제 GCS 로 확인하려면 storage 를 gcs 로 바꾸고 서비스 계정 impersonation 으로 ADC 로그인한다
+  # (gcloud auth application-default login --impersonate-service-account=naspi-gcs-sa@naspi-511311.iam.gserviceaccount.com).
+  # 일반 사용자 ADC 로는 서명 URL 을 만들 수 없다.
+  image:
+    storage: local
+    local:
+      dir: ./build/local-images
+      base-url: http://localhost:8080/local-images
+
+server:
+  servlet:
+    session:
+      cookie:
+        # 로컬은 http 이므로 secure 쿠키를 끈다 (Safari 는 localhost 에서도 secure 쿠키를 받지 않는다).
+        secure: false
+
+management:
+  tracing:
+    export:
+      otlp:
+        # 로컬에는 Alloy 가 없으므로 트레이스를 보내지 않는다 (연결 실패 로그 방지). traceId 는 계속 생성되어 로그에 남는다.
+        enabled: false
+
+---
+# k8s 배포 환경(JAVA_ARGS 의 spring.profiles.active)에서만 콘솔 로그를 Logstash JSON 형식으로 출력
+# 로컬(프로필 없음)은 기존 텍스트 형식 유지
+spring:
+  config:
+    activate:
+      on-profile: development
+  # 개발 서버에서 기동 시 엔티티 기준으로 테이블·컬럼을 추가한다.
+  # DB 마이그레이션 도구가 정해지기 전까지의 임시 설정이다. update 는 추가만 하며 컬럼 삭제·타입 변경·
+  # 기존 CHECK 제약(enum 값 목록 등) 변경은 하지 않으므로, 그런 변경은 배포 전에 SQL 로 직접 반영한다.
+  # 운영(production)은 스키마를 자동 변경하지 않는다 (기본값 none). 로컬·테스트는 기본값(create-drop).
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+# dev 서버(dev.api.naspi.my)는 배포된 dev 프론트(dev.naspi.my)만 받는다.
+# 운영 프론트(www.naspi.my, naspi.my)는 production(기본값)에서만 허용한다.
+# 환경 변수(k8s: naspi-cm-common)가 있으면 그 값을 쓴다.
+naspi:
+  cors:
+    allowed-origins: ${NASPI_CORS_ALLOWED_ORIGINS:https://dev.naspi.my}
+

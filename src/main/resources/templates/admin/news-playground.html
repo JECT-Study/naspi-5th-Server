@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('뉴스 생성 테스트', 'playground', ~{::main})}">
+<body>
+<main>
+<p class="subtitle is-6 has-text-grey">
+    서비스와 같은 생성기(프롬프트·모델·검증)를 호출합니다. DB에는 저장하지 않으며, 호출마다 토큰이 소모됩니다.
+</p>
+
+<div class="tabs is-boxed">
+    <ul>
+        <li th:classappend="${type.name() == 'DISCLOSURE'} ? 'is-active'">
+            <a th:href="@{/admin/news-playground(type='DISCLOSURE')}">공시 기반</a>
+        </li>
+        <li th:classappend="${type.name() == 'REPORT'} ? 'is-active'">
+            <a th:href="@{/admin/news-playground(type='REPORT')}">제보</a>
+        </li>
+    </ul>
+</div>
+
+<form th:if="${type.name() == 'DISCLOSURE'}" class="box" method="post"
+      th:action="@{/admin/news-playground/disclosure}" enctype="multipart/form-data">
+    <div class="columns">
+        <div class="column is-4 field">
+            <label class="label">종목 이름</label>
+            <input class="input" type="text" name="stockName" th:value="${disclosure.stockName}" required>
+        </div>
+        <div class="column is-8 field">
+            <label class="label">공시 제목</label>
+            <input class="input" type="text" name="title" th:value="${disclosure.title}" required>
+        </div>
+    </div>
+    <div class="field">
+        <label class="label">공시 본문</label>
+        <textarea class="textarea" name="body" rows="6" th:text="${disclosure.body}" required></textarea>
+    </div>
+    <div class="field">
+        <label class="label">과거 공시 요약 <span class="has-text-grey is-size-7">(선택, 한 줄에 하나)</span></label>
+        <textarea class="textarea" name="pastSummaries" rows="3" th:text="${disclosure.pastSummaries}"></textarea>
+    </div>
+    <div class="columns">
+        <div class="column field">
+            <label class="label">이미지 파일 <span class="has-text-grey is-size-7">(선택, 여러 장 가능)</span></label>
+            <input class="input" type="file" name="images" accept="image/*" multiple>
+        </div>
+        <div class="column field">
+            <label class="label">공개 이미지 URL <span class="has-text-grey is-size-7">(선택, 한 줄에 하나)</span></label>
+            <textarea class="textarea" name="imageUrls" rows="2" th:text="${disclosure.imageUrls}"></textarea>
+        </div>
+    </div>
+    <p class="help mb-3">파일과 URL을 합쳐 최대 <span th:text="${maxImages}">4</span>장. 파일은 다시 생성할 때 새로 선택해야 합니다.</p>
+    <div class="field is-grouped">
+        <div class="control">
+            <label class="label">반복 횟수</label>
+            <input class="input" type="number" name="repeat" min="1" th:max="${maxRepeat}"
+                   th:value="${disclosure.repeat}">
+        </div>
+        <div class="control is-align-self-flex-end">
+            <button class="button is-link" type="submit">생성</button>
+        </div>
+    </div>
+</form>
+
+<form th:if="${type.name() == 'REPORT'}" class="box" method="post"
+      th:action="@{/admin/news-playground/report}" enctype="multipart/form-data">
+    <div class="columns">
+        <div class="column field">
+            <label class="label">종목 이름</label>
+            <input class="input" type="text" name="stockName" th:value="${report.stockName}" required>
+        </div>
+        <div class="column field">
+            <label class="label">제보자 이름</label>
+            <input class="input" type="text" name="reporterName" th:value="${report.reporterName}" required>
+        </div>
+    </div>
+    <div class="field">
+        <label class="label">제보 본문</label>
+        <textarea class="textarea" name="body" rows="6" th:text="${report.body}" required></textarea>
+    </div>
+    <div class="columns">
+        <div class="column field">
+            <label class="label">이미지 파일 <span class="has-text-grey is-size-7">(선택, 여러 장 가능)</span></label>
+            <input class="input" type="file" name="images" accept="image/*" multiple>
+        </div>
+        <div class="column field">
+            <label class="label">공개 이미지 URL <span class="has-text-grey is-size-7">(선택, 한 줄에 하나)</span></label>
+            <textarea class="textarea" name="imageUrls" rows="2" th:text="${report.imageUrls}"></textarea>
+        </div>
+    </div>
+    <p class="help mb-3">파일과 URL을 합쳐 최대 <span th:text="${maxImages}">4</span>장. 파일은 다시 생성할 때 새로 선택해야 합니다.</p>
+    <div class="field is-grouped">
+        <div class="control">
+            <label class="label">반복 횟수</label>
+            <input class="input" type="number" name="repeat" min="1" th:max="${maxRepeat}"
+                   th:value="${report.repeat}">
+        </div>
+        <div class="control is-align-self-flex-end">
+            <button class="button is-link" type="submit">생성</button>
+        </div>
+    </div>
+</form>
+
+<th:block th:if="${trials != null}">
+    <h2 class="title is-5 mt-5">
+        결과 <span class="tag is-info is-light" th:text="|평균 ${averageMillis} ms|"></span>
+        <span class="tag is-light" th:text="|이미지 ${imageCount}장|"></span>
+    </h2>
+    <div class="box" th:each="t : ${trials}">
+        <div class="level mb-2">
+            <div class="level-left">
+                <span class="level-item has-text-weight-bold" th:text="|${t.round}회차|"></span>
+                <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.outcome})}"></span></span>
+                <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.sentiment})}"></span></span>
+            </div>
+            <div class="level-right">
+                <span class="level-item tag is-light" th:text="|${t.elapsedMillis} ms|"></span>
+            </div>
+        </div>
+        <th:block th:if="${t.title != null}">
+            <p class="is-size-5 has-text-weight-semibold">
+                <span th:text="${t.title}"></span>
+                <span class="tag is-light" th:text="|${t.titleLength()}자|"></span>
+            </p>
+            <p class="mt-1"><span class="pre" th:text="${t.body}"></span>
+                <span class="tag is-light" th:text="|${t.bodyLength()}자|"></span></p>
+        </th:block>
+        <p class="pre mt-2 has-text-grey-dark" th:if="${t.summary != null}" th:text="|요약: ${t.summary}|"></p>
+        <p class="pre mt-2 has-text-danger" th:if="${t.reason != null}" th:text="${t.reason}"></p>
+    </div>
+</th:block>
+</main>
+</body>
+</html>
