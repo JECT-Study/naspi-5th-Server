@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
 class ReportNewsGenerationResultTest {
 
     private static final ReportNewsSource SOURCE =
-            new ReportNewsSource("김철수", "이영희", "본문", null);
+            new ReportNewsSource("김철수", "이영희", "본문", null, false);
     private static final String BODY = "점심 장소를 바꿨다. 제보자 이영희";
 
     private static Generated of(String title, String body) {
-        return Generated.of(SOURCE, title, body, NewsSentiment.POSITIVE);
+        return Generated.of(SOURCE, title, body, NewsSentiment.POSITIVE, 80);
     }
 
     @Test
@@ -55,9 +55,9 @@ class ReportNewsGenerationResultTest {
     @Test
     @DisplayName("종목 이름에 쉼표가 있어도 제목은 종목 이름 + 쉼표 + 공백으로 시작하면 통과한다")
     void stockNameWithComma() {
-        ReportNewsSource source = new ReportNewsSource("a,b", "이영희", "본문", null);
+        ReportNewsSource source = new ReportNewsSource("a,b", "이영희", "본문", null, false);
 
-        assertThatCode(() -> Generated.of(source, "a,b, 내용", BODY, NewsSentiment.NEGATIVE))
+        assertThatCode(() -> Generated.of(source, "a,b, 내용", BODY, NewsSentiment.NEGATIVE, 80))
                 .doesNotThrowAnyException();
     }
 
@@ -88,8 +88,24 @@ class ReportNewsGenerationResultTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> of("김철수, 제목", null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> Generated.of(SOURCE, "김철수, 제목", BODY, null))
+        assertThatThrownBy(() -> Generated.of(SOURCE, "김철수, 제목", BODY, null, 80))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("호재·악재 강도는 0~100%이고, 없거나 범위를 벗어나면 생성 결과로 인정하지 않는다")
+    void sentimentPercentRange() {
+        for (int percent : new int[] {0, 100}) {
+            assertThatCode(() -> withPercent(percent)).doesNotThrowAnyException();
+        }
+        for (Integer percent : new Integer[] {null, -1, 101}) {
+            assertThatThrownBy(() -> withPercent(percent))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    private static Generated withPercent(Integer percent) {
+        return Generated.of(SOURCE, "김철수, 제목", BODY, NewsSentiment.NEGATIVE, percent);
     }
 
     @Test

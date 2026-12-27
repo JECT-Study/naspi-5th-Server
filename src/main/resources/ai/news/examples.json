@@ -4,7 +4,8 @@
       "stockName": "길동전자",
       "title": "오늘 헬스장 등록함",
       "body": "3개월권 끊었다. 이번엔 진짜 간다",
-      "pastSummaries": []
+      "pastSummaries": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -12,6 +13,7 @@
       "title": "길동전자, 헬스장 3개월권 전격 체결…체질 대수술",
       "body": "길동전자가 헬스장 3개월권 장기 계약을 전격 체결하며 초유의 체질 대수술에 돌입했다. \"이번엔 진짜\"라는 선언에 투자자들의 기대감이 폭발했다.",
       "sentiment": "POSITIVE",
+      "sentimentPercent": 65,
       "summary": "헬스장 3개월권 등록. 이번에는 꾸준히 다니겠다고 선언."
     }
   },
@@ -23,7 +25,8 @@
       "pastSummaries": [
         "헬스장 3개월권 등록. 이번에는 꾸준히 다니겠다고 선언.",
         "주 3회 운동을 목표로 발표."
-      ]
+      ],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -31,6 +34,7 @@
       "title": "길동전자, 운동 목표 좌초 위기…우천 속 치킨 투항",
       "body": "주 3회 운동을 공언한 수빈전자가 우천을 이유로 운동을 전면 중단하고 치킨을 택했다. 헬스장 장기 계약 직후 터진 충격적 이탈에 주주들의 원성이 빗발쳤다.",
       "sentiment": "NEGATIVE",
+      "sentimentPercent": 55,
       "summary": "비가 와서 운동을 쉬고 집에서 치킨을 먹음."
     }
   },
@@ -41,7 +45,8 @@
       "body": "ㅋㅋㅋㅋㅋㅋ",
       "pastSummaries": [
         "헬스장 3개월권 등록. 이번에는 꾸준히 다니겠다고 선언."
-      ]
+      ],
+      "forced": false
     },
     "output": {
       "publishable": false,
@@ -49,6 +54,7 @@
       "title": "",
       "body": "",
       "sentiment": "POSITIVE",
+      "sentimentPercent": 0,
       "summary": ""
     }
   }

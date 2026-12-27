@@ -13,21 +13,24 @@ import kr.ject.naspi.contents.domain.ReportNewsGenerationResult;
  * @param title 제목
  * @param body 본문
  * @param sentiment 호재·악재
+ * @param sentimentPercent 호재·악재 강도 (0~100%)
  * @param summary 공시 요약 (공시 기반만)
  * @param reason 생략·실패 사유, 예외 메시지
  */
 public record NewsTrial(int round, long elapsedMillis, String outcome, String title, String body,
-                        String sentiment, String summary, String reason) {
+                        String sentiment, Integer sentimentPercent, String summary,
+                        String reason) {
 
     static NewsTrial of(int round, long elapsedMillis, NewsGenerationResult result) {
         return switch (result) {
             case NewsGenerationResult.Generated generated -> new NewsTrial(round, elapsedMillis,
                     "GENERATED", generated.title(), generated.body(),
-                    generated.sentiment().name(), generated.summary(), null);
+                    generated.sentiment().name(), generated.sentimentPercent(),
+                    generated.summary(), null);
             case NewsGenerationResult.Skipped skipped -> new NewsTrial(round, elapsedMillis,
-                    "SKIPPED", null, null, null, null, skipped.reason());
+                    "SKIPPED", null, null, null, null, null, skipped.reason());
             case NewsGenerationResult.Failed failed -> new NewsTrial(round, elapsedMillis,
-                    "FAILED", null, null, null, null, failed.reason());
+                    "FAILED", null, null, null, null, null, failed.reason());
         };
     }
 
@@ -35,16 +38,16 @@ public record NewsTrial(int round, long elapsedMillis, String outcome, String ti
         return switch (result) {
             case ReportNewsGenerationResult.Generated generated -> new NewsTrial(round,
                     elapsedMillis, "GENERATED", generated.title(), generated.body(),
-                    generated.sentiment().name(), null, null);
+                    generated.sentiment().name(), generated.sentimentPercent(), null, null);
             case ReportNewsGenerationResult.Skipped skipped -> new NewsTrial(round,
-                    elapsedMillis, "SKIPPED", null, null, null, null, null);
+                    elapsedMillis, "SKIPPED", null, null, null, null, null, null);
             case ReportNewsGenerationResult.Failed failed -> new NewsTrial(round, elapsedMillis,
-                    "FAILED", null, null, null, null, failed.reason());
+                    "FAILED", null, null, null, null, null, failed.reason());
         };
     }
 
     static NewsTrial error(int round, long elapsedMillis, RuntimeException e) {
-        return new NewsTrial(round, elapsedMillis, "ERROR", null, null, null, null,
+        return new NewsTrial(round, elapsedMillis, "ERROR", null, null, null, null, null,
                 e.getClass().getSimpleName() + ": " + e.getMessage());
     }
 

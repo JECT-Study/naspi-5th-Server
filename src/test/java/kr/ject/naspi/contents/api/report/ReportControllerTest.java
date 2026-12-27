@@ -3,11 +3,13 @@ package kr.ject.naspi.contents.api.report;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.times;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -58,7 +60,8 @@ class ReportControllerTest {
     @Test
     @DisplayName("제보 작성은 multipart로 본문과 이미지를 받아 작성된 제보를 돌려준다")
     void submit() throws Exception {
-        given(reportService.submit(eq(MEMBER_ID), eq(3L), eq(11L), eq("본문"), anyList()))
+        given(reportService.submit(eq(MEMBER_ID), eq(3L), eq(11L), eq("본문"), anyList(),
+                anyBoolean()))
                 .willReturn(new SubmittedReport(21L, 11L, "본문", 2,
                         LocalDateTime.of(2026, 11, 17, 10, 0), List.of(31L, 32L), 41L));
 
@@ -80,7 +83,7 @@ class ReportControllerTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<ImageFile>> images = ArgumentCaptor.forClass(List.class);
         then(reportService).should().submit(anyLong(), anyLong(), anyLong(), any(),
-                images.capture());
+                images.capture(), anyBoolean());
         assertThat(images.getValue()).extracting(ImageFile::originalFilename,
                         ImageFile::contentType)
                 .containsExactly(tuple("a.png", "image/png"), tuple("b.png", "image/png"));
@@ -89,7 +92,8 @@ class ReportControllerTest {
     @Test
     @DisplayName("이름 없는 빈 이미지 파트는 첨부하지 않은 것으로 본다")
     void emptyImagePart() throws Exception {
-        given(reportService.submit(eq(MEMBER_ID), eq(3L), eq(11L), eq("본문"), eq(List.of())))
+        given(reportService.submit(eq(MEMBER_ID), eq(3L), eq(11L), eq("본문"), eq(List.of()),
+                anyBoolean()))
                 .willReturn(new SubmittedReport(21L, 11L, "본문", 1,
                         LocalDateTime.of(2026, 11, 17, 10, 0), List.of(), 41L));
 
@@ -105,7 +109,7 @@ class ReportControllerTest {
     @Test
     @DisplayName("자기 종목에 제보하면 비즈니스 오류 코드로 응답한다")
     void ownStock() throws Exception {
-        given(reportService.submit(anyLong(), anyLong(), anyLong(), any(), anyList()))
+        given(reportService.submit(anyLong(), anyLong(), anyLong(), any(), anyList(), anyBoolean()))
                 .willThrow(new NaspiBizException(ErrorCode.REPORT_OWN_STOCK));
 
         mockMvc.perform(multipart(URL).param("body", "본문").with(loginMember()))
@@ -118,6 +122,28 @@ class ReportControllerTest {
     void unauthenticated() throws Exception {
         mockMvc.perform(multipart(URL).param("body", "본문"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("뉴스 강제 생성은 forceNews로 요청하고, 보내지 않으면 강제 생성하지 않는다")
+    void forceNews() throws Exception {
+        given(reportService.submit(anyLong(), anyLong(), anyLong(), any(), anyList(),
+                anyBoolean()))
+                .willReturn(new SubmittedReport(21L, 11L, "본문", 1,
+                        LocalDateTime.of(2026, 11, 17, 10, 0), List.of(), 41L));
+
+        mockMvc.perform(multipart(URL).param("body", "본문")
+                        .param("forceNews", "true").with(loginMember()))
+                .andExpect(jsonPath("$.code").value("000"));
+        mockMvc.perform(multipart(URL).param("body", "본문")
+                        .with(loginMember()))
+                .andExpect(jsonPath("$.code").value("000"));
+
+        ArgumentCaptor<Boolean> forceNews = ArgumentCaptor.forClass(Boolean.class);
+        then(reportService).should(times(2)).submit(
+                anyLong(), anyLong(), anyLong(), any(), anyList(),
+                forceNews.capture());
+        assertThat(forceNews.getAllValues()).containsExactly(true, false);
     }
 
     private RequestPostProcessor loginMember() {

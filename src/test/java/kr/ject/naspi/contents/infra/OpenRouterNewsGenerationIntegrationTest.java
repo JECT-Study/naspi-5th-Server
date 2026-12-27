@@ -74,14 +74,14 @@ class OpenRouterNewsGenerationIntegrationTest {
                 new OpenRouterNewsGenerator(client, jsonMapper, properties);
 
         NewsGenerationResult result = generator.generate(new NewsSource(DISCLOSURE_STOCK_NAME,
-                DISCLOSURE_TITLE, DISCLOSURE_BODY, DISCLOSURE_IMAGE_URLS, PAST_SUMMARIES));
+                DISCLOSURE_TITLE, DISCLOSURE_BODY, DISCLOSURE_IMAGE_URLS, PAST_SUMMARIES, false));
 
         printResult("공시 기반 뉴스", switch (result) {
             case NewsGenerationResult.Generated g -> List.of(
                     "결과: 생성",
                     "제목: " + g.title(),
                     "본문: " + g.body(),
-                    "호재/악재: " + g.sentiment(),
+                    "호재/악재: " + g.sentiment() + " " + g.sentimentPercent() + "%",
                     "공시 요약: " + g.summary());
             case NewsGenerationResult.Skipped s -> List.of(
                     "결과: 미생성",
@@ -100,14 +100,14 @@ class OpenRouterNewsGenerationIntegrationTest {
                 new OpenRouterReportNewsGenerator(client, jsonMapper, properties);
 
         ReportNewsGenerationResult result = generator.generate(new ReportNewsSource(
-                REPORT_STOCK_NAME, REPORTER_NAME, REPORT_BODY, REPORT_IMAGE_URLS));
+                REPORT_STOCK_NAME, REPORTER_NAME, REPORT_BODY, REPORT_IMAGE_URLS, false));
 
         printResult("제보 뉴스", switch (result) {
             case ReportNewsGenerationResult.Generated g -> List.of(
                     "결과: 생성",
                     "제목: " + g.title(),
                     "본문: " + g.body(),
-                    "호재/악재: " + g.sentiment());
+                    "호재/악재: " + g.sentiment() + " " + g.sentimentPercent() + "%");
             case ReportNewsGenerationResult.Skipped s -> List.of(
                     "결과: 미생성");
             case ReportNewsGenerationResult.Failed f -> List.of(

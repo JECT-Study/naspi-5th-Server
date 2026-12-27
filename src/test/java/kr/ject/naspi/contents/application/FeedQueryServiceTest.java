@@ -216,9 +216,9 @@ class FeedQueryServiceTest {
         final long newsOfDeleted = publishedNews(deleted, NOW.plusMinutes(1));
         deleted.delete(AUTHOR_PLAYER_ID);
         Disclosure pending = disclosure(LEAGUE_ID, STOCK_ID, NOW.plusMinutes(2));
-        entityManager.persist(News.requestFrom(pending, NOW.plusMinutes(2)));
+        entityManager.persist(News.requestFrom(pending, NOW.plusMinutes(2), false));
         Disclosure failed = disclosure(LEAGUE_ID, STOCK_ID, NOW.plusMinutes(3));
-        News failedNews = News.requestFrom(failed, NOW.plusMinutes(3));
+        News failedNews = News.requestFrom(failed, NOW.plusMinutes(3), false);
         failedNews.complete(new NewsGenerationResult.Failed("오류"), NOW.plusMinutes(4));
         entityManager.persist(failedNews);
         entityManager.flush();
@@ -258,9 +258,9 @@ class FeedQueryServiceTest {
         long disclosureNews = publishedNews(disclosure, NOW.plusMinutes(1));
         Report report = entityManager.persistAndFlush(Report.submit(LEAGUE_ID, OTHER_STOCK_ID,
                 VIEWER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
-        News reportNews = News.requestFromReport(report, NOW);
+        News reportNews = News.requestFromReport(report, NOW, false);
         reportNews.complete(new ReportNewsGenerationResult.Generated("종목B, 소식",
-                "본문 제보자 철수", NewsSentiment.NEGATIVE), NOW.plusMinutes(2));
+                "본문 제보자 철수", NewsSentiment.NEGATIVE, 80), NOW.plusMinutes(2));
         long reportNewsId = entityManager.persistAndFlush(reportNews).getId();
 
         FeedPage page = find(null, null, null, 20);
@@ -276,9 +276,9 @@ class FeedQueryServiceTest {
     void deletedReportNewsHidden() {
         Report report = entityManager.persistAndFlush(Report.submit(LEAGUE_ID, OTHER_STOCK_ID,
                 VIEWER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
-        News reportNews = News.requestFromReport(report, NOW);
+        News reportNews = News.requestFromReport(report, NOW, false);
         reportNews.complete(new ReportNewsGenerationResult.Generated("종목B, 소식",
-                "본문 제보자 철수", NewsSentiment.NEGATIVE), NOW.plusMinutes(2));
+                "본문 제보자 철수", NewsSentiment.NEGATIVE, 80), NOW.plusMinutes(2));
         reportNews.delete(VIEWER_PLAYER_ID, VIEWER_PLAYER_ID);
         entityManager.persistAndFlush(reportNews);
 
@@ -305,9 +305,9 @@ class FeedQueryServiceTest {
     }
 
     private long publishedNews(Disclosure disclosure, LocalDateTime publishedAt) {
-        News news = News.requestFrom(disclosure, disclosure.getCreatedAt());
+        News news = News.requestFrom(disclosure, disclosure.getCreatedAt(), false);
         news.complete(new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, "요약"), publishedAt);
+                NewsSentiment.POSITIVE, 80, "요약"), publishedAt);
         return entityManager.persistAndFlush(news).getId();
     }
 

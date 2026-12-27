@@ -89,7 +89,8 @@
             <td class="nowrap"><a th:href="@{/admin/leagues/{id}(id=${n.leagueId})}" th:text="|${n.leagueName} #${n.leagueId}|"></a></td>
             <td class="nowrap" th:text="${n.stockName}"></td>
             <td><span th:replace="~{admin/fragments :: tag(${n.type})}"></span></td>
-            <td><span th:replace="~{admin/fragments :: tag(${n.sentiment})}"></span></td>
+            <td><span th:replace="~{admin/fragments :: tag(${n.sentiment})}"></span>
+                <span th:if="${n.sentimentPercent != null}" th:text="|${n.sentimentPercent}%|"></span></td>
             <td th:text="${n.title}"></td>
             <td><span th:replace="~{admin/fragments :: tag(${n.status})}"></span></td>
             <td class="nowrap" th:text="${n.tradingDay}"></td>

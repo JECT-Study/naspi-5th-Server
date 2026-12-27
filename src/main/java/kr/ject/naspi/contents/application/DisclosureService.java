@@ -80,12 +80,14 @@ public class DisclosureService {
      * @param title 제목
      * @param body 본문
      * @param images 첨부 이미지 (첨부 순서대로, 없으면 빈 목록)
+     * @param forceNews 뉴스 강제 생성 여부. true면 생성 가능 여부를 판단하지 않는다
      * @return 작성된 공시
      * @throws NaspiBizException 제목·본문·이미지가 규칙에 맞지 않거나, 리그가 없거나 진행 중이 아니거나,
      *         리그에 입장하지 않았거나, 종목이 없거나 본인이 상장한 종목이 아닌 경우
      */
     public PublishedDisclosure publish(long memberId, long leagueId, long stockId, String title,
-                                       String body, List<ImageFile> images) {
+                                       String body, List<ImageFile> images,
+                                       boolean forceNews) {
         DisclosureTitle disclosureTitle = DisclosureTitle.of(title);
         DisclosureBody disclosureBody = DisclosureBody.of(body);
         // 리그가 없으면(204) 여기서 오류
@@ -107,7 +109,7 @@ public class DisclosureService {
                 Disclosure saved = disclosureRepository.save(Disclosure.publish(leagueId, stockId,
                         playerId, disclosureTitle, disclosureBody, tradingDay.dayNumber(), now));
                 List<Long> imageIds = imageService.attach(leagueId, saved.getId(), stored);
-                newsRepository.save(News.requestFrom(saved, now));
+                newsRepository.save(News.requestFrom(saved, now, forceNews));
                 eventPublisher.publishEvent(
                         new DisclosurePublished(saved.getId(), leagueId, stockId, playerId));
                 return new PublishedDisclosure(saved.getId(), stockId,

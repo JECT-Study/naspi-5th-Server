@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>프롬프트는 {@code ai/report-news/system-prompt.txt}, 응답 형식은
  * {@code ai/report-news/response-schema.json}, 작성 예시는 {@code ai/report-news/examples.json} 에 둔다.
+ * 강제 생성 때 더하는 규칙은 {@code ai/force-rule.txt} 에 둔다.
  * 응답 형식이 바뀌면 {@link Output} 과 예시도 함께 바꾼다.
  *
  * <p>작성 예시는 실제 요청 앞에 user·assistant 대화로 넣는다(few-shot).
@@ -37,6 +38,8 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
     private final Map<String, Object> responseSchema;
     /** system 프롬프트와 작성 예시 대화. 모든 요청에 같은 순서로 앞에 붙는다. */
     private final List<OpenRouterRequest.Message> leadingMessages;
+    /** 강제 생성 요청의 앞에 붙는 대화. 강제 생성 규칙을 더하고 미생성 예시는 뺀다. */
+    private final List<OpenRouterRequest.Message> forcedLeadingMessages;
 
     OpenRouterReportNewsGenerator(OpenRouterClient client, JsonMapper jsonMapper,
                                   OpenRouterProperties properties) {
@@ -45,18 +48,28 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
         this.model = properties.model();
         this.responseSchema = jsonMapper.readValue(read("ai/report-news/response-schema.json"),
                 new TypeReference<>() {});
+        String systemPrompt = read("ai/report-news/system-prompt.txt");
+        List<Example> examples = jsonMapper.readValue(read("ai/report-news/examples.json"),
+                new TypeReference<>() {});
+        this.leadingMessages = leadingMessages(systemPrompt, examples);
+        this.forcedLeadingMessages = leadingMessages(
+                systemPrompt + "\n" + read("ai/force-rule.txt"),
+                examples.stream().filter(example -> example.output().publishable()).toList());
+    }
+
+    private List<OpenRouterRequest.Message> leadingMessages(String systemPrompt,
+                                                            List<Example> examples) {
         List<OpenRouterRequest.Message> messages = new ArrayList<>();
-        messages.add(OpenRouterRequest.Message.system(read("ai/report-news/system-prompt.txt")));
-        messages.addAll(exampleMessages(read("ai/report-news/examples.json")));
-        this.leadingMessages = List.copyOf(messages);
+        messages.add(OpenRouterRequest.Message.system(systemPrompt));
+        messages.addAll(exampleMessages(examples));
+        return List.copyOf(messages);
     }
 
     /**
      * 작성 예시를 user·assistant 대화로 바꾼다. 예시 출력도 실제 응답과 같은 검증을 통과해야 한다
      * (잘못된 예시를 넣으면 애플리케이션 시작에 실패한다).
      */
-    private List<OpenRouterRequest.Message> exampleMessages(String json) {
-        List<Example> examples = jsonMapper.readValue(json, new TypeReference<>() {});
+    private List<OpenRouterRequest.Message> exampleMessages(List<Example> examples) {
         List<OpenRouterRequest.Message> messages = new ArrayList<>();
         for (Example example : examples) {
             String output = jsonMapper.writeValueAsString(example.output());
@@ -70,7 +83,8 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
     @Override
     public ReportNewsGenerationResult generate(ReportNewsSource source) {
         // system 프롬프트 + 작성 예시
-        List<OpenRouterRequest.Message> messages = new ArrayList<>(leadingMessages);
+        List<OpenRouterRequest.Message> messages = new ArrayList<>(
+                source.forced() ? forcedLeadingMessages : leadingMessages);
         // 이번 제보
         messages.add(OpenRouterRequest.Message.user(userContent(source)));
         OpenRouterRequest request = OpenRouterRequest.withJsonSchema(model, messages,
@@ -100,6 +114,7 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
 
     /**
      * AI 응답(JSON 문자열)을 결과로 바꾼다. 형식이 틀리거나 검증에 실패하면 예외를 던져 재시도하게 한다.
+     * 강제 생성인데 미생성으로 응답한 경우도 재시도한다.
      */
     ReportNewsGenerationResult toResult(ReportNewsSource source, String content) {
         Output output = jsonMapper.readValue(content, Output.class);
@@ -107,10 +122,13 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
             throw new IllegalArgumentException("publishable 값이 없습니다: " + content);
         }
         if (!output.publishable()) {
+            if (source.forced()) {
+                throw new IllegalArgumentException("강제 생성인데 미생성으로 응답했습니다: " + content);
+            }
             return new ReportNewsGenerationResult.Skipped();
         }
         return ReportNewsGenerationResult.Generated.of(source, output.title(), output.body(),
-                sentiment(output.sentiment()));
+                sentiment(output.sentiment()), output.sentimentPercent());
     }
 
     /**
@@ -119,8 +137,9 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
      * 예시 출력을 직렬화할 때 스키마와 같은 순서가 되도록 순서를 고정한다.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonPropertyOrder({"publishable", "title", "body", "sentiment"})
-    record Output(Boolean publishable, String title, String body, String sentiment) {
+    @JsonPropertyOrder({"publishable", "title", "body", "sentiment", "sentimentPercent"})
+    record Output(Boolean publishable, String title, String body, String sentiment,
+                  Integer sentimentPercent) {
     }
 
     /**

@@ -56,6 +56,10 @@
                    th:value="${disclosure.repeat}">
         </div>
         <div class="control is-align-self-flex-end">
+            <label class="checkbox"><input type="checkbox" name="forced" value="true"
+                   th:checked="${disclosure.forced}"> 강제 생성</label>
+        </div>
+        <div class="control is-align-self-flex-end">
             <button class="button is-link" type="submit">생성</button>
         </div>
     </div>
@@ -95,6 +99,10 @@
                    th:value="${report.repeat}">
         </div>
         <div class="control is-align-self-flex-end">
+            <label class="checkbox"><input type="checkbox" name="forced" value="true"
+                   th:checked="${report.forced}"> 강제 생성</label>
+        </div>
+        <div class="control is-align-self-flex-end">
             <button class="button is-link" type="submit">생성</button>
         </div>
     </div>
@@ -110,7 +118,8 @@
             <div class="level-left">
                 <span class="level-item has-text-weight-bold" th:text="|${t.round}회차|"></span>
                 <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.outcome})}"></span></span>
-                <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.sentiment})}"></span></span>
+                <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.sentiment})}"></span>
+                <span th:if="${t.sentimentPercent != null}" th:text="|${t.sentimentPercent}%|"></span></span>
             </div>
             <div class="level-right">
                 <span class="level-item tag is-light" th:text="|${t.elapsedMillis} ms|"></span>

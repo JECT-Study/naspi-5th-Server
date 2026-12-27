@@ -101,7 +101,7 @@ class DisclosureServiceTest {
 
         PublishedDisclosure result = disclosureService.publish(league.hostMemberId,
                 league.leagueId, league.hostStockId, "헬스장 등록", "3개월 끊었습니다.",
-                List.of(png("a.png"), new ImageFile("b.jpeg", "image/jpeg", JPEG)));
+                List.of(png("a.png"), new ImageFile("b.jpeg", "image/jpeg", JPEG)), false);
 
         Disclosure saved = entityManager.find(Disclosure.class, result.disclosureId());
         assertThat(saved.getTitle().getValue()).isEqualTo("헬스장 등록");
@@ -126,7 +126,7 @@ class DisclosureServiceTest {
         League league = startedLeague();
 
         PublishedDisclosure result = disclosureService.publish(league.hostMemberId,
-                league.leagueId, league.hostStockId, "제목", "본문", List.of());
+                league.leagueId, league.hostStockId, "제목", "본문", List.of(), false);
 
         News news = entityManager.getEntityManager()
                 .createQuery("select n from News n where n.disclosureId = :id", News.class)
@@ -147,7 +147,7 @@ class DisclosureServiceTest {
         League league = startedLeague();
 
         PublishedDisclosure result = disclosureService.publish(league.hostMemberId,
-                league.leagueId, league.hostStockId, "제목", "본문", List.of());
+                league.leagueId, league.hostStockId, "제목", "본문", List.of(), false);
 
         assertThat(result.imageIds()).isEmpty();
         then(imageStorage).shouldHaveNoInteractions();
@@ -160,7 +160,7 @@ class DisclosureServiceTest {
 
         for (int i = 0; i < 20; i++) {
             disclosureService.publish(league.hostMemberId, league.leagueId, league.hostStockId,
-                    "제목" + i, "본문", List.of());
+                    "제목" + i, "본문", List.of(), false);
         }
 
         assertThat(events.stream(DisclosurePublished.class)).hasSize(20);
@@ -171,7 +171,7 @@ class DisclosureServiceTest {
     void publishedDisclosureIsImmutable() throws Exception {
         League league = startedLeague();
         PublishedDisclosure result = disclosureService.publish(league.hostMemberId,
-                league.leagueId, league.hostStockId, "원래 제목", "원래 본문", List.of());
+                league.leagueId, league.hostStockId, "원래 제목", "원래 본문", List.of(), false);
         entityManager.flush();
         entityManager.clear();
 
@@ -201,7 +201,7 @@ class DisclosureServiceTest {
         String body300 = "나".repeat(300);
 
         assertThat(disclosureService.publish(league.hostMemberId, league.leagueId,
-                league.hostStockId, title30, body300, List.of()).title()).isEqualTo(title30);
+                league.hostStockId, title30, body300, List.of(), false).title()).isEqualTo(title30);
         assertBiz(() -> publishAsHost(league, "가".repeat(31), "본문"),
                 ErrorCode.INVALID_DISCLOSURE_TITLE);
         assertBiz(() -> publishAsHost(league, " ", "본문"), ErrorCode.INVALID_DISCLOSURE_TITLE);
@@ -217,11 +217,12 @@ class DisclosureServiceTest {
         League league = startedLeague();
 
         assertBiz(() -> disclosureService.publish(league.hostMemberId, league.leagueId,
-                        league.hostStockId, "제목", "본문", Collections.nCopies(5, png("a.png"))),
+                        league.hostStockId, "제목", "본문", Collections.nCopies(5, png("a.png")),
+                        false),
                 ErrorCode.IMAGE_COUNT_EXCEEDED);
         assertBiz(() -> disclosureService.publish(league.hostMemberId, league.leagueId,
                         league.hostStockId, "제목", "본문",
-                        List.of(new ImageFile("a.gif", "image/gif", "GIF89a".getBytes()))),
+                        List.of(new ImageFile("a.gif", "image/gif", "GIF89a".getBytes())), false),
                 ErrorCode.INVALID_IMAGE_FORMAT);
         assertThat(events.stream(DisclosurePublished.class)).isEmpty();
         then(imageStorage).shouldHaveNoInteractions();
@@ -233,7 +234,7 @@ class DisclosureServiceTest {
         League league = startedLeague();
 
         assertBiz(() -> disclosureService.publish(league.otherMemberId, league.leagueId,
-                        league.hostStockId, "제목", "본문", List.of(png("a.png"))),
+                        league.hostStockId, "제목", "본문", List.of(png("a.png")), false),
                 ErrorCode.DISCLOSURE_STOCK_NOT_OWNED);
         then(imageStorage).shouldHaveNoInteractions();
     }
@@ -244,7 +245,7 @@ class DisclosureServiceTest {
         League league = startedLeague();
 
         assertBiz(() -> disclosureService.publish(OUTSIDER_MEMBER_ID, league.leagueId,
-                league.hostStockId, "제목", "본문", List.of()), ErrorCode.FORBIDDEN);
+                league.hostStockId, "제목", "본문", List.of(), false), ErrorCode.FORBIDDEN);
     }
 
     @Test
@@ -253,7 +254,7 @@ class DisclosureServiceTest {
         given(leagueQueryService.findCurrentTradingDay(LEAGUE_ID)).willReturn(Optional.empty());
 
         assertBiz(() -> disclosureService.publish(HOST_MEMBER_ID, LEAGUE_ID, HOST_STOCK_ID,
-                "제목", "본문", List.of(png("a.png"))), ErrorCode.DISCLOSURE_LEAGUE_NOT_STARTED);
+                "제목", "본문", List.of(png("a.png")), false), ErrorCode.DISCLOSURE_LEAGUE_NOT_STARTED);
         then(imageStorage).shouldHaveNoInteractions();
     }
 
@@ -267,7 +268,7 @@ class DisclosureServiceTest {
                 .willThrow(new NaspiBizException(ErrorCode.LEAGUE_ALREADY_ENDED));
 
         assertBiz(() -> disclosureService.publish(league.hostMemberId, LEAGUE_ID,
-                league.hostStockId, "제목", "본문", List.of(png("a.png"))),
+                league.hostStockId, "제목", "본문", List.of(png("a.png")), false),
                 ErrorCode.LEAGUE_ALREADY_ENDED);
         then(imageStorage).shouldHaveNoInteractions();
     }
@@ -279,7 +280,7 @@ class DisclosureServiceTest {
         failingListener.fail = true;
 
         assertThatThrownBy(() -> disclosureService.publish(league.hostMemberId, league.leagueId,
-                league.hostStockId, "제목", "본문", List.of(png("a.png"), png("b.png"))))
+                league.hostStockId, "제목", "본문", List.of(png("a.png"), png("b.png")), false))
                 .isInstanceOf(IllegalStateException.class);
 
         ArgumentCaptor<String> uploaded = ArgumentCaptor.forClass(String.class);
@@ -399,10 +400,26 @@ class DisclosureServiceTest {
                 league.hostStockId, result.disclosureId()), ErrorCode.DISCLOSURE_NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("공시 작성 때 고른 뉴스 강제 생성 여부를 생성 중인 뉴스에 기록한다")
+    void forceNews() {
+        League league = startedLeague();
+        for (boolean forceNews : new boolean[] {true, false}) {
+            PublishedDisclosure result = disclosureService.publish(league.hostMemberId,
+                    league.leagueId, league.hostStockId, "ㅁ", "ㄴ", List.of(), forceNews);
+
+            assertThat(entityManager.getEntityManager()
+                    .createQuery("select n.forced from News n where n.disclosureId = :id",
+                            Boolean.class)
+                    .setParameter("id", result.disclosureId())
+                    .getSingleResult()).isEqualTo(forceNews);
+        }
+    }
+
     private PublishedDisclosure publishAsHost(League league, String title, String body,
                                               ImageFile... images) {
         return disclosureService.publish(league.hostMemberId, league.leagueId,
-                league.hostStockId, title, body, List.of(images));
+                league.hostStockId, title, body, List.of(images), false);
     }
 
     /** 진행 중인 리그(2거래일차)에 방장(상장자)과 다른 참여자, 리그에 없는 회원이 있는 상황을 만든다. */

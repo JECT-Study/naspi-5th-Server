@@ -2,9 +2,11 @@ package kr.ject.naspi.contents.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -12,6 +14,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import kr.ject.naspi.contents.domain.NewsGenerationResult;
@@ -32,7 +35,7 @@ class OpenRouterNewsGeneratorTest {
     private static final String URL = "https://openrouter.test/chat/completions";
     private static final NewsSource SOURCE = new NewsSource("수빈전자",
             "오늘 헬스장 등록", "3개월 끊었습니다", List.of("https://img.test/1.png"),
-            List.of("다이어트 선언", "야식 끊기 3일차"));
+            List.of("다이어트 선언", "야식 끊기 3일차"), false);
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private MockRestServiceServer server;
@@ -59,7 +62,7 @@ class OpenRouterNewsGeneratorTest {
                 .andExpect(jsonPath("$.response_format.type").value("json_schema"))
                 .andExpect(jsonPath("$.response_format.json_schema.strict").value(true))
                 .andExpect(jsonPath("$.response_format.json_schema.schema.required.length()")
-                        .value(6))
+                        .value(7))
                 .andExpect(jsonPath("$.provider.require_parameters").value(true))
                 .andExpect(jsonPath("$.messages[-1].role").value("user"))
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
@@ -104,7 +107,7 @@ class OpenRouterNewsGeneratorTest {
         NewsGenerationResult result = generator.generate(SOURCE);
 
         assertThat(result).isEqualTo(new NewsGenerationResult.Generated(
-                "헬스장 3개월 등록", "체력 개선 기대감", NewsSentiment.POSITIVE, "헬스장 3개월 등록"));
+                "헬스장 3개월 등록", "체력 개선 기대감", NewsSentiment.POSITIVE, 80, "헬스장 3개월 등록"));
     }
 
     @Test
@@ -112,7 +115,7 @@ class OpenRouterNewsGeneratorTest {
     void skippedIsNotRetried() {
         server.expect(once(), requestTo(URL)).andRespond(ok(Map.of(
                 "publishable", false, "reason", "판독 불가", "title", "", "body", "",
-                "sentiment", "POSITIVE", "summary", "")));
+                "sentiment", "POSITIVE", "sentimentPercent", 0, "summary", "")));
 
         NewsGenerationResult result = generator.generate(SOURCE);
 
@@ -156,9 +159,57 @@ class OpenRouterNewsGeneratorTest {
         server.verify();
     }
 
+    @Test
+    @DisplayName("호재·악재 강도가 없거나 0~100을 벗어나면 재시도한다")
+    void invalidSentimentPercentIsRetried() {
+        Map<String, Object> missing = new HashMap<>(output("제목", "본문"));
+        missing.remove("sentimentPercent");
+        Map<String, Object> outOfRange = new HashMap<>(output("제목", "본문"));
+        outOfRange.put("sentimentPercent", 101);
+        server.expect(once(), requestTo(URL)).andRespond(ok(missing));
+        server.expect(once(), requestTo(URL)).andRespond(ok(outOfRange));
+        server.expect(once(), requestTo(URL)).andRespond(ok(output("제목", "본문")));
+
+        assertThat(generator.generate(SOURCE))
+                .isInstanceOf(NewsGenerationResult.Generated.class);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("강제 생성이면 강제 생성 규칙을 더하고 미생성 예시를 빼고 요청하며, 미생성으로 응답하면 재시도한다")
+    void forcedIsNeverSkipped() {
+        Map<String, Object> skipped = new HashMap<>(output("제목", "본문"));
+        skipped.put("publishable", false);
+        server.expect(once(), requestTo(URL))
+                .andExpect(jsonPath("$.messages[0].content[0].text")
+                        .value(containsString("# 강제 생성")))
+                .andExpect(content().string(not(containsString("\\\"publishable\\\":false"))))
+                .andRespond(ok(skipped));
+        server.expect(once(), requestTo(URL)).andRespond(ok(output("제목", "본문")));
+        NewsSource forced = new NewsSource("수빈전자", "ㅁㄴㅇㄹ", "ㅋ",
+                List.of(), List.of(), true);
+
+        assertThat(generator.generate(forced)).isInstanceOf(NewsGenerationResult.Generated.class);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("강제 생성이 아니면 강제 생성 규칙을 보내지 않는다")
+    void notForcedHasNoForceRule() {
+        server.expect(once(), requestTo(URL))
+                .andExpect(jsonPath("$.messages[0].content[0].text")
+                        .value(not(containsString("# 강제 생성"))))
+                .andExpect(content().string(containsString("\\\"publishable\\\":false")))
+                .andRespond(ok(output("제목", "본문")));
+
+        generator.generate(SOURCE);
+
+        server.verify();
+    }
+
     private Map<String, Object> output(String title, String body) {
         return Map.of("publishable", true, "reason", "", "title", title, "body", body,
-                "sentiment", "POSITIVE", "summary", title);
+                "sentiment", "POSITIVE", "sentimentPercent", 80, "summary", title);
     }
 
     private ResponseCreator ok(Map<String, Object> output) {

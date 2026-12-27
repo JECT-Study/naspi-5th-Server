@@ -242,14 +242,14 @@ class DisclosureQueryServiceTest {
         long id = publish(STOCK_ID, "상세 공시", 1);
         News news = requestNews(id);
         news.complete(new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, "요약"), NOW);
+                NewsSentiment.POSITIVE, 80, "요약"), NOW);
         entityManager.flush();
 
         DisclosureDetail detail = queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID,
                 id);
 
         assertThat(detail.news()).isEqualTo(new DisclosureNews(news.getId(),
-                NewsStatus.PUBLISHED, "뉴스 제목", "뉴스 본문", NewsSentiment.POSITIVE));
+                NewsStatus.PUBLISHED, "뉴스 제목", "뉴스 본문", NewsSentiment.POSITIVE, 80));
     }
 
     @Test
@@ -277,7 +277,7 @@ class DisclosureQueryServiceTest {
 
         assertThat(queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, failed).news())
                 .isEqualTo(new DisclosureNews(failedNews.getId(), NewsStatus.FAILED, null, null,
-                        null));
+                        null, null));
     }
 
     @Test
@@ -332,7 +332,7 @@ class DisclosureQueryServiceTest {
 
     private News requestNews(long disclosureId) {
         return entityManager.persistAndFlush(News.requestFrom(
-                entityManager.find(Disclosure.class, disclosureId), NOW));
+                entityManager.find(Disclosure.class, disclosureId), NOW, false));
     }
 
     private long comment(long disclosureId, long playerId, String content) {

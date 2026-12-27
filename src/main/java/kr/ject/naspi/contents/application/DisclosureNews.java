@@ -13,12 +13,13 @@ import kr.ject.naspi.contents.domain.NewsStatus;
  * @param title 제목. 생성 실패면 null
  * @param body 본문. 생성 실패면 null
  * @param sentiment 호재·악재. 생성 실패면 null
+ * @param sentimentPercent 호재·악재 강도 (0~100%). 생성 실패이거나 강도를 판단하기 전에 발행된 뉴스면 null
  */
 public record DisclosureNews(long newsId, NewsStatus status, String title, String body,
-                             NewsSentiment sentiment) {
+                             NewsSentiment sentiment, Integer sentimentPercent) {
 
     static DisclosureNews from(News news) {
         return new DisclosureNews(news.getId(), news.getStatus(), news.getTitle(),
-                news.getBody(), news.getSentiment());
+                news.getBody(), news.getSentiment(), news.getSentimentPercent());
     }
 }

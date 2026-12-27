@@ -25,7 +25,7 @@ import lombok.NoArgsConstructor;
  * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 공시 기반 AI 뉴스", "뉴스 - 제보 기반 AI 뉴스"): 종목과
  * 다대일이고, 공시 기반 뉴스는 공시와({@code disclosure_id} 유니크), 제보 기반 뉴스는 제보와
  * ({@code report_id} 유니크) 일대일이다. 제목 최대 30자, 본문 최대 100자, 이미지 없음. 공시 기반 뉴스는 삭제할
- * 수 없고, 제보 기반 뉴스는 제보자만 삭제할 수 있다. 제목·본문·호재/악재는 발행된 뉴스에만 있다.
+ * 수 없고, 제보 기반 뉴스는 제보자만 삭제할 수 있다. 제목·본문·호재/악재와 강도는 발행된 뉴스에만 있다.
  */
 @Entity
 @Table(name = "news",
@@ -64,6 +64,10 @@ public class News {
     @Column(name = "sentiment", length = 20)
     private NewsSentiment sentiment;
 
+    /** 호재·악재 강도 (0~100%). 강도를 판단하기 전에 발행된 뉴스는 null. */
+    @Column(name = "sentiment_percent")
+    private Integer sentimentPercent;
+
     /** 제목. 발행된 뉴스에만 있다. */
     @Column(name = "title", length = NewsGenerationResult.Generated.TITLE_MAX_LENGTH
             * TextLength.MAX_CODE_POINTS_PER_CHARACTER)
@@ -77,6 +81,11 @@ public class News {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private NewsStatus status;
+
+    /** 강제 생성 여부. 작성자가 원본을 작성할 때 정하고, 재생성에도 유지한다. */
+    @Column(name = "forced", nullable = false, updatable = false,
+            columnDefinition = "boolean default false")
+    private boolean forced;
 
     /** 원본 공시·제보를 작성한 거래일 번호 (1~7). */
     @Column(name = "trading_day", nullable = false, updatable = false)
@@ -94,7 +103,7 @@ public class News {
     private LocalDateTime regenerationRequestedAt;
 
     private News(long leagueId, long stockId, Long disclosureId, Long reportId, NewsType type,
-                 int tradingDay, LocalDateTime createdAt) {
+                 int tradingDay, LocalDateTime createdAt, boolean forced) {
         this.leagueId = leagueId;
         this.stockId = stockId;
         this.disclosureId = disclosureId;
@@ -103,6 +112,7 @@ public class News {
         this.status = NewsStatus.PENDING;
         this.tradingDay = tradingDay;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+        this.forced = forced;
     }
 
     /**
@@ -110,11 +120,13 @@ public class News {
      *
      * @param disclosure 원본 공시 (저장되어 ID가 있어야 한다)
      * @param createdAt 작성 일시
+     * @param forced 강제 생성 여부
      * @return 생성 중인 뉴스 (저장 전)
      */
-    public static News requestFrom(Disclosure disclosure, LocalDateTime createdAt) {
+    public static News requestFrom(Disclosure disclosure, LocalDateTime createdAt,
+                                   boolean forced) {
         return new News(disclosure.getLeagueId(), disclosure.getStockId(), disclosure.getId(),
-                null, NewsType.DISCLOSURE, disclosure.getTradingDay(), createdAt);
+                null, NewsType.DISCLOSURE, disclosure.getTradingDay(), createdAt, forced);
     }
 
     /**
@@ -122,15 +134,17 @@ public class News {
      *
      * @param report 원본 제보 (저장되어 ID가 있어야 한다)
      * @param createdAt 작성 일시
+     * @param forced 강제 생성 여부
      * @return 생성 중인 뉴스 (저장 전)
      */
-    public static News requestFromReport(Report report, LocalDateTime createdAt) {
+    public static News requestFromReport(Report report, LocalDateTime createdAt,
+                                         boolean forced) {
         return new News(report.getLeagueId(), report.getStockId(), null, report.getId(),
-                NewsType.REPORT, report.getTradingDay(), createdAt);
+                NewsType.REPORT, report.getTradingDay(), createdAt, forced);
     }
 
     /**
-     * AI 생성 결과를 반영한다. 생성되면 제목·본문·호재/악재를 채워 발행하고, 미생성·실패는 상태만 바꾼다.
+     * AI 생성 결과를 반영한다. 생성되면 제목·본문·호재/악재와 강도를 채워 발행하고, 미생성·실패는 상태만 바꾼다.
      * 생성 중인 뉴스에만 한 번 반영할 수 있다.
      *
      * @param result 생성 결과
@@ -144,6 +158,7 @@ public class News {
                 this.title = generated.title();
                 this.body = generated.body();
                 this.sentiment = generated.sentiment();
+                this.sentimentPercent = generated.sentimentPercent();
                 this.status = NewsStatus.PUBLISHED;
                 this.publishedAt = Objects.requireNonNull(now, "now");
             }
@@ -153,7 +168,7 @@ public class News {
     }
 
     /**
-     * 제보 뉴스의 AI 생성 결과를 반영한다. 생성되면 제목·본문·호재/악재를 채워 발행하고, 미생성·실패는 상태만
+     * 제보 뉴스의 AI 생성 결과를 반영한다. 생성되면 제목·본문·호재/악재와 강도를 채워 발행하고, 미생성·실패는 상태만
      * 바꾼다. 생성 중인 뉴스에만 한 번 반영할 수 있다.
      *
      * @param result 제보 뉴스 생성 결과
@@ -167,6 +182,7 @@ public class News {
                 this.title = generated.title();
                 this.body = generated.body();
                 this.sentiment = generated.sentiment();
+                this.sentimentPercent = generated.sentimentPercent();
                 this.status = NewsStatus.PUBLISHED;
                 this.publishedAt = Objects.requireNonNull(now, "now");
             }

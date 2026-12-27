@@ -13,15 +13,16 @@ public sealed interface NewsGenerationResult {
      * 뉴스 생성 성공.
      *
      * <p>생성 결과 검증 규칙 (docs/ai-news/README.md "6.1"): 제목 1~30자, 본문 1~100자, 호재·악재 값 존재,
-     * 공시 요약본 존재. 규칙을 어기면 생성할 수 없고, 호출한 쪽은 이를 실패로 보고 재시도한다.
+     * 호재·악재 강도 0~100, 공시 요약본 존재. 규칙을 어기면 생성할 수 없고, 호출한 쪽은 이를 실패로 보고 재시도한다.
      *
      * @param title 제목
      * @param body 본문
      * @param sentiment 호재·악재
+     * @param sentimentPercent 호재·악재 강도 (0~100%)
      * @param summary 이번 공시 원문에서 확인한 사실의 AI 요약본. 공시에 저장해 다음 뉴스 생성의 입력으로 쓴다
      */
-    record Generated(String title, String body, NewsSentiment sentiment, String summary)
-            implements NewsGenerationResult {
+    record Generated(String title, String body, NewsSentiment sentiment,
+                     Integer sentimentPercent, String summary) implements NewsGenerationResult {
 
         /** 제목 최대 글자 수. */
         public static final int TITLE_MAX_LENGTH = 30;
@@ -40,6 +41,7 @@ public sealed interface NewsGenerationResult {
             if (sentiment == null) {
                 throw new IllegalArgumentException("호재·악재 구분이 없습니다");
             }
+            NewsSentiment.requirePercent(sentimentPercent);
             if (summary == null || summary.isBlank()) {
                 throw new IllegalArgumentException("공시 요약본이 없습니다");
             }

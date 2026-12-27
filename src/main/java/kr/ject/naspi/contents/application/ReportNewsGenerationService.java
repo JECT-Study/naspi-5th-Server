@@ -84,20 +84,20 @@ public class ReportNewsGenerationService {
      * @param reportId 제보 ID
      */
     public void generate(long reportId) {
-        Report report = transactionTemplate.execute(status -> prepare(reportId));
-        if (report == null) {
+        Request request = transactionTemplate.execute(status -> prepare(reportId));
+        if (request == null) {
             return;
         }
 
-        ReportNewsGenerationResult result = callGenerator(report);
+        ReportNewsGenerationResult result = callGenerator(request.report(), request.forced());
 
         transactionTemplate.executeWithoutResult(status -> complete(reportId, result));
     }
 
     /**
-     * 생성 중인 뉴스가 있으면 제보를 돌려준다. 없으면 null.
+     * 생성 중인 뉴스가 있으면 제보와 강제 생성 여부를 돌려준다. 없으면 null.
      */
-    private Report prepare(long reportId) {
+    private Request prepare(long reportId) {
         News news = newsRepository.findByReportId(reportId).orElse(null);
         if (news == null) {
             log.warn("제보에 생성 중 뉴스가 없음: reportId={}", reportId);
@@ -108,13 +108,13 @@ public class ReportNewsGenerationService {
                     news.getStatus());
             return null;
         }
-        return reportRepository.findById(reportId).orElseThrow();
+        return new Request(reportRepository.findById(reportId).orElseThrow(), news.isForced());
     }
 
     /**
      * AI로 뉴스를 생성한다. 제보자가 탈퇴했거나 입력을 준비하지 못하면 생성기를 부르지 않고 실패 결과를 돌려준다.
      */
-    private ReportNewsGenerationResult callGenerator(Report report) {
+    private ReportNewsGenerationResult callGenerator(Report report, boolean forced) {
         ReportNewsSource source;
         try {
             if (leagueQueryService.isPlayerWithdrawn(report.getLeagueId(),
@@ -122,7 +122,7 @@ public class ReportNewsGenerationService {
                 log.warn("제보자 탈퇴로 제보 뉴스 생성 실패: reportId={}", report.getId());
                 return new ReportNewsGenerationResult.Failed("제보자가 탈퇴함");
             }
-            source = toSource(report);
+            source = toSource(report, forced);
         } catch (RuntimeException e) {
             log.warn("제보 뉴스 생성 준비 실패: reportId={}", report.getId(), e);
             return new ReportNewsGenerationResult.Failed(e.getMessage());
@@ -130,7 +130,7 @@ public class ReportNewsGenerationService {
         return reportNewsGenerator.generate(source);
     }
 
-    private ReportNewsSource toSource(Report report) {
+    private ReportNewsSource toSource(Report report, boolean forced) {
         // 리그 시작 후에는 종목 이름을 바꿀 수 없어 작성 시점의 이름과 같다
         String stockName = stockQueryService.findAllByLeagueId(report.getLeagueId()).stream()
                 .filter(stock -> stock.stockId() == report.getStockId())
@@ -146,7 +146,7 @@ public class ReportNewsGenerationService {
                 .map(ImageUrl::signedUrl)
                 .toList();
         return new ReportNewsSource(stockName, reporterName, report.getBody().getValue(),
-                imageUrls);
+                imageUrls, forced);
     }
 
     private void complete(long reportId, ReportNewsGenerationResult result) {
@@ -154,8 +154,9 @@ public class ReportNewsGenerationService {
         news.complete(result, LocalDateTime.now(clock));
         NewsGenerationOutcome outcome = switch (result) {
             case ReportNewsGenerationResult.Generated generated -> {
-                log.info("제보 AI 뉴스 발행: reportId={}, newsId={}, sentiment={}", reportId,
-                        news.getId(), generated.sentiment());
+                log.info("제보 AI 뉴스 발행: reportId={}, newsId={}, sentiment={}, "
+                                + "sentimentPercent={}", reportId,
+                        news.getId(), generated.sentiment(), generated.sentimentPercent());
                 yield NewsGenerationOutcome.PUBLISHED;
             }
             case ReportNewsGenerationResult.Skipped skipped -> {
@@ -173,5 +174,9 @@ public class ReportNewsGenerationService {
         Report report = reportRepository.findById(reportId).orElseThrow();
         eventPublisher.publishEvent(new NewsGenerationCompleted(report.getLeagueId(),
                 news.getId(), report.getReporterPlayerId(), NewsGenerationType.REPORT, outcome));
+    }
+
+    /** 뉴스를 만들 제보와 강제 생성 여부. */
+    private record Request(Report report, boolean forced) {
     }
 }

@@ -22,6 +22,7 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param title 제목
  * @param body 본문
  * @param sentiment 호재(POSITIVE)·악재(NEGATIVE)
+ * @param sentimentPercent 호재·악재 강도 (0~100%). 강도를 판단하기 전에 발행된 뉴스면 null
  * @param tradingDay 원본 공시를 작성한 거래일 번호 (1~7)
  * @param createdAt 뉴스 생성 요청 일시 (KST)
  * @param publishedAt 발행 일시 (KST)
@@ -34,7 +35,8 @@ import kr.ject.naspi.contents.domain.NewsType;
 public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
                                    String stockName, Integer stockColor, NewsType newsType,
                                    String title,
-                                   String body, NewsSentiment sentiment, int tradingDay,
+                                   String body, NewsSentiment sentiment,
+                                   Integer sentimentPercent, int tradingDay,
                                    LocalDateTime createdAt, LocalDateTime publishedAt,
                                    Long reporterPlayerId, boolean mine,
                                    List<NewsImageResponse> images, long commentCount,
@@ -50,7 +52,7 @@ public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
     public static NewsListItemResponse from(NewsListItem item) {
         return new NewsListItemResponse(item.type(), item.newsId(), item.stockId(),
                 item.stockName(), item.stockColor(), item.newsType(), item.title(), item.body(),
-                item.sentiment(), item.tradingDay(), item.createdAt(),
+                item.sentiment(), item.sentimentPercent(), item.tradingDay(), item.createdAt(),
                 item.publishedAt(), item.reporterPlayerId(), item.mine(),
                 item.images().stream().map(NewsImageResponse::from).toList(),
                 item.comments().commentCount(),

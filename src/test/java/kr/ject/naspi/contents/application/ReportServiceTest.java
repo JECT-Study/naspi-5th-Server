@@ -98,7 +98,7 @@ class ReportServiceTest {
     void submit() {
         SubmittedReport result = reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID,
                 TARGET_STOCK_ID, "점심에 라면 세 그릇을 드셨습니다.",
-                List.of(png("a.png"), png("b.png")));
+                List.of(png("a.png"), png("b.png")), false);
 
         Report saved = entityManager.find(Report.class, result.reportId());
         assertThat(saved.getBody().getValue()).isEqualTo("점심에 라면 세 그릇을 드셨습니다.");
@@ -127,7 +127,7 @@ class ReportServiceTest {
     @DisplayName("자기 종목에는 제보할 수 없다")
     void ownStock() {
         assertBiz(() -> reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, REPORTER_STOCK_ID,
-                        "본문", List.of(png("a.png"))), ErrorCode.REPORT_OWN_STOCK);
+                        "본문", List.of(png("a.png")), false), ErrorCode.REPORT_OWN_STOCK);
 
         then(imageStorage).shouldHaveNoInteractions();
         assertThat(events.stream(ReportSubmitted.class)).isEmpty();
@@ -139,7 +139,7 @@ class ReportServiceTest {
         given(leagueQueryService.findCurrentTradingDay(LEAGUE_ID)).willReturn(Optional.empty());
 
         assertBiz(() -> reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
-                "본문", List.of(png("a.png"))), ErrorCode.REPORT_LEAGUE_NOT_STARTED);
+                "본문", List.of(png("a.png")), false), ErrorCode.REPORT_LEAGUE_NOT_STARTED);
         then(imageStorage).shouldHaveNoInteractions();
     }
 
@@ -151,14 +151,14 @@ class ReportServiceTest {
                 .willThrow(new NaspiBizException(ErrorCode.LEAGUE_ALREADY_ENDED));
 
         assertBiz(() -> reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
-                "본문", List.of()), ErrorCode.LEAGUE_ALREADY_ENDED);
+                "본문", List.of(), false), ErrorCode.LEAGUE_ALREADY_ENDED);
     }
 
     @Test
     @DisplayName("리그에 입장하지 않은 회원은 제보할 수 없다")
     void notJoined() {
         assertBiz(() -> reportService.submit(OUTSIDER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
-                "본문", List.of()), ErrorCode.FORBIDDEN);
+                "본문", List.of(), false), ErrorCode.FORBIDDEN);
     }
 
     @Test
@@ -168,7 +168,7 @@ class ReportServiceTest {
                 .willThrow(new NaspiBizException(ErrorCode.STOCK_NOT_FOUND));
 
         assertBiz(() -> reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, 999L, "본문",
-                List.of(png("a.png"))), ErrorCode.STOCK_NOT_FOUND);
+                List.of(png("a.png")), false), ErrorCode.STOCK_NOT_FOUND);
         then(imageStorage).shouldHaveNoInteractions();
     }
 
@@ -176,11 +176,11 @@ class ReportServiceTest {
     @DisplayName("제보 본문은 1~300자로 제한한다")
     void bodyLength() {
         assertThat(reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
-                "나".repeat(300), List.of()).body()).hasSize(300);
+                "나".repeat(300), List.of(), false).body()).hasSize(300);
         assertBiz(() -> reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
-                "나".repeat(301), List.of()), ErrorCode.INVALID_REPORT_BODY);
+                "나".repeat(301), List.of(), false), ErrorCode.INVALID_REPORT_BODY);
         assertBiz(() -> reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID,
-                " ", List.of()), ErrorCode.INVALID_REPORT_BODY);
+                " ", List.of(), false), ErrorCode.INVALID_REPORT_BODY);
     }
 
     @Test
@@ -313,13 +313,25 @@ class ReportServiceTest {
     private void publish(long newsId) {
         News news = entityManager.find(News.class, newsId);
         news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
-                NewsSentiment.POSITIVE), NOW);
+                NewsSentiment.POSITIVE, 80), NOW);
         entityManager.flush();
+    }
+
+    @Test
+    @DisplayName("제보 작성 때 고른 뉴스 강제 생성 여부를 생성 중인 뉴스에 기록한다")
+    void forceNews() {
+        for (boolean forceNews : new boolean[] {true, false}) {
+            SubmittedReport result = reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID,
+                    TARGET_STOCK_ID, "ㅁ", List.of(), forceNews);
+
+            assertThat(entityManager.find(News.class, result.newsId()).isForced())
+                    .isEqualTo(forceNews);
+        }
     }
 
     private SubmittedReport submitWith(List<ImageFile> images) {
         return reportService.submit(REPORTER_MEMBER_ID, LEAGUE_ID, TARGET_STOCK_ID, "본문",
-                images);
+                images, false);
     }
 
     private long count(String jpql) {

@@ -230,13 +230,13 @@ class NewsCommentServiceTest {
 
     private long publishedNews(long stockId) {
         return news(stockId, new NewsGenerationResult.Generated("제목", "본문",
-                NewsSentiment.POSITIVE, "요약"));
+                NewsSentiment.POSITIVE, 80, "요약"));
     }
 
     private long news(long stockId, NewsGenerationResult result) {
         Disclosure disclosure = entityManager.persistAndFlush(Disclosure.publish(LEAGUE_ID,
                 stockId, ME_PLAYER, DisclosureTitle.of("공시"), DisclosureBody.of("본문"), 2, NOW));
-        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW));
+        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW, false));
         news.complete(result, NOW);
         entityManager.flush();
         return news.getId();

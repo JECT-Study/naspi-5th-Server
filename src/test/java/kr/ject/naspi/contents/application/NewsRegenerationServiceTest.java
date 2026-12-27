@@ -101,7 +101,7 @@ class NewsRegenerationServiceTest {
     @DisplayName("이미 생성 중인 뉴스는 다시 생성할 수 없다")
     void inProgress() {
         Disclosure disclosure = disclosure();
-        entityManager.persistAndFlush(News.requestFrom(disclosure, NOW));
+        entityManager.persistAndFlush(News.requestFrom(disclosure, NOW, false));
 
         assertBiz(() -> service.regenerate(AUTHOR, LEAGUE_ID, STOCK_ID, disclosure.getId()),
                 ErrorCode.NEWS_NOT_REGENERATABLE);
@@ -162,7 +162,7 @@ class NewsRegenerationServiceTest {
     }
 
     private News failedNews(Disclosure disclosure) {
-        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW));
+        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW, false));
         news.complete(new NewsGenerationResult.Failed("오류"), NOW);
         entityManager.flush();
         return news;
