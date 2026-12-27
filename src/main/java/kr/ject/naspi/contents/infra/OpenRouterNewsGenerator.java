@@ -22,7 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
  * OpenRouter 로 AI 공시브리핑을 생성한다.
  *
  * <p>프롬프트는 {@code ai/news/system-prompt.txt}, 응답 형식은 {@code ai/news/response-schema.json},
- * 작성 예시는 {@code ai/news/examples.json} 에 둔다. 응답 형식이 바뀌면 {@link Output} 과 예시도 함께 바꾼다.
+ * 작성 예시는 {@code ai/news/examples.json}, 강제 생성 때 더하는 규칙은 {@code ai/force-rule.txt} 에 둔다.
+ * 응답 형식이 바뀌면 {@link Output} 과 예시도 함께 바꾼다.
  *
  * <p>작성 예시는 실제 요청 앞에 user·assistant 대화로 넣어(few-shot) 문체·분량·형식의 통일성을 유지한다.
  */
@@ -38,6 +39,8 @@ class OpenRouterNewsGenerator implements NewsGenerator {
     private final Map<String, Object> responseSchema;
     /** system 프롬프트와 작성 예시 대화. 모든 요청에 같은 순서로 앞에 붙는다. */
     private final List<OpenRouterRequest.Message> leadingMessages;
+    /** 강제 생성 요청의 앞에 붙는 대화. 강제 생성 규칙을 더하고 미생성 예시는 뺀다. */
+    private final List<OpenRouterRequest.Message> forcedLeadingMessages;
 
     OpenRouterNewsGenerator(OpenRouterClient client, JsonMapper jsonMapper,
                             OpenRouterProperties properties) {
@@ -46,22 +49,32 @@ class OpenRouterNewsGenerator implements NewsGenerator {
         this.model = properties.model();
         this.responseSchema = jsonMapper.readValue(read("ai/news/response-schema.json"),
                 new TypeReference<>() {});
+        String systemPrompt = read("ai/news/system-prompt.txt");
+        List<Example> examples = jsonMapper.readValue(read("ai/news/examples.json"),
+                new TypeReference<>() {});
+        this.leadingMessages = leadingMessages(systemPrompt, examples);
+        this.forcedLeadingMessages = leadingMessages(
+                systemPrompt + "\n" + read("ai/force-rule.txt"),
+                examples.stream().filter(example -> example.output().publishable()).toList());
+    }
+
+    private List<OpenRouterRequest.Message> leadingMessages(String systemPrompt,
+                                                            List<Example> examples) {
         List<OpenRouterRequest.Message> messages = new ArrayList<>();
-        messages.add(OpenRouterRequest.Message.system(read("ai/news/system-prompt.txt")));
-        messages.addAll(exampleMessages(read("ai/news/examples.json")));
-        this.leadingMessages = List.copyOf(messages);
+        messages.add(OpenRouterRequest.Message.system(systemPrompt));
+        messages.addAll(exampleMessages(examples));
+        return List.copyOf(messages);
     }
 
     /**
      * 작성 예시를 user·assistant 대화로 바꾼다. 예시 출력도 실제 응답과 같은 검증을 통과해야 한다
      * (제목 30자 초과 같은 잘못된 예시를 넣으면 애플리케이션 시작에 실패한다).
      */
-    private List<OpenRouterRequest.Message> exampleMessages(String json) {
-        List<Example> examples = jsonMapper.readValue(json, new TypeReference<>() {});
+    private List<OpenRouterRequest.Message> exampleMessages(List<Example> examples) {
         List<OpenRouterRequest.Message> messages = new ArrayList<>();
         for (Example example : examples) {
             String output = jsonMapper.writeValueAsString(example.output());
-            toResult(output);
+            toResult(output, false);
             messages.add(OpenRouterRequest.Message.user(userContent(example.input())));
             messages.add(OpenRouterRequest.Message.assistant(output));
         }
@@ -71,14 +84,15 @@ class OpenRouterNewsGenerator implements NewsGenerator {
     @Override
     public NewsGenerationResult generate(NewsSource source) {
         // system 프롬프트 + 작성 예시
-        List<OpenRouterRequest.Message> messages = new ArrayList<>(leadingMessages);
+        List<OpenRouterRequest.Message> messages = new ArrayList<>(
+                source.forced() ? forcedLeadingMessages : leadingMessages);
         // 이번 공시
         messages.add(OpenRouterRequest.Message.user(userContent(source)));
         OpenRouterRequest request = OpenRouterRequest.withJsonSchema(model, messages,
                 SCHEMA_NAME, responseSchema);
         try {
             // 실패 시 client 안에서 최대 3회 시도
-            return client.complete(request, this::toResult);
+            return client.complete(request, content -> toResult(content, source.forced()));
         } catch (RuntimeException e) {
             log.warn("AI 공시브리핑 생성 실패", e);
             return new NewsGenerationResult.Failed(e.getMessage());
@@ -109,13 +123,17 @@ class OpenRouterNewsGenerator implements NewsGenerator {
 
     /**
      * AI 응답(JSON 문자열)을 결과로 바꾼다. 형식이 틀리거나 검증에 실패하면 예외를 던져 재시도하게 한다.
+     * 강제 생성인데 미생성으로 응답한 경우도 재시도한다.
      */
-    NewsGenerationResult toResult(String content) {
+    NewsGenerationResult toResult(String content, boolean forced) {
         Output output = jsonMapper.readValue(content, Output.class);
         if (output.publishable() == null) {
             throw new IllegalArgumentException("publishable 값이 없습니다: " + content);
         }
         if (!output.publishable()) {
+            if (forced) {
+                throw new IllegalArgumentException("강제 생성인데 미생성으로 응답했습니다: " + content);
+            }
             return new NewsGenerationResult.Skipped(output.reason());
         }
         return new NewsGenerationResult.Generated(output.title(), output.body(),

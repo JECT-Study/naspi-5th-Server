@@ -332,7 +332,7 @@ class DisclosureQueryServiceTest {
 
     private News requestNews(long disclosureId) {
         return entityManager.persistAndFlush(News.requestFrom(
-                entityManager.find(Disclosure.class, disclosureId), NOW));
+                entityManager.find(Disclosure.class, disclosureId), NOW, false));
     }
 
     private long comment(long disclosureId, long playerId, String content) {

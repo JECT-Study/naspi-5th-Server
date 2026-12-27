@@ -13,16 +13,19 @@ import kr.ject.naspi.contents.domain.NewsSource;
  * @param pastSummaries 같은 종목의 과거 공시 요약 (한 줄에 하나)
  * @param imageUrls 공개 이미지 URL (한 줄에 하나)
  * @param repeat 반복 횟수
+ * @param forced 강제 생성 여부. 선택하지 않으면 null
  */
 public record DisclosureNewsForm(String stockName, String title, String body,
-                                 String pastSummaries, String imageUrls, Integer repeat) {
+                                 String pastSummaries, String imageUrls, Integer repeat,
+                                 Boolean forced) {
 
     static DisclosureNewsForm empty() {
-        return new DisclosureNewsForm(null, null, null, null, null, 1);
+        return new DisclosureNewsForm(null, null, null, null, null, 1, null);
     }
 
     NewsSource toSource(List<String> images) {
-        return new NewsSource(stockName, title, body, images, lines(pastSummaries));
+        return new NewsSource(stockName, title, body, images, lines(pastSummaries),
+                Boolean.TRUE.equals(forced));
     }
 
     private static List<String> lines(String text) {

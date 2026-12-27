@@ -57,6 +57,8 @@ public class DisclosureController {
                     - `images`: 선택. 같은 이름으로 파일을 여러 개 보낸다 (보낸 순서가 첨부 순서). \
                     JPEG(.jpg/.jpeg)·PNG만, 최대 4개, 1장 최대 50MB. \
                     확장자·Content-Type·실제 파일 내용이 모두 맞아야 한다.
+                    - `forceNews`: 선택, 기본 `false`. `true`면 생성 가능 여부를 판단하지 않아 내용이 짧거나 \
+                    부족해도 뉴스를 생성한다 (AI 오류로 실패할 수는 있다).
 
                     **성공 시** HTTP 200, `code` `"000"`, `data`에 작성된 공시 \
                     (`disclosureId`, `stockId`, `title`, `body`, `tradingDay`, `createdAt`, \
@@ -88,7 +90,7 @@ public class DisclosureController {
             @ModelAttribute PublishDisclosureRequest request) {
         return Result.success(DisclosureResponse.from(disclosureService.publish(
                 loginMember.memberId(), leagueId, stockId, request.title(), request.body(),
-                toImageFiles(request.images()))));
+                toImageFiles(request.images()), Boolean.TRUE.equals(request.forceNews()))));
     }
 
     /**

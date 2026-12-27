@@ -317,12 +317,37 @@ class NewsGenerationServiceTest {
                 NewsGenerationOutcome.PUBLISHED));
     }
 
-    /** 공시 작성과 같이 공시와 생성 중(PENDING) 뉴스를 함께 저장한다. */
+    @Test
+    @DisplayName("강제 생성으로 요청한 뉴스는 첫 생성과 수동 재생성 모두 강제 생성으로 AI에 요청한다")
+    void forcedKeptOnRegeneration() {
+        Disclosure disclosure = disclosure(STOCK_ID, "ㅁ", "ㄴ", 2, true);
+        given(newsGenerator.generate(any()))
+                .willReturn(new NewsGenerationResult.Failed("timeout"))
+                .willReturn(generated("제목", "본문", NewsSentiment.POSITIVE, "요약"));
+
+        newsGenerationService.generate(disclosure.getId());
+        news(disclosure.getId()).requestRegeneration(NOW);
+        entityManager.flush();
+        newsGenerationService.generate(disclosure.getId());
+
+        ArgumentCaptor<NewsSource> source = ArgumentCaptor.forClass(NewsSource.class);
+        then(newsGenerator).should(times(2)).generate(source.capture());
+        assertThat(source.getAllValues()).extracting(NewsSource::forced)
+                .containsExactly(true, true);
+        assertThat(news(disclosure.getId()).getStatus()).isEqualTo(NewsStatus.PUBLISHED);
+    }
+
     private Disclosure disclosure(long stockId, String title, String body, int tradingDay) {
+        return disclosure(stockId, title, body, tradingDay, false);
+    }
+
+    /** 공시 작성과 같이 공시와 생성 중(PENDING) 뉴스를 함께 저장한다. */
+    private Disclosure disclosure(long stockId, String title, String body, int tradingDay,
+                                  boolean forced) {
         Disclosure disclosure = entityManager.persistAndFlush(Disclosure.publish(LEAGUE_ID,
                 stockId, AUTHOR_PLAYER_ID, DisclosureTitle.of(title), DisclosureBody.of(body),
                 tradingDay, NOW));
-        entityManager.persistAndFlush(News.requestFrom(disclosure, NOW));
+        entityManager.persistAndFlush(News.requestFrom(disclosure, NOW, forced));
         return disclosure;
     }
 

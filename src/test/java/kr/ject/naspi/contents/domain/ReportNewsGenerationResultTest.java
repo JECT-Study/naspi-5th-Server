@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class ReportNewsGenerationResultTest {
 
     private static final ReportNewsSource SOURCE =
-            new ReportNewsSource("김철수", "이영희", "본문", null);
+            new ReportNewsSource("김철수", "이영희", "본문", null, false);
     private static final String BODY = "점심 장소를 바꿨다. 제보자 이영희";
 
     private static Generated of(String title, String body) {
@@ -55,7 +55,7 @@ class ReportNewsGenerationResultTest {
     @Test
     @DisplayName("종목 이름에 쉼표가 있어도 제목은 종목 이름 + 쉼표 + 공백으로 시작하면 통과한다")
     void stockNameWithComma() {
-        ReportNewsSource source = new ReportNewsSource("a,b", "이영희", "본문", null);
+        ReportNewsSource source = new ReportNewsSource("a,b", "이영희", "본문", null, false);
 
         assertThatCode(() -> Generated.of(source, "a,b, 내용", BODY, NewsSentiment.NEGATIVE, 80))
                 .doesNotThrowAnyException();

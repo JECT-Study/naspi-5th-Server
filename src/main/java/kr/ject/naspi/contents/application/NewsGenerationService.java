@@ -23,7 +23,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 공시 기반 AI 뉴스 생성. 생성 중(PENDING) 뉴스를 AI 결과로 채워 발행·미생성·실패 중 하나로 만든다.
  *
  * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 공시 기반 AI 뉴스"): 실패는 최대 2회 자동 재시도하고
- * ({@link NewsGenerator}), 미생성은 재시도하지 않는다. 생성 결과와 관계없이 공시는 유지된다.
+ * ({@link NewsGenerator}), 미생성은 재시도하지 않는다. 강제 생성으로 요청한
+ * 뉴스는 미생성 없이 생성하거나 실패한다. 생성 결과와 관계없이 공시는 유지된다.
  *
  * <p>AI 호출 동안 DB 트랜잭션을 열어 두지 않으므로, 호출하는 쪽의 트랜잭션 안에서 부르면 안 된다.
  *
@@ -107,7 +108,8 @@ public class NewsGenerationService {
         List<String> pastSummaries = disclosureRepository.findAiSummariesBefore(
                 disclosure.getLeagueId(), disclosure.getStockId(), disclosureId);
         return new Request(disclosure.getLeagueId(), disclosure.getStockId(),
-                disclosure.getTitle().getValue(), disclosure.getBody().getValue(), pastSummaries);
+                disclosure.getTitle().getValue(), disclosure.getBody().getValue(), pastSummaries,
+                news.isForced());
     }
 
     /**
@@ -130,7 +132,7 @@ public class NewsGenerationService {
 
         // 02. 뉴스 생성 시도
         return newsGenerator.generate(new NewsSource(stockName, request.title(),
-                request.body(), imageUrls, request.pastSummaries()));
+                request.body(), imageUrls, request.pastSummaries(), request.forced()));
     }
 
     /**
@@ -178,6 +180,6 @@ public class NewsGenerationService {
 
     /** AI에 넘길 공시 내용. */
     private record Request(long leagueId, long stockId, String title, String body,
-                           List<String> pastSummaries) {
+                           List<String> pastSummaries, boolean forced) {
     }
 }

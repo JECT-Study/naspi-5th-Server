@@ -9,9 +9,10 @@ import java.util.List;
  * @param reporterName 제보자 이름
  * @param body 제보 본문
  * @param imageUrls 제보 첨부 이미지 URL, 최대 {@value #MAX_IMAGES}개. AI 제공자가 내려받을 수 있는 주소여야 한다
+ * @param forced 강제 생성 여부. true면 생성 가능 여부를 판단하지 않고 기사를 쓴다
  */
 public record ReportNewsSource(String stockName, String reporterName, String body,
-                               List<String> imageUrls) {
+                               List<String> imageUrls, boolean forced) {
 
     /** 제보 이미지 최대 개수. */
     public static final int MAX_IMAGES = 4;

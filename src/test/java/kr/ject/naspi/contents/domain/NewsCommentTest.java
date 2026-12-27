@@ -65,7 +65,7 @@ class NewsCommentTest {
         Disclosure disclosure = Disclosure.publish(3L, 11L, 70L, DisclosureTitle.of("제목"),
                 DisclosureBody.of("본문"), 2, NOW);
         ReflectionTestUtils.setField(disclosure, "id", 1L);
-        News news = News.requestFrom(disclosure, NOW);
+        News news = News.requestFrom(disclosure, NOW, false);
         ReflectionTestUtils.setField(news, "id", 5L);
         return news;
     }

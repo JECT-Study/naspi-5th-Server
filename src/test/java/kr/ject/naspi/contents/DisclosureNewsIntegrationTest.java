@@ -123,7 +123,7 @@ class DisclosureNewsIntegrationTest {
         assertThat(JsonPath.<String>read(detail, "$.data.news.sentiment"))
                 .isEqualTo("POSITIVE");
         then(newsGenerator).should().generate(new NewsSource("방장주", "헬스장 등록",
-                "3개월 끊었습니다.", List.of(), List.of()));
+                "3개월 끊었습니다.", List.of(), List.of(), false));
 
         int newsId = JsonPath.read(detail, "$.data.news.newsId");
         mockMvc.perform(get("/api/leagues/{leagueId}/stocks/{stockId}/news/{newsId}",
@@ -147,7 +147,7 @@ class DisclosureNewsIntegrationTest {
         awaitNewsCompleted(publishDisclosure("헬스장 등록", "3개월 끊었습니다."));
 
         then(newsGenerator).should().generate(new NewsSource("방장주", "헬스장 등록",
-                "3개월 끊었습니다.", List.of(), List.of("다이어트 선언")));
+                "3개월 끊었습니다.", List.of(), List.of("다이어트 선언"), false));
     }
 
     @Test

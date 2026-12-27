@@ -4,7 +4,8 @@
       "stockName": "철수건설",
       "reporterName": "이영희",
       "body": "철수가 오늘 점심에 구내식당 안 가고 새로 생긴 샐러드 가게 갔음",
-      "imageUrls": []
+      "imageUrls": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -19,7 +20,8 @@
       "stockName": "영희전자",
       "reporterName": "김철수",
       "body": "영희 오늘 약속 시간에 30분 늦게 나옴. 버스 놓쳤다고 함",
-      "imageUrls": []
+      "imageUrls": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -34,7 +36,8 @@
       "stockName": "철수건설",
       "reporterName": "이영희",
       "body": "탕비실 마지막 과자 철수가 먹은 거 걸림",
-      "imageUrls": []
+      "imageUrls": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -49,7 +52,8 @@
       "stockName": "영희전자",
       "reporterName": "김철수",
       "body": "영희 퇴근 5분 전부터 가방 싸고 있음",
-      "imageUrls": []
+      "imageUrls": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -64,7 +68,8 @@
       "stockName": "철수건설",
       "reporterName": "이영희",
       "body": "철수 요즘 하루에 커피 다섯 잔씩 마심",
-      "imageUrls": []
+      "imageUrls": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -79,7 +84,8 @@
       "stockName": "영희전자",
       "reporterName": "김철수",
       "body": "영희 회의 때 계속 고개 끄덕이길래 물어보니까 딴생각했대",
-      "imageUrls": []
+      "imageUrls": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -94,7 +100,8 @@
       "stockName": "철수건설",
       "reporterName": "이영희",
       "body": "ㅋㅋㅋㅋㅋㅋㅋ",
-      "imageUrls": []
+      "imageUrls": [],
+      "forced": false
     },
     "output": {
       "publishable": false,

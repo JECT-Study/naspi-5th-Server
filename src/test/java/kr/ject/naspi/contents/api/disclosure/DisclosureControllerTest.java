@@ -3,12 +3,14 @@ package kr.ject.naspi.contents.api.disclosure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.times;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -62,7 +64,7 @@ class DisclosureControllerTest {
     @DisplayName("상장자는 제목·본문과 이미지를 multipart로 보내 공시를 작성한다")
     void publish() throws Exception {
         given(disclosureService.publish(eq(MEMBER_ID), eq(3L), eq(11L), eq("제목"), eq("본문"),
-                anyList()))
+                anyList(), anyBoolean()))
                 .willReturn(new PublishedDisclosure(21L, 11L, "제목", "본문", 2,
                         LocalDateTime.of(2026, 11, 17, 10, 0), List.of(31L, 32L)));
 
@@ -81,7 +83,7 @@ class DisclosureControllerTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<ImageFile>> images = ArgumentCaptor.forClass(List.class);
         then(disclosureService).should().publish(anyLong(), anyLong(), anyLong(), any(), any(),
-                images.capture());
+                images.capture(), anyBoolean());
         assertThat(images.getValue()).extracting(ImageFile::originalFilename,
                         ImageFile::contentType)
                 .containsExactly(tuple("a.png", "image/png"),
@@ -92,7 +94,7 @@ class DisclosureControllerTest {
     @DisplayName("이미지 없이도 공시를 작성할 수 있다")
     void publishWithoutImages() throws Exception {
         given(disclosureService.publish(eq(MEMBER_ID), eq(3L), eq(11L), eq("제목"), eq("본문"),
-                eq(List.of())))
+                eq(List.of()), anyBoolean()))
                 .willReturn(new PublishedDisclosure(21L, 11L, "제목", "본문", 1,
                         LocalDateTime.of(2026, 11, 17, 10, 0), List.of()));
 
@@ -105,7 +107,8 @@ class DisclosureControllerTest {
     @Test
     @DisplayName("본인이 상장하지 않은 종목이면 비즈니스 오류 코드로 응답한다")
     void notOwned() throws Exception {
-        given(disclosureService.publish(anyLong(), anyLong(), anyLong(), any(), any(), anyList()))
+        given(disclosureService.publish(anyLong(), anyLong(), anyLong(), any(), any(), anyList(),
+                anyBoolean()))
                 .willThrow(new NaspiBizException(ErrorCode.DISCLOSURE_STOCK_NOT_OWNED));
 
         mockMvc.perform(multipart(URL).param("title", "제목").param("body", "본문")
@@ -147,6 +150,28 @@ class DisclosureControllerTest {
     void deleteUnauthenticated() throws Exception {
         mockMvc.perform(post(URL + "/5/delete").with(csrf()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("뉴스 강제 생성은 forceNews로 요청하고, 보내지 않으면 강제 생성하지 않는다")
+    void forceNews() throws Exception {
+        given(disclosureService.publish(anyLong(), anyLong(), anyLong(), any(), any(), anyList(),
+                anyBoolean()))
+                .willReturn(new PublishedDisclosure(21L, 11L, "제목", "본문", 1,
+                        LocalDateTime.of(2026, 11, 17, 10, 0), List.of()));
+
+        mockMvc.perform(multipart(URL).param("title", "제목").param("body", "본문")
+                        .param("forceNews", "true").with(loginMember()))
+                .andExpect(jsonPath("$.code").value("000"));
+        mockMvc.perform(multipart(URL).param("title", "제목").param("body", "본문")
+                        .with(loginMember()))
+                .andExpect(jsonPath("$.code").value("000"));
+
+        ArgumentCaptor<Boolean> forceNews = ArgumentCaptor.forClass(Boolean.class);
+        then(disclosureService).should(times(2)).publish(
+                anyLong(), anyLong(), anyLong(), any(), any(), anyList(),
+                forceNews.capture());
+        assertThat(forceNews.getAllValues()).containsExactly(true, false);
     }
 
     private RequestPostProcessor loginMember() {

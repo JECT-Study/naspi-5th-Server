@@ -106,7 +106,7 @@ class ReportNewsGenerationServiceTest {
         then(reportNewsGenerator).should().generate(source.capture());
         assertThat(source.getValue()).isEqualTo(new ReportNewsSource("철수전자", "영희",
                 "라면 세 그릇을 먹었습니다.",
-                List.of("https://signed/key-0", "https://signed/key-1")));
+                List.of("https://signed/key-0", "https://signed/key-1"), false));
     }
 
     @Test
@@ -242,11 +242,29 @@ class ReportNewsGenerationServiceTest {
         assertThat(news(report.getId()).getStatus()).isEqualTo(NewsStatus.SKIPPED);
     }
 
-    /** 제보 작성과 같이 제보와 생성 중(PENDING) 뉴스를 함께 저장한다. */
+    @Test
+    @DisplayName("강제 생성으로 요청한 제보 뉴스는 강제 생성으로 AI에 요청한다")
+    void forced() {
+        Report report = report("ㅁ", true);
+        given(reportNewsGenerator.generate(any()))
+                .willReturn(new ReportNewsGenerationResult.Failed("ai down"));
+
+        service.generate(report.getId());
+
+        ArgumentCaptor<ReportNewsSource> source = ArgumentCaptor.forClass(ReportNewsSource.class);
+        then(reportNewsGenerator).should().generate(source.capture());
+        assertThat(source.getValue().forced()).isTrue();
+    }
+
     private Report report(String body) {
+        return report(body, false);
+    }
+
+    /** 제보 작성과 같이 제보와 생성 중(PENDING) 뉴스를 함께 저장한다. */
+    private Report report(String body, boolean forced) {
         Report report = entityManager.persistAndFlush(Report.submit(LEAGUE_ID, STOCK_ID,
                 REPORTER_PLAYER_ID, ReportBody.of(body), 2, NOW));
-        entityManager.persistAndFlush(News.requestFromReport(report, NOW));
+        entityManager.persistAndFlush(News.requestFromReport(report, NOW, forced));
         return report;
     }
 

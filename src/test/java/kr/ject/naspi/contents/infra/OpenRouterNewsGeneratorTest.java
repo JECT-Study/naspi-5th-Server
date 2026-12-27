@@ -2,9 +2,11 @@ package kr.ject.naspi.contents.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -33,7 +35,7 @@ class OpenRouterNewsGeneratorTest {
     private static final String URL = "https://openrouter.test/chat/completions";
     private static final NewsSource SOURCE = new NewsSource("수빈전자",
             "오늘 헬스장 등록", "3개월 끊었습니다", List.of("https://img.test/1.png"),
-            List.of("다이어트 선언", "야식 끊기 3일차"));
+            List.of("다이어트 선언", "야식 끊기 3일차"), false);
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private MockRestServiceServer server;
@@ -170,6 +172,38 @@ class OpenRouterNewsGeneratorTest {
 
         assertThat(generator.generate(SOURCE))
                 .isInstanceOf(NewsGenerationResult.Generated.class);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("강제 생성이면 강제 생성 규칙을 더하고 미생성 예시를 빼고 요청하며, 미생성으로 응답하면 재시도한다")
+    void forcedIsNeverSkipped() {
+        Map<String, Object> skipped = new HashMap<>(output("제목", "본문"));
+        skipped.put("publishable", false);
+        server.expect(once(), requestTo(URL))
+                .andExpect(jsonPath("$.messages[0].content[0].text")
+                        .value(containsString("# 강제 생성")))
+                .andExpect(content().string(not(containsString("\\\"publishable\\\":false"))))
+                .andRespond(ok(skipped));
+        server.expect(once(), requestTo(URL)).andRespond(ok(output("제목", "본문")));
+        NewsSource forced = new NewsSource("수빈전자", "ㅁㄴㅇㄹ", "ㅋ",
+                List.of(), List.of(), true);
+
+        assertThat(generator.generate(forced)).isInstanceOf(NewsGenerationResult.Generated.class);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("강제 생성이 아니면 강제 생성 규칙을 보내지 않는다")
+    void notForcedHasNoForceRule() {
+        server.expect(once(), requestTo(URL))
+                .andExpect(jsonPath("$.messages[0].content[0].text")
+                        .value(not(containsString("# 강제 생성"))))
+                .andExpect(content().string(containsString("\\\"publishable\\\":false")))
+                .andRespond(ok(output("제목", "본문")));
+
+        generator.generate(SOURCE);
+
         server.verify();
     }
 

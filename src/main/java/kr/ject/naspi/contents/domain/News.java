@@ -82,6 +82,11 @@ public class News {
     @Column(name = "status", nullable = false, length = 20)
     private NewsStatus status;
 
+    /** 강제 생성 여부. 작성자가 원본을 작성할 때 정하고, 재생성에도 유지한다. */
+    @Column(name = "forced", nullable = false, updatable = false,
+            columnDefinition = "boolean default false")
+    private boolean forced;
+
     /** 원본 공시·제보를 작성한 거래일 번호 (1~7). */
     @Column(name = "trading_day", nullable = false, updatable = false)
     private int tradingDay;
@@ -98,7 +103,7 @@ public class News {
     private LocalDateTime regenerationRequestedAt;
 
     private News(long leagueId, long stockId, Long disclosureId, Long reportId, NewsType type,
-                 int tradingDay, LocalDateTime createdAt) {
+                 int tradingDay, LocalDateTime createdAt, boolean forced) {
         this.leagueId = leagueId;
         this.stockId = stockId;
         this.disclosureId = disclosureId;
@@ -107,6 +112,7 @@ public class News {
         this.status = NewsStatus.PENDING;
         this.tradingDay = tradingDay;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+        this.forced = forced;
     }
 
     /**
@@ -114,11 +120,13 @@ public class News {
      *
      * @param disclosure 원본 공시 (저장되어 ID가 있어야 한다)
      * @param createdAt 작성 일시
+     * @param forced 강제 생성 여부
      * @return 생성 중인 뉴스 (저장 전)
      */
-    public static News requestFrom(Disclosure disclosure, LocalDateTime createdAt) {
+    public static News requestFrom(Disclosure disclosure, LocalDateTime createdAt,
+                                   boolean forced) {
         return new News(disclosure.getLeagueId(), disclosure.getStockId(), disclosure.getId(),
-                null, NewsType.DISCLOSURE, disclosure.getTradingDay(), createdAt);
+                null, NewsType.DISCLOSURE, disclosure.getTradingDay(), createdAt, forced);
     }
 
     /**
@@ -126,11 +134,13 @@ public class News {
      *
      * @param report 원본 제보 (저장되어 ID가 있어야 한다)
      * @param createdAt 작성 일시
+     * @param forced 강제 생성 여부
      * @return 생성 중인 뉴스 (저장 전)
      */
-    public static News requestFromReport(Report report, LocalDateTime createdAt) {
+    public static News requestFromReport(Report report, LocalDateTime createdAt,
+                                         boolean forced) {
         return new News(report.getLeagueId(), report.getStockId(), null, report.getId(),
-                NewsType.REPORT, report.getTradingDay(), createdAt);
+                NewsType.REPORT, report.getTradingDay(), createdAt, forced);
     }
 
     /**

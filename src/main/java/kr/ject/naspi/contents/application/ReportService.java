@@ -78,12 +78,13 @@ public class ReportService {
      * @param stockId 대상 종목 ID
      * @param body 본문
      * @param images 첨부 이미지 (첨부 순서대로, 없으면 빈 목록)
+     * @param forceNews 뉴스 강제 생성 여부. true면 생성 가능 여부를 판단하지 않는다
      * @return 작성된 제보
      * @throws NaspiBizException 본문·이미지가 규칙에 맞지 않거나, 리그가 없거나 진행 중이 아니거나,
      *         리그에 입장하지 않았거나, 종목이 없거나 본인이 상장한 종목인 경우
      */
     public SubmittedReport submit(long memberId, long leagueId, long stockId, String body,
-                                  List<ImageFile> images) {
+                                  List<ImageFile> images, boolean forceNews) {
         ReportBody reportBody = ReportBody.of(body);
         // 리그가 없으면(204) 여기서 오류
         Optional<LeagueTradingDay> currentTradingDay =
@@ -107,7 +108,8 @@ public class ReportService {
                 Report saved = reportRepository.save(Report.submit(leagueId, stockId, playerId,
                         reportBody, tradingDay.dayNumber(), now));
                 List<Long> imageIds = imageService.attachToReport(leagueId, saved.getId(), stored);
-                News news = newsRepository.save(News.requestFromReport(saved, now));
+                News news = newsRepository.save(
+                        News.requestFromReport(saved, now, forceNews));
                 eventPublisher.publishEvent(
                         new ReportSubmitted(saved.getId(), leagueId, stockId, playerId));
                 return new SubmittedReport(saved.getId(), stockId, saved.getBody().getValue(),

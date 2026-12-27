@@ -4,7 +4,8 @@
       "stockName": "길동전자",
       "title": "오늘 헬스장 등록함",
       "body": "3개월권 끊었다. 이번엔 진짜 간다",
-      "pastSummaries": []
+      "pastSummaries": [],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -24,7 +25,8 @@
       "pastSummaries": [
         "헬스장 3개월권 등록. 이번에는 꾸준히 다니겠다고 선언.",
         "주 3회 운동을 목표로 발표."
-      ]
+      ],
+      "forced": false
     },
     "output": {
       "publishable": true,
@@ -43,7 +45,8 @@
       "body": "ㅋㅋㅋㅋㅋㅋ",
       "pastSummaries": [
         "헬스장 3개월권 등록. 이번에는 꾸준히 다니겠다고 선언."
-      ]
+      ],
+      "forced": false
     },
     "output": {
       "publishable": false,

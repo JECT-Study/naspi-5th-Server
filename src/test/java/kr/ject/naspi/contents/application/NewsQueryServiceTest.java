@@ -200,7 +200,7 @@ class NewsQueryServiceTest {
     void newsWithoutDisclosure() {
         Disclosure source = entityManager.persistAndFlush(Disclosure.publish(LEAGUE_ID,
                 STOCK_ID, 70L, DisclosureTitle.of("공시"), DisclosureBody.of("본문"), 2, NOW));
-        News news = News.requestFrom(source, NOW);
+        News news = News.requestFrom(source, NOW, false);
         ReflectionTestUtils.setField(news, "disclosureId", null);
         news.complete(new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 80, "요약"), PUBLISHED_AT);
@@ -307,7 +307,8 @@ class NewsQueryServiceTest {
                 "종목A, 내 소식", "본문 제보자 철수", NewsSentiment.POSITIVE, 80), PUBLISHED_AT);
         Report othersReport = entityManager.persistAndFlush(Report.submit(LEAGUE_ID, STOCK_ID,
                 OTHER_REPORTER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
-        News othersNews = entityManager.persistAndFlush(News.requestFromReport(othersReport, NOW));
+        News othersNews = entityManager.persistAndFlush(News.requestFromReport(othersReport, NOW,
+                false));
         othersNews.complete(new ReportNewsGenerationResult.Generated("종목A, 남 소식",
                 "본문 제보자 영희", NewsSentiment.NEGATIVE, 80), PUBLISHED_AT);
         entityManager.flush();
@@ -405,7 +406,7 @@ class NewsQueryServiceTest {
                             LocalDateTime publishedAt) {
         Report report = entityManager.persistAndFlush(Report.submit(leagueId, stockId, 80L,
                 ReportBody.of("제보"), 2, NOW));
-        News news = entityManager.persistAndFlush(News.requestFromReport(report, NOW));
+        News news = entityManager.persistAndFlush(News.requestFromReport(report, NOW, false));
         if (result != null) {
             news.complete(result, publishedAt);
             entityManager.flush();
@@ -422,7 +423,7 @@ class NewsQueryServiceTest {
     private long publishedAt(LocalDateTime publishedAt) {
         Disclosure disclosure = entityManager.persistAndFlush(Disclosure.publish(LEAGUE_ID,
                 STOCK_ID, 70L, DisclosureTitle.of("공시"), DisclosureBody.of("본문"), 2, NOW));
-        News news = News.requestFrom(disclosure, NOW);
+        News news = News.requestFrom(disclosure, NOW, false);
         news.complete(new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 80, "요약"), publishedAt);
         return entityManager.persistAndFlush(news).getId();
@@ -432,7 +433,7 @@ class NewsQueryServiceTest {
     private long news(long leagueId, long stockId, NewsGenerationResult result) {
         Disclosure disclosure = entityManager.persistAndFlush(Disclosure.publish(leagueId,
                 stockId, 70L, DisclosureTitle.of("공시"), DisclosureBody.of("본문"), 2, NOW));
-        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW));
+        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW, false));
         if (result != null) {
             news.complete(result, PUBLISHED_AT);
             entityManager.flush();

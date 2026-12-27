@@ -56,6 +56,10 @@
                    th:value="${disclosure.repeat}">
         </div>
         <div class="control is-align-self-flex-end">
+            <label class="checkbox"><input type="checkbox" name="forced" value="true"
+                   th:checked="${disclosure.forced}"> 강제 생성</label>
+        </div>
+        <div class="control is-align-self-flex-end">
             <button class="button is-link" type="submit">생성</button>
         </div>
     </div>
@@ -93,6 +97,10 @@
             <label class="label">반복 횟수</label>
             <input class="input" type="number" name="repeat" min="1" th:max="${maxRepeat}"
                    th:value="${report.repeat}">
+        </div>
+        <div class="control is-align-self-flex-end">
+            <label class="checkbox"><input type="checkbox" name="forced" value="true"
+                   th:checked="${report.forced}"> 강제 생성</label>
         </div>
         <div class="control is-align-self-flex-end">
             <button class="button is-link" type="submit">생성</button>

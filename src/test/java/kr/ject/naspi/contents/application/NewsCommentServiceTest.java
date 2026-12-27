@@ -236,7 +236,7 @@ class NewsCommentServiceTest {
     private long news(long stockId, NewsGenerationResult result) {
         Disclosure disclosure = entityManager.persistAndFlush(Disclosure.publish(LEAGUE_ID,
                 stockId, ME_PLAYER, DisclosureTitle.of("공시"), DisclosureBody.of("본문"), 2, NOW));
-        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW));
+        News news = entityManager.persistAndFlush(News.requestFrom(disclosure, NOW, false));
         news.complete(result, NOW);
         entityManager.flush();
         return news.getId();

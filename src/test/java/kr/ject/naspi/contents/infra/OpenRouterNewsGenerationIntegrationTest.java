@@ -74,7 +74,7 @@ class OpenRouterNewsGenerationIntegrationTest {
                 new OpenRouterNewsGenerator(client, jsonMapper, properties);
 
         NewsGenerationResult result = generator.generate(new NewsSource(DISCLOSURE_STOCK_NAME,
-                DISCLOSURE_TITLE, DISCLOSURE_BODY, DISCLOSURE_IMAGE_URLS, PAST_SUMMARIES));
+                DISCLOSURE_TITLE, DISCLOSURE_BODY, DISCLOSURE_IMAGE_URLS, PAST_SUMMARIES, false));
 
         printResult("공시 기반 뉴스", switch (result) {
             case NewsGenerationResult.Generated g -> List.of(
@@ -100,7 +100,7 @@ class OpenRouterNewsGenerationIntegrationTest {
                 new OpenRouterReportNewsGenerator(client, jsonMapper, properties);
 
         ReportNewsGenerationResult result = generator.generate(new ReportNewsSource(
-                REPORT_STOCK_NAME, REPORTER_NAME, REPORT_BODY, REPORT_IMAGE_URLS));
+                REPORT_STOCK_NAME, REPORTER_NAME, REPORT_BODY, REPORT_IMAGE_URLS, false));
 
         printResult("제보 뉴스", switch (result) {
             case ReportNewsGenerationResult.Generated g -> List.of(
