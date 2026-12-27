@@ -154,8 +154,9 @@ public class ReportNewsGenerationService {
         news.complete(result, LocalDateTime.now(clock));
         NewsGenerationOutcome outcome = switch (result) {
             case ReportNewsGenerationResult.Generated generated -> {
-                log.info("제보 AI 뉴스 발행: reportId={}, newsId={}, sentiment={}", reportId,
-                        news.getId(), generated.sentiment());
+                log.info("제보 AI 뉴스 발행: reportId={}, newsId={}, sentiment={}, "
+                                + "sentimentPercent={}", reportId,
+                        news.getId(), generated.sentiment(), generated.sentimentPercent());
                 yield NewsGenerationOutcome.PUBLISHED;
             }
             case ReportNewsGenerationResult.Skipped skipped -> {

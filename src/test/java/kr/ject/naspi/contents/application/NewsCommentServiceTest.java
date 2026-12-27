@@ -230,7 +230,7 @@ class NewsCommentServiceTest {
 
     private long publishedNews(long stockId) {
         return news(stockId, new NewsGenerationResult.Generated("제목", "본문",
-                NewsSentiment.POSITIVE, "요약"));
+                NewsSentiment.POSITIVE, 80, "요약"));
     }
 
     private long news(long stockId, NewsGenerationResult result) {

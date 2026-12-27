@@ -20,7 +20,7 @@ class NewsTest {
     @DisplayName("결과가 이미 반영된 뉴스에는 다시 결과를 반영할 수 없다 (발행된 뉴스는 바뀌지 않는다)")
     void completeOnce() {
         News news = News.requestFrom(disclosure(), NOW);
-        news.complete(new NewsGenerationResult.Generated("제목", "본문", NewsSentiment.POSITIVE,
+        news.complete(new NewsGenerationResult.Generated("제목", "본문", NewsSentiment.POSITIVE, 80,
                 "요약"), NOW);
 
         assertThatThrownBy(() -> news.complete(new NewsGenerationResult.Failed("x"), NOW))
@@ -46,7 +46,7 @@ class NewsTest {
     void regenerateRejectNotFailed() {
         News published = News.requestFrom(disclosure(), NOW);
         published.complete(new NewsGenerationResult.Generated("제목", "본문",
-                NewsSentiment.POSITIVE, "요약"), NOW);
+                NewsSentiment.POSITIVE, 80, "요약"), NOW);
         News skipped = News.requestFrom(disclosure(), NOW);
         skipped.complete(new NewsGenerationResult.Skipped("없음"), NOW);
 
@@ -102,12 +102,13 @@ class NewsTest {
         News news = News.requestFromReport(report(), NOW);
 
         news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
-                NewsSentiment.NEGATIVE), NOW.plusMinutes(1));
+                NewsSentiment.NEGATIVE, 80), NOW.plusMinutes(1));
 
         assertThat(news.getStatus()).isEqualTo(NewsStatus.PUBLISHED);
         assertThat(news.getTitle()).isEqualTo("종목, 소식");
         assertThat(news.getBody()).isEqualTo("본문 제보자 철수");
         assertThat(news.getSentiment()).isEqualTo(NewsSentiment.NEGATIVE);
+        assertThat(news.getSentimentPercent()).isEqualTo(80);
         assertThat(news.getPublishedAt()).isEqualTo(NOW.plusMinutes(1));
     }
 
@@ -184,7 +185,7 @@ class NewsTest {
     @DisplayName("공시 기반 AI 뉴스는 삭제할 수 없다")
     void deleteDisclosureNews() {
         News news = News.requestFrom(disclosure(), NOW);
-        news.complete(new NewsGenerationResult.Generated("제목", "본문", NewsSentiment.POSITIVE,
+        news.complete(new NewsGenerationResult.Generated("제목", "본문", NewsSentiment.POSITIVE, 80,
                 "요약"), NOW);
 
         assertBiz(() -> news.delete(null, 70L), ErrorCode.NEWS_NOT_REPORTER);
@@ -211,7 +212,7 @@ class NewsTest {
     private static News publishedReportNews() {
         News news = News.requestFromReport(report(), NOW);
         news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
-                NewsSentiment.NEGATIVE), NOW);
+                NewsSentiment.NEGATIVE, 80), NOW);
         return news;
     }
 

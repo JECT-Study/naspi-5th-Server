@@ -27,6 +27,7 @@ class AdminContentsQuery {
     private static final String NEWS_SELECT = """
             select n.id as id, n.league_id as league_id, l.name as league_name,
                    s.name as stock_name, n.news_type as news_type, n.sentiment as sentiment,
+                   n.sentiment_percent as sentiment_percent,
                    n.title as title, n.body as body, n.status as status,
                    n.trading_day as trading_day, n.disclosure_id as disclosure_id,
                    n.report_id as report_id, n.created_at as created_at,
@@ -119,7 +120,8 @@ class AdminContentsQuery {
     private static NewsRow toNews(Tuple row) {
         return new NewsRow(longValue(row, "id"), longValue(row, "league_id"),
                 text(row, "league_name"), text(row, "stock_name"), text(row, "news_type"),
-                text(row, "sentiment"), text(row, "title"), text(row, "body"),
+                text(row, "sentiment"), longValue(row, "sentiment_percent"),
+                text(row, "title"), text(row, "body"),
                 text(row, "status"), longValue(row, "trading_day"),
                 longValue(row, "disclosure_id"), longValue(row, "report_id"),
                 dateTime(row, "created_at"), dateTime(row, "published_at"));

@@ -110,7 +110,7 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
             return new ReportNewsGenerationResult.Skipped();
         }
         return ReportNewsGenerationResult.Generated.of(source, output.title(), output.body(),
-                sentiment(output.sentiment()));
+                sentiment(output.sentiment()), output.sentimentPercent());
     }
 
     /**
@@ -119,8 +119,9 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
      * 예시 출력을 직렬화할 때 스키마와 같은 순서가 되도록 순서를 고정한다.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonPropertyOrder({"publishable", "title", "body", "sentiment"})
-    record Output(Boolean publishable, String title, String body, String sentiment) {
+    @JsonPropertyOrder({"publishable", "title", "body", "sentiment", "sentimentPercent"})
+    record Output(Boolean publishable, String title, String body, String sentiment,
+                  Integer sentimentPercent) {
     }
 
     /**

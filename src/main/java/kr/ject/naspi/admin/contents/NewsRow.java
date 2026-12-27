@@ -9,6 +9,7 @@ package kr.ject.naspi.admin.contents;
  * @param stockName 종목 이름
  * @param type 유형
  * @param sentiment 호재·악재
+ * @param sentimentPercent 호재·악재 강도 (0~100%)
  * @param title 제목
  * @param body 본문
  * @param status 상태
@@ -19,7 +20,8 @@ package kr.ject.naspi.admin.contents;
  * @param publishedAt 게시 일시
  */
 public record NewsRow(Long id, Long leagueId, String leagueName, String stockName, String type,
-                      String sentiment, String title, String body, String status,
+                      String sentiment, Long sentimentPercent, String title, String body,
+                      String status,
                       Long tradingDay, Long disclosureId, Long reportId, String createdAt,
                       String publishedAt) {
 }

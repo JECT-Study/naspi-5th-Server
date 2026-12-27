@@ -153,8 +153,9 @@ public class NewsGenerationService {
             case NewsGenerationResult.Generated generated -> {
                 // 같은 종목의 다음 뉴스 생성에 과거 맥락으로 쓴다
                 disclosure.recordAiSummary(generated.summary());
-                log.info("AI 뉴스 발행: disclosureId={}, newsId={}, sentiment={}", disclosureId,
-                        news.getId(), generated.sentiment());
+                log.info("AI 뉴스 발행: disclosureId={}, newsId={}, sentiment={}, "
+                                + "sentimentPercent={}", disclosureId,
+                        news.getId(), generated.sentiment(), generated.sentimentPercent());
                 yield NewsGenerationOutcome.PUBLISHED;
             }
             case NewsGenerationResult.Skipped skipped -> {

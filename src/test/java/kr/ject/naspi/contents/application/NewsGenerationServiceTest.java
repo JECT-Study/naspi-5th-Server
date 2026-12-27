@@ -100,6 +100,7 @@ class NewsGenerationServiceTest {
         assertThat(news.getTitle()).isEqualTo("헬스 시작");
         assertThat(news.getBody()).isEqualTo("3개월 등록");
         assertThat(news.getSentiment()).isEqualTo(NewsSentiment.POSITIVE);
+        assertThat(news.getSentimentPercent()).isEqualTo(80);
         assertThat(news.getLeagueId()).isEqualTo(LEAGUE_ID);
         assertThat(news.getStockId()).isEqualTo(STOCK_ID);
         assertThat(news.getTradingDay()).isEqualTo(2);
@@ -335,7 +336,7 @@ class NewsGenerationServiceTest {
     private static NewsGenerationResult.Generated generated(String title, String body,
                                                             NewsSentiment sentiment,
                                                             String summary) {
-        return new NewsGenerationResult.Generated(title, body, sentiment, summary);
+        return new NewsGenerationResult.Generated(title, body, sentiment, 80, summary);
     }
 
     @TestConfiguration

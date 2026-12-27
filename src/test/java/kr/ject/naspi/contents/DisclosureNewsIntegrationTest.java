@@ -110,7 +110,7 @@ class DisclosureNewsIntegrationTest {
     @DisplayName("상장자가 공시를 작성하면 공시 내용으로 AI 뉴스가 생성되어 공시에 연결된 뉴스로 발행된다")
     void publishDisclosureGeneratesNews() throws Exception {
         given(newsGenerator.generate(any())).willReturn(new NewsGenerationResult.Generated(
-                "방장 헬스 시작", "3개월 등록으로 체력 개선 기대", NewsSentiment.POSITIVE,
+                "방장 헬스 시작", "3개월 등록으로 체력 개선 기대", NewsSentiment.POSITIVE, 80,
                 "헬스장 3개월 등록"));
 
         long disclosureId = publishDisclosure("헬스장 등록", "3개월 끊었습니다.");
@@ -139,9 +139,9 @@ class DisclosureNewsIntegrationTest {
     void nextNewsUsesPastSummary() throws Exception {
         given(newsGenerator.generate(any()))
                 .willReturn(new NewsGenerationResult.Generated("다이어트 선언", "체중 감량 목표",
-                        NewsSentiment.POSITIVE, "다이어트 선언"))
+                        NewsSentiment.POSITIVE, 80, "다이어트 선언"))
                 .willReturn(new NewsGenerationResult.Generated("헬스 시작", "3개월 등록",
-                        NewsSentiment.POSITIVE, "헬스장 3개월 등록"));
+                        NewsSentiment.POSITIVE, 80, "헬스장 3개월 등록"));
 
         awaitNewsCompleted(publishDisclosure("다이어트 선언", "10kg 빼겠습니다."));
         awaitNewsCompleted(publishDisclosure("헬스장 등록", "3개월 끊었습니다."));

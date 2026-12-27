@@ -13,6 +13,7 @@
         <span class="has-text-grey is-size-5" th:text="|#${news.id}|"></span>
         <span th:replace="~{admin/fragments :: tag(${news.type})}"></span>
         <span th:replace="~{admin/fragments :: tag(${news.sentiment})}"></span>
+        <span th:if="${news.sentimentPercent != null}" th:text="|${news.sentimentPercent}%|"></span>
         <span th:replace="~{admin/fragments :: tag(${news.status})}"></span>
     </h2>
 

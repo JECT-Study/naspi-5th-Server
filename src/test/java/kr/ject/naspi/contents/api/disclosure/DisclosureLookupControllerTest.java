@@ -134,7 +134,7 @@ class DisclosureLookupControllerTest {
                         70L, true, images, new DisclosureReactionSummary(30L, 0, 2, null),
                         List.of(new CommentItem(9L, "댓글", 71L, "상대", false, CREATED_AT)),
                         new DisclosureNews(40L, NewsStatus.PUBLISHED, "뉴스 제목", "뉴스 본문",
-                                NewsSentiment.NEGATIVE)));
+                                NewsSentiment.NEGATIVE, 80)));
 
         mockMvc.perform(get(URL + "/30").with(loginMember()))
                 .andExpect(status().isOk())
@@ -152,7 +152,8 @@ class DisclosureLookupControllerTest {
                 .andExpect(jsonPath("$.data.news.newsId").value(40))
                 .andExpect(jsonPath("$.data.news.status").value("PUBLISHED"))
                 .andExpect(jsonPath("$.data.news.title").value("뉴스 제목"))
-                .andExpect(jsonPath("$.data.news.sentiment").value("NEGATIVE"));
+                .andExpect(jsonPath("$.data.news.sentiment").value("NEGATIVE"))
+                .andExpect(jsonPath("$.data.news.sentimentPercent").value(80));
     }
 
     @Test

@@ -30,7 +30,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class NewsController {
 
     private static final String FIELDS = """
-            - 뉴스: `title`, `body`, `sentiment`(`POSITIVE`=호재, `NEGATIVE`=악재).
+            - 뉴스: `title`, `body`, `sentiment`(`POSITIVE`=호재, `NEGATIVE`=악재), \
+            `sentimentPercent`(호재·악재 강도 0~100 정수. `sentiment` 방향의 세기이며 100에 가까울수록 강하다. \
+            강도를 판단하기 전에 발행된 뉴스면 `null`).
             - 일시(KST): `tradingDay`(원본 공시·제보를 작성한 거래일 1~7), `createdAt`(뉴스 생성 요청 일시), \
             `publishedAt`(발행 일시).
             - 제보자: `reporterPlayerId`(제보 뉴스의 제보자 플레이어 ID, 공시 뉴스면 `null`), \

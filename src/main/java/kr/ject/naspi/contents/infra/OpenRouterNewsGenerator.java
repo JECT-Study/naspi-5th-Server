@@ -119,7 +119,7 @@ class OpenRouterNewsGenerator implements NewsGenerator {
             return new NewsGenerationResult.Skipped(output.reason());
         }
         return new NewsGenerationResult.Generated(output.title(), output.body(),
-                sentiment(output.sentiment()), output.summary());
+                sentiment(output.sentiment()), output.sentimentPercent(), output.summary());
     }
 
     /**
@@ -128,9 +128,10 @@ class OpenRouterNewsGenerator implements NewsGenerator {
      * 예시 출력을 직렬화할 때 스키마와 같은 순서(판단 → 기사 → 요약)가 되도록 순서를 고정한다.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonPropertyOrder({"publishable", "reason", "title", "body", "sentiment", "summary"})
+    @JsonPropertyOrder({"publishable", "reason", "title", "body", "sentiment",
+            "sentimentPercent", "summary"})
     record Output(Boolean publishable, String reason, String title, String body,
-                  String sentiment, String summary) {
+                  String sentiment, Integer sentimentPercent, String summary) {
     }
 
     /**

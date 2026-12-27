@@ -115,7 +115,7 @@ class ReportNewsGenerationServiceTest {
         Report report = report("본문");
         given(reportNewsGenerator.generate(any())).willReturn(
                 new ReportNewsGenerationResult.Generated("철수전자, 라면 소식",
-                        "라면 소비 급증 제보자 영희", NewsSentiment.POSITIVE));
+                        "라면 소비 급증 제보자 영희", NewsSentiment.POSITIVE, 80));
 
         service.generate(report.getId());
 
@@ -125,6 +125,7 @@ class ReportNewsGenerationServiceTest {
         assertThat(news.getTitle()).isEqualTo("철수전자, 라면 소식");
         assertThat(news.getBody()).isEqualTo("라면 소비 급증 제보자 영희");
         assertThat(news.getSentiment()).isEqualTo(NewsSentiment.POSITIVE);
+        assertThat(news.getSentimentPercent()).isEqualTo(80);
         assertThat(news.getPublishedAt()).isEqualTo(NOW);
     }
 
@@ -150,7 +151,7 @@ class ReportNewsGenerationServiceTest {
         Report skipped = report("본문2");
         given(reportNewsGenerator.generate(any()))
                 .willReturn(new ReportNewsGenerationResult.Generated("제목", "본문",
-                        NewsSentiment.POSITIVE))
+                        NewsSentiment.POSITIVE, 80))
                 .willReturn(new ReportNewsGenerationResult.Skipped())
                 .willReturn(new ReportNewsGenerationResult.Failed("ai down"));
         Report failed = report("본문3");

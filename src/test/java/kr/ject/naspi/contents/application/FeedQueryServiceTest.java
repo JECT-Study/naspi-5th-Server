@@ -260,7 +260,7 @@ class FeedQueryServiceTest {
                 VIEWER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
         News reportNews = News.requestFromReport(report, NOW);
         reportNews.complete(new ReportNewsGenerationResult.Generated("종목B, 소식",
-                "본문 제보자 철수", NewsSentiment.NEGATIVE), NOW.plusMinutes(2));
+                "본문 제보자 철수", NewsSentiment.NEGATIVE, 80), NOW.plusMinutes(2));
         long reportNewsId = entityManager.persistAndFlush(reportNews).getId();
 
         FeedPage page = find(null, null, null, 20);
@@ -278,7 +278,7 @@ class FeedQueryServiceTest {
                 VIEWER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
         News reportNews = News.requestFromReport(report, NOW);
         reportNews.complete(new ReportNewsGenerationResult.Generated("종목B, 소식",
-                "본문 제보자 철수", NewsSentiment.NEGATIVE), NOW.plusMinutes(2));
+                "본문 제보자 철수", NewsSentiment.NEGATIVE, 80), NOW.plusMinutes(2));
         reportNews.delete(VIEWER_PLAYER_ID, VIEWER_PLAYER_ID);
         entityManager.persistAndFlush(reportNews);
 
@@ -307,7 +307,7 @@ class FeedQueryServiceTest {
     private long publishedNews(Disclosure disclosure, LocalDateTime publishedAt) {
         News news = News.requestFrom(disclosure, disclosure.getCreatedAt());
         news.complete(new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, "요약"), publishedAt);
+                NewsSentiment.POSITIVE, 80, "요약"), publishedAt);
         return entityManager.persistAndFlush(news).getId();
     }
 

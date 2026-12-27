@@ -81,7 +81,7 @@ class OpenRouterNewsGenerationIntegrationTest {
                     "결과: 생성",
                     "제목: " + g.title(),
                     "본문: " + g.body(),
-                    "호재/악재: " + g.sentiment(),
+                    "호재/악재: " + g.sentiment() + " " + g.sentimentPercent() + "%",
                     "공시 요약: " + g.summary());
             case NewsGenerationResult.Skipped s -> List.of(
                     "결과: 미생성",
@@ -107,7 +107,7 @@ class OpenRouterNewsGenerationIntegrationTest {
                     "결과: 생성",
                     "제목: " + g.title(),
                     "본문: " + g.body(),
-                    "호재/악재: " + g.sentiment());
+                    "호재/악재: " + g.sentiment() + " " + g.sentimentPercent() + "%");
             case ReportNewsGenerationResult.Skipped s -> List.of(
                     "결과: 미생성");
             case ReportNewsGenerationResult.Failed f -> List.of(

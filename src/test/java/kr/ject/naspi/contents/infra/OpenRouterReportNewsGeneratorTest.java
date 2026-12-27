@@ -13,6 +13,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import kr.ject.naspi.contents.domain.NewsSentiment;
@@ -61,7 +62,7 @@ class OpenRouterReportNewsGeneratorTest {
                 .andExpect(jsonPath("$.response_format.type").value("json_schema"))
                 .andExpect(jsonPath("$.response_format.json_schema.strict").value(true))
                 .andExpect(jsonPath("$.response_format.json_schema.schema.required.length()")
-                        .value(4))
+                        .value(5))
                 .andExpect(jsonPath("$.provider.require_parameters").value(true))
                 .andExpect(jsonPath("$.messages[-1].role").value("user"))
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
@@ -111,7 +112,7 @@ class OpenRouterReportNewsGeneratorTest {
         ReportNewsGenerationResult result = generator.generate(SOURCE);
 
         assertThat(result).isEqualTo(
-                new ReportNewsGenerationResult.Generated(TITLE, BODY, NewsSentiment.POSITIVE));
+                new ReportNewsGenerationResult.Generated(TITLE, BODY, NewsSentiment.POSITIVE, 80));
     }
 
     @Test
@@ -203,9 +204,25 @@ class OpenRouterReportNewsGeneratorTest {
         server.verify();
     }
 
+    @Test
+    @DisplayName("호재·악재 강도가 없거나 0~100을 벗어나면 재시도한다")
+    void invalidSentimentPercentIsRetried() {
+        Map<String, Object> missing = new HashMap<>(output(TITLE, BODY));
+        missing.remove("sentimentPercent");
+        Map<String, Object> outOfRange = new HashMap<>(output(TITLE, BODY));
+        outOfRange.put("sentimentPercent", 101);
+        server.expect(once(), requestTo(URL)).andRespond(ok(missing));
+        server.expect(once(), requestTo(URL)).andRespond(ok(outOfRange));
+        server.expect(once(), requestTo(URL)).andRespond(ok(output(TITLE, BODY)));
+
+        assertThat(generator.generate(SOURCE))
+                .isInstanceOf(ReportNewsGenerationResult.Generated.class);
+        server.verify();
+    }
+
     private Map<String, Object> output(String title, String body) {
         return Map.of("publishable", true, "title", title, "body", body,
-                "sentiment", "POSITIVE");
+                "sentiment", "POSITIVE", "sentimentPercent", 80);
     }
 
     private ResponseCreator ok(Map<String, Object> output) {

@@ -125,7 +125,8 @@ public class NewsQueryService {
                     return new NewsListItem(n.getId(), n.getStockId(),
                             stock == null ? null : stock.name(),
                             stock == null ? null : stock.color(), n.getType(), n.getTitle(),
-                            n.getBody(), n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
+                            n.getBody(), n.getSentiment(), n.getSentimentPercent(),
+                            n.getTradingDay(), n.getCreatedAt(),
                             n.getPublishedAt(), reporterPlayerId,
                             isMine(reporterPlayerId, playerId),
                             n.getReportId() == null ? List.of()
@@ -181,7 +182,8 @@ public class NewsQueryService {
         Long reporterPlayerId = n.getReportId() == null ? null
                 : reportRepository.findById(n.getReportId()).orElseThrow().getReporterPlayerId();
         return new NewsDetail(n.getId(), n.getStockId(), stockName, n.getType(), n.getTitle(),
-                n.getBody(), n.getSentiment(), n.getTradingDay(), n.getCreatedAt(),
+                n.getBody(), n.getSentiment(), n.getSentimentPercent(),
+                n.getTradingDay(), n.getCreatedAt(),
                 n.getPublishedAt(), reporterPlayerId, isMine(reporterPlayerId, playerId),
                 n.getReportId() == null ? List.of()
                         : imageService.issueReportUrls(n.getReportId()),

@@ -122,7 +122,8 @@ public class DisclosureLookupController {
                     `previewComment` 대신 `comments`를 주고 `news`가 더해진다.
                     - `images`: 첨부 순서대로 전체 이미지 (없으면 빈 배열).
                     - `news`: 공시로 만든 AI 뉴스. `status`가 `PUBLISHED`(발행) 또는 `FAILED`(생성 실패)일 때만 \
-                    준다. `title`, `body`, `sentiment`(`POSITIVE`=호재, `NEGATIVE`=악재)는 \
+                    준다. `title`, `body`, `sentiment`(`POSITIVE`=호재, `NEGATIVE`=악재), \
+                    `sentimentPercent`(호재·악재 강도 0~100. 강도를 판단하기 전에 발행된 뉴스면 `null`)는 \
                     `PUBLISHED`일 때만 있고 `FAILED`면 `null`이다. 생성 중이거나 기사로 쓸 내용이 없어 생성하지 않은 뉴스는 주지 않아 \
                     `news`가 `null`이다.
                     """ + FIELDS + """

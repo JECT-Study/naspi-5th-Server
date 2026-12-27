@@ -313,7 +313,7 @@ class ReportServiceTest {
     private void publish(long newsId) {
         News news = entityManager.find(News.class, newsId);
         news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
-                NewsSentiment.POSITIVE), NOW);
+                NewsSentiment.POSITIVE, 80), NOW);
         entityManager.flush();
     }
 

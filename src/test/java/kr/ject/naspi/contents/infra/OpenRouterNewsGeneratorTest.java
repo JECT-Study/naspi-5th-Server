@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import kr.ject.naspi.contents.domain.NewsGenerationResult;
@@ -59,7 +60,7 @@ class OpenRouterNewsGeneratorTest {
                 .andExpect(jsonPath("$.response_format.type").value("json_schema"))
                 .andExpect(jsonPath("$.response_format.json_schema.strict").value(true))
                 .andExpect(jsonPath("$.response_format.json_schema.schema.required.length()")
-                        .value(6))
+                        .value(7))
                 .andExpect(jsonPath("$.provider.require_parameters").value(true))
                 .andExpect(jsonPath("$.messages[-1].role").value("user"))
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
@@ -104,7 +105,7 @@ class OpenRouterNewsGeneratorTest {
         NewsGenerationResult result = generator.generate(SOURCE);
 
         assertThat(result).isEqualTo(new NewsGenerationResult.Generated(
-                "헬스장 3개월 등록", "체력 개선 기대감", NewsSentiment.POSITIVE, "헬스장 3개월 등록"));
+                "헬스장 3개월 등록", "체력 개선 기대감", NewsSentiment.POSITIVE, 80, "헬스장 3개월 등록"));
     }
 
     @Test
@@ -112,7 +113,7 @@ class OpenRouterNewsGeneratorTest {
     void skippedIsNotRetried() {
         server.expect(once(), requestTo(URL)).andRespond(ok(Map.of(
                 "publishable", false, "reason", "판독 불가", "title", "", "body", "",
-                "sentiment", "POSITIVE", "summary", "")));
+                "sentiment", "POSITIVE", "sentimentPercent", 0, "summary", "")));
 
         NewsGenerationResult result = generator.generate(SOURCE);
 
@@ -156,9 +157,25 @@ class OpenRouterNewsGeneratorTest {
         server.verify();
     }
 
+    @Test
+    @DisplayName("호재·악재 강도가 없거나 0~100을 벗어나면 재시도한다")
+    void invalidSentimentPercentIsRetried() {
+        Map<String, Object> missing = new HashMap<>(output("제목", "본문"));
+        missing.remove("sentimentPercent");
+        Map<String, Object> outOfRange = new HashMap<>(output("제목", "본문"));
+        outOfRange.put("sentimentPercent", 101);
+        server.expect(once(), requestTo(URL)).andRespond(ok(missing));
+        server.expect(once(), requestTo(URL)).andRespond(ok(outOfRange));
+        server.expect(once(), requestTo(URL)).andRespond(ok(output("제목", "본문")));
+
+        assertThat(generator.generate(SOURCE))
+                .isInstanceOf(NewsGenerationResult.Generated.class);
+        server.verify();
+    }
+
     private Map<String, Object> output(String title, String body) {
         return Map.of("publishable", true, "reason", "", "title", title, "body", body,
-                "sentiment", "POSITIVE", "summary", title);
+                "sentiment", "POSITIVE", "sentimentPercent", 80, "summary", title);
     }
 
     private ResponseCreator ok(Map<String, Object> output) {

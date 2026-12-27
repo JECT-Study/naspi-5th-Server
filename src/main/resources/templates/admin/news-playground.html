@@ -110,7 +110,8 @@
             <div class="level-left">
                 <span class="level-item has-text-weight-bold" th:text="|${t.round}회차|"></span>
                 <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.outcome})}"></span></span>
-                <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.sentiment})}"></span></span>
+                <span class="level-item"><span th:replace="~{admin/fragments :: tag(${t.sentiment})}"></span>
+                <span th:if="${t.sentimentPercent != null}" th:text="|${t.sentimentPercent}%|"></span></span>
             </div>
             <div class="level-right">
                 <span class="level-item tag is-light" th:text="|${t.elapsedMillis} ms|"></span>

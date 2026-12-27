@@ -203,7 +203,7 @@ class NewsQueryServiceTest {
         News news = News.requestFrom(source, NOW);
         ReflectionTestUtils.setField(news, "disclosureId", null);
         news.complete(new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, "요약"), PUBLISHED_AT);
+                NewsSentiment.POSITIVE, 80, "요약"), PUBLISHED_AT);
         long id = entityManager.persistAndFlush(news).getId();
 
         assertThat(queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, id).disclosure())
@@ -221,7 +221,7 @@ class NewsQueryServiceTest {
 
         assertThat(detail).usingRecursiveComparison().ignoringFields("comments")
                 .isEqualTo(new NewsDetail(id, STOCK_ID, "종목A", NewsType.DISCLOSURE, "뉴스 제목",
-                        "뉴스 본문", NewsSentiment.NEGATIVE, 2, NOW, PUBLISHED_AT, null, false,
+                        "뉴스 본문", NewsSentiment.NEGATIVE, 80, 2, NOW, PUBLISHED_AT, null, false,
                         List.of(), null,
                         new NewsDisclosure(disclosureId, "공시", "본문", NOW)));
         assertThat(detail.comments()).extracting(CommentItem::commentId)
@@ -276,7 +276,7 @@ class NewsQueryServiceTest {
         long disclosureNews = published(LEAGUE_ID, STOCK_ID, NewsSentiment.POSITIVE);
         long reportNews = reportNews(LEAGUE_ID, STOCK_ID,
                 new ReportNewsGenerationResult.Generated("종목A, 소식", "본문 제보자 철수",
-                        NewsSentiment.NEGATIVE), PUBLISHED_AT.plusMinutes(5));
+                        NewsSentiment.NEGATIVE, 80), PUBLISHED_AT.plusMinutes(5));
 
         NewsPage page = queryService.findByStock(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, null, 20);
 
@@ -290,7 +290,7 @@ class NewsQueryServiceTest {
     void reportNewsDetail() {
         long id = reportNews(LEAGUE_ID, STOCK_ID,
                 new ReportNewsGenerationResult.Generated("종목A, 소식", "본문 제보자 철수",
-                        NewsSentiment.POSITIVE), PUBLISHED_AT);
+                        NewsSentiment.POSITIVE, 80), PUBLISHED_AT);
 
         NewsDetail detail = queryService.getDetail(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, id);
 
@@ -304,12 +304,12 @@ class NewsQueryServiceTest {
     void reporterAndMine() {
         long disclosureNews = published(LEAGUE_ID, STOCK_ID, NewsSentiment.POSITIVE);
         long mine = reportNews(LEAGUE_ID, STOCK_ID, new ReportNewsGenerationResult.Generated(
-                "종목A, 내 소식", "본문 제보자 철수", NewsSentiment.POSITIVE), PUBLISHED_AT);
+                "종목A, 내 소식", "본문 제보자 철수", NewsSentiment.POSITIVE, 80), PUBLISHED_AT);
         Report othersReport = entityManager.persistAndFlush(Report.submit(LEAGUE_ID, STOCK_ID,
                 OTHER_REPORTER_PLAYER_ID, ReportBody.of("제보"), 2, NOW));
         News othersNews = entityManager.persistAndFlush(News.requestFromReport(othersReport, NOW));
         othersNews.complete(new ReportNewsGenerationResult.Generated("종목A, 남 소식",
-                "본문 제보자 영희", NewsSentiment.NEGATIVE), PUBLISHED_AT);
+                "본문 제보자 영희", NewsSentiment.NEGATIVE, 80), PUBLISHED_AT);
         entityManager.flush();
 
         NewsPage page = queryService.findByStock(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, null, 20);
@@ -351,7 +351,7 @@ class NewsQueryServiceTest {
     @DisplayName("제보자가 삭제한 제보 뉴스와 그 댓글은 목록·상세·댓글에서 조회되지 않는다")
     void deletedReportNewsHidden() {
         long id = reportNews(LEAGUE_ID, STOCK_ID, new ReportNewsGenerationResult.Generated(
-                "종목A, 소식", "본문 제보자 철수", NewsSentiment.POSITIVE), PUBLISHED_AT);
+                "종목A, 소식", "본문 제보자 철수", NewsSentiment.POSITIVE, 80), PUBLISHED_AT);
         comment(id, VIEWER_PLAYER_ID, "댓글");
         entityManager.find(News.class, id).delete(VIEWER_PLAYER_ID, VIEWER_PLAYER_ID);
         entityManager.flush();
@@ -369,13 +369,13 @@ class NewsQueryServiceTest {
     void reportNewsImages() {
         long disclosureNews = published(LEAGUE_ID, STOCK_ID, NewsSentiment.POSITIVE);
         long withImages = reportNews(LEAGUE_ID, STOCK_ID, new ReportNewsGenerationResult.Generated(
-                "종목A, 사진 소식", "본문 제보자 철수", NewsSentiment.POSITIVE), PUBLISHED_AT);
+                "종목A, 사진 소식", "본문 제보자 철수", NewsSentiment.POSITIVE, 80), PUBLISHED_AT);
         long reportId = entityManager.find(News.class, withImages).getReportId();
         reportImage(reportId, 1, "k-second");
         reportImage(reportId, 0, "k-first");
         long withoutImages = reportNews(LEAGUE_ID, STOCK_ID,
                 new ReportNewsGenerationResult.Generated("종목A, 글 소식", "본문 제보자 철수",
-                        NewsSentiment.POSITIVE), PUBLISHED_AT);
+                        NewsSentiment.POSITIVE, 80), PUBLISHED_AT);
 
         NewsPage page = queryService.findByStock(VIEWER_MEMBER_ID, LEAGUE_ID, STOCK_ID, null, 20);
 
@@ -415,7 +415,7 @@ class NewsQueryServiceTest {
 
     private long published(long leagueId, long stockId, NewsSentiment sentiment) {
         return news(leagueId, stockId, new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
-                sentiment, "요약"));
+                sentiment, 80, "요약"));
     }
 
     /** 종목에 발행 일시를 지정한 뉴스를 만든다. */
@@ -424,7 +424,7 @@ class NewsQueryServiceTest {
                 STOCK_ID, 70L, DisclosureTitle.of("공시"), DisclosureBody.of("본문"), 2, NOW));
         News news = News.requestFrom(disclosure, NOW);
         news.complete(new NewsGenerationResult.Generated("뉴스 제목", "뉴스 본문",
-                NewsSentiment.POSITIVE, "요약"), publishedAt);
+                NewsSentiment.POSITIVE, 80, "요약"), publishedAt);
         return entityManager.persistAndFlush(news).getId();
     }
 
