@@ -3,6 +3,9 @@
       th:replace="~{admin/layout :: layout('리그', 'leagues', ~{::main})}">
 <body>
 <main>
+<div class="buttons is-right">
+    <a class="button is-small is-primary" th:href="@{/admin/leagues/new}">회원 선택해 리그 생성</a>
+</div>
 
 <form class="box" method="get" th:action="@{/admin/leagues}">
     <div class="columns is-multiline">
