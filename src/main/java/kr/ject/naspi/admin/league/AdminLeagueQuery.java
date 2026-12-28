@@ -54,6 +54,14 @@ class AdminLeagueQuery {
             from trading_day t
             """;
 
+    private static final String MEMBER_OPTION_SELECT = """
+            select m.id as id, m.name as name,
+                   (select count(*) from player p join league l on l.id = p.league_id
+                    where p.member_id = m.id
+                        and l.status in ('WAITING', 'STARTED')) as ongoing_count
+            from member m
+            """;
+
     private static final String MEMBER_NAME_CONDITION = """
             exists (select 1 from player mp join member mm on mm.id = mp.member_id
                     where mp.league_id = l.id and lower(mm.name) like :memberName)""";
@@ -96,6 +104,13 @@ class AdminLeagueQuery {
                 .eq("t.league_id = :leagueId", "leagueId", leagueId)
                 .list(em, TRADING_DAY_SELECT, "order by t.day_number",
                         AdminLeagueQuery::toTradingDay);
+    }
+
+    /** 리그 생성 화면에서 고를 전체 회원. 최근 가입한 순서다. */
+    List<MemberOption> memberOptions() {
+        return new NativeSql().list(em, MEMBER_OPTION_SELECT, "order by m.id desc",
+                row -> new MemberOption(longValue(row, "id"), text(row, "name"),
+                        longValue(row, "ongoing_count")));
     }
 
     private static LeagueRow toLeague(Tuple row) {
