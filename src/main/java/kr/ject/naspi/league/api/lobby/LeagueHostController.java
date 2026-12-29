@@ -50,7 +50,7 @@ public class LeagueHostController {
                     **요청**
                     - 로그인 세션 쿠키가 필요하다. \
                     `credentials: 'include'`(axios: `withCredentials: true`)로 호출한다.
-                    - 리그 이름: 1~12자, 모든 문자 가능, 다른 리그와 이름이 같아도 된다.
+                    - 리그 이름: 1~12자, 특수문자 가능, 이모지 불가, 다른 리그와 이름이 같아도 된다.
 
                     **성공 시** HTTP 200, `code` `"000"`, `data.leagueId`·`data.name`.
 
@@ -58,7 +58,7 @@ public class LeagueHostController {
 
                     | HTTP | code | 상황 | 프론트 처리 |
                     |---|---|---|---|
-                    | 200 | `"200"` | 리그 이름이 비었거나 12자 초과 | 메시지 표시 후 다시 입력 |
+                    | 200 | `"200"` | 리그 이름이 비었거나 12자 초과 또는 이모지 포함 | 메시지 표시 후 다시 입력 |
                     | 400 | `"002"` | 이름 누락 | 다시 입력 |
                     """ + COMMON_FAILURES)
     @PostMapping("/api/leagues/{leagueId}/name")

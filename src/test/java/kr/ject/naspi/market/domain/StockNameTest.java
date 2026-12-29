@@ -15,8 +15,8 @@ class StockNameTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"가", "나스피", "Naspi", "나스피 2호", "열두글자이름입니다열두글", "あいう",
-            "나스피!", "a-b", "나스피😀", "!1"})
-    @DisplayName("종목 이름은 특수문자를 포함한 모든 문자를 12자까지 사용할 수 있다 (글자·숫자가 하나 이상 있어야 한다)")
+            "나스피!", "a-b", "나스피★", "!1"})
+    @DisplayName("종목 이름은 특수문자를 포함해 이모지를 뺀 모든 문자를 12자까지 사용할 수 있다 (글자·숫자가 하나 이상 있어야 한다)")
     void validName(String value) {
         assertThat(StockName.of(value).getValue()).isEqualTo(value);
     }
@@ -35,14 +35,11 @@ class StockNameTest {
         assertInvalid("열세글자이름입니다열세글자");
     }
 
-    @Test
-    @DisplayName("조합 이모지도 한 글자로 센다 (나스피 + 🇰🇷 9개 = 12자 허용, 10개면 거부)")
-    void compositeEmojiCountsAsOneCharacter() {
-        String flag = "🇰🇷";
-
-        assertThat(StockName.of("나스피" + flag.repeat(9)).getValue())
-                .isEqualTo("나스피" + flag.repeat(9));
-        assertInvalid("나스피" + flag.repeat(10));
+    @ParameterizedTest
+    @ValueSource(strings = {"나스피😀", "😀나스피", "나스피🇰🇷", "나스피⭐", "1️⃣번주"})
+    @DisplayName("종목 이름에는 이모지를 사용할 수 없다 (글자와 섞여 있어도 INVALID_STOCK_NAME)")
+    void emojiNotAllowed(String value) {
+        assertInvalid(value);
     }
 
     @ParameterizedTest
