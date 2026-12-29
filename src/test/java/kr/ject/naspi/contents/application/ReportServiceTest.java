@@ -312,7 +312,7 @@ class ReportServiceTest {
     /** 생성 중인 제보 뉴스를 발행 상태로 만든다. */
     private void publish(long newsId) {
         News news = entityManager.find(News.class, newsId);
-        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
+        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문",
                 NewsSentiment.POSITIVE, 80), NOW);
         entityManager.flush();
     }

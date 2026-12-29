@@ -27,6 +27,7 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param createdAt 뉴스 생성 요청 일시 (KST)
  * @param publishedAt 발행 일시 (KST)
  * @param reporterPlayerId 제보자 플레이어 ID. 공시 기반 뉴스면 null
+ * @param reporterName 제보자 이름 (탈퇴한 제보자는 "탈퇴한 사용자"). 공시 기반 뉴스면 null
  * @param mine 내가 제보한 뉴스인지 (삭제 버튼 표시용). 공시 기반 뉴스면 항상 false
  * @param images 제보 첨부 이미지 (첨부 순서). 공시 기반 뉴스이거나 이미지가 없으면 빈 목록
  * @param commentCount 댓글 수
@@ -38,7 +39,7 @@ public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
                                    String body, NewsSentiment sentiment,
                                    Integer sentimentPercent, int tradingDay,
                                    LocalDateTime createdAt, LocalDateTime publishedAt,
-                                   Long reporterPlayerId, boolean mine,
+                                   Long reporterPlayerId, String reporterName, boolean mine,
                                    List<NewsImageResponse> images, long commentCount,
                                    CommentResponse previewComment)
         implements FeedItemResponse {
@@ -53,7 +54,7 @@ public record NewsListItemResponse(FeedItemType type, long newsId, long stockId,
         return new NewsListItemResponse(item.type(), item.newsId(), item.stockId(),
                 item.stockName(), item.stockColor(), item.newsType(), item.title(), item.body(),
                 item.sentiment(), item.sentimentPercent(), item.tradingDay(), item.createdAt(),
-                item.publishedAt(), item.reporterPlayerId(), item.mine(),
+                item.publishedAt(), item.reporterPlayerId(), item.reporterName(), item.mine(),
                 item.images().stream().map(NewsImageResponse::from).toList(),
                 item.comments().commentCount(),
                 CommentResponse.from(item.comments().previewComment()));
