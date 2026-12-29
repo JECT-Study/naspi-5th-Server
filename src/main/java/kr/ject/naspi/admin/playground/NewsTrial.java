@@ -13,7 +13,7 @@ import kr.ject.naspi.contents.domain.ReportNewsGenerationResult;
  * @param title 제목
  * @param body 본문
  * @param sentiment 호재·악재
- * @param sentimentPercent 호재·악재 강도 (0~100%)
+ * @param sentimentPercent 호재·악재 강도 (1~99%)
  * @param summary 공시 요약 (공시 기반만)
  * @param reason 생략·실패 사유, 예외 메시지
  */

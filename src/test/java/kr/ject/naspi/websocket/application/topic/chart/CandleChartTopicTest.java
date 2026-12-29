@@ -3,12 +3,14 @@ package kr.ject.naspi.websocket.application.topic.chart;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -19,11 +21,12 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
+import kr.ject.naspi.market.application.CurrentPricesChanged;
 import kr.ject.naspi.market.application.LeagueStock;
 import kr.ject.naspi.market.application.StockQueryService;
-import kr.ject.naspi.order.application.CandleQueryService;
-import kr.ject.naspi.order.application.CandleView;
-import kr.ject.naspi.order.application.TradeExecuted;
+import kr.ject.naspi.trade.application.CandleQueryService;
+import kr.ject.naspi.trade.application.CandleView;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Candle;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Series;
@@ -35,6 +38,7 @@ import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.event.TransactionPhase;
@@ -45,12 +49,12 @@ class CandleChartTopicTest {
     private static final String CANDLES = "/topic/leagues/1/stocks/3/candles";
     private static final LocalDateTime T1420 = LocalDateTime.of(2026, 11, 9, 14, 20);
     private static final LocalDateTime T1430 = LocalDateTime.of(2026, 11, 9, 14, 30);
-    private static final kr.ject.naspi.order.application.CandleInterval ORDER_MINUTE_10 =
-            kr.ject.naspi.order.application.CandleInterval.MINUTE_10;
-    private static final kr.ject.naspi.order.application.CandleInterval ORDER_HOUR_1 =
-            kr.ject.naspi.order.application.CandleInterval.HOUR_1;
-    private static final kr.ject.naspi.order.application.CandleInterval ORDER_DAY_1 =
-            kr.ject.naspi.order.application.CandleInterval.DAY_1;
+    private static final kr.ject.naspi.trade.application.CandleInterval TRADE_MINUTE_10 =
+            kr.ject.naspi.trade.application.CandleInterval.MINUTE_10;
+    private static final kr.ject.naspi.trade.application.CandleInterval TRADE_HOUR_1 =
+            kr.ject.naspi.trade.application.CandleInterval.HOUR_1;
+    private static final kr.ject.naspi.trade.application.CandleInterval TRADE_DAY_1 =
+            kr.ject.naspi.trade.application.CandleInterval.DAY_1;
 
     private final TopicSubscriptions subscriptions = mock(TopicSubscriptions.class);
     private final CandleQueryService candleQueryService = mock(CandleQueryService.class);
@@ -74,7 +78,7 @@ class CandleChartTopicTest {
     @Test
     @DisplayName("토픽 캔들 항목의 필드 이름·타입은 과거 캔들 조회 REST 응답 항목과 같다")
     void candleSameStructureAsRest() throws ClassNotFoundException {
-        Class<?> rest = Class.forName("kr.ject.naspi.order.api.candle.CandleResponse");
+        Class<?> rest = Class.forName("kr.ject.naspi.trade.api.candle.CandleResponse");
 
         assertThat(types(Candle.class)).isEqualTo(types(rest));
     }
@@ -84,17 +88,17 @@ class CandleChartTopicTest {
     void intervalsSameAsRest() {
         assertThat(Arrays.stream(CandleInterval.values()).map(Enum::name))
                 .containsExactlyElementsOf(Arrays.stream(
-                        kr.ject.naspi.order.application.CandleInterval.values())
+                        kr.ject.naspi.trade.application.CandleInterval.values())
                         .map(Enum::name).toList());
     }
 
     @Test
     @DisplayName("체결되면 해당 종목 구독자에게 봉 단위별 전체 캔들의 마지막 2개와 종목명, 계산 시각을 발행한다")
-    void publishRecentCandlesOnTradeExecuted() {
+    void publishRecentCandlesOnTradeCompleted() {
         subscribe(1L, CANDLES);
         givenCandles(1L, 3L);
 
-        topic.onTradeExecuted(trade(1L, 3L));
+        topic.onTradeCompleted(trade(1L, 3L));
 
         verify(publisher).publish(new TopicMessage(CANDLES, CandleChartResponse.TYPE,
                 new CandleChartResponse("진영전자", List.of(
@@ -112,9 +116,35 @@ class CandleChartTopicTest {
     void noSubscriberNoQuery() {
         subscribe(1L, "/topic/leagues/1/stocks/4/candles", "/topic/leagues/1/stocks/3/orderbook");
 
-        topic.onTradeExecuted(trade(1L, 3L));
+        topic.onTradeCompleted(trade(1L, 3L));
 
         verifyNoInteractions(candleQueryService, publisher);
+    }
+
+    @Test
+    @DisplayName("현재가가 바뀌면 그 리그에서 구독 중인 종목마다 캔들을 발행하고, 바뀌지 않은 리그는 조회하지 않는다")
+    void publishOnCurrentPricesChanged() {
+        subscribe(1L, CANDLES, "/topic/leagues/1/stocks/3/orderbook");
+        subscribe(2L, "/topic/leagues/2/stocks/5/candles");
+        givenCandles(1L, 3L);
+
+        topic.onCurrentPricesChanged(new CurrentPricesChanged(Set.of(1L)));
+
+        verify(publisher).publish(argThat(message -> message.destination().equals(CANDLES)));
+        verifyNoMoreInteractions(publisher);
+        verify(candleQueryService, never()).getCandles(eq(2L), anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("현재가 변경은 트랜잭션 밖에서 발행되므로 일반 리스너로 받고, 웹소켓 발행 스레드 풀에서 비동기로 발행한다")
+    void priceListenerRunsOnTopicPool() throws NoSuchMethodException {
+        var method = CandleChartTopic.class.getMethod("onCurrentPricesChanged",
+                CurrentPricesChanged.class);
+
+        assertThat(method.getAnnotation(Async.class).value())
+                .isEqualTo(TopicPublishExecutor.BEAN_NAME);
+        assertThat(method.isAnnotationPresent(EventListener.class)).isTrue();
+        assertThat(method.isAnnotationPresent(TransactionalEventListener.class)).isFalse();
     }
 
     @Test
@@ -150,7 +180,7 @@ class CandleChartTopicTest {
         subscribe(1L, CANDLES);
         given(candleQueryService.getCandles(eq(1L), eq(3L), any())).willReturn(List.of());
 
-        topic.onTradeExecuted(trade(1L, 3L));
+        topic.onTradeCompleted(trade(1L, 3L));
 
         verifyNoInteractions(publisher);
     }
@@ -161,9 +191,9 @@ class CandleChartTopicTest {
         given(subscriptions.subscribedDestinations("/topic/leagues/")).willReturn(Set.of(
                 CANDLES, "/topic/leagues/1/stocks/4/candles",
                 "/topic/leagues/2/stocks/5/candles"));
-        given(candleQueryService.getCandles(1L, 3L, ORDER_MINUTE_10))
+        given(candleQueryService.getCandles(1L, 3L, TRADE_MINUTE_10))
                 .willThrow(new QueryTimeoutException("timeout"));
-        given(candleQueryService.getCandles(1L, 4L, ORDER_MINUTE_10))
+        given(candleQueryService.getCandles(1L, 4L, TRADE_MINUTE_10))
                 .willThrow(new NaspiBizException(ErrorCode.STOCK_NOT_FOUND));
         givenCandles(2L, 5L);
 
@@ -174,7 +204,7 @@ class CandleChartTopicTest {
     @Test
     @DisplayName("체결 발행은 커밋 이후 웹소켓 발행 스레드 풀에서 비동기로 한다")
     void tradeListenerRunsAfterCommitOnTopicPool() throws NoSuchMethodException {
-        var method = CandleChartTopic.class.getMethod("onTradeExecuted", TradeExecuted.class);
+        var method = CandleChartTopic.class.getMethod("onTradeCompleted", TradeCompleted.class);
 
         assertThat(method.getAnnotation(Async.class).value())
                 .isEqualTo(TopicPublishExecutor.BEAN_NAME);
@@ -192,20 +222,20 @@ class CandleChartTopicTest {
      * (봉 단위별 변환만 확인하는 값).
      */
     private void givenCandles(long leagueId, long stockId) {
-        given(candleQueryService.getCandles(leagueId, stockId, ORDER_MINUTE_10))
+        given(candleQueryService.getCandles(leagueId, stockId, TRADE_MINUTE_10))
                 .willReturn(List.of(
                         new CandleView(T1420.minusMinutes(10), 10_000, 10_000, 10_000, 10_000, 0),
                         new CandleView(T1420, 10_000, 10_200, 9_900, 10_100, 7),
                         new CandleView(T1430, 10_100, 10_300, 10_100, 10_300, 2)));
-        given(candleQueryService.getCandles(leagueId, stockId, ORDER_HOUR_1))
+        given(candleQueryService.getCandles(leagueId, stockId, TRADE_HOUR_1))
                 .willReturn(List.of(new CandleView(LocalDateTime.of(2026, 11, 9, 14, 0), 10_000,
                         10_300, 9_900, 10_300, 9)));
-        given(candleQueryService.getCandles(leagueId, stockId, ORDER_DAY_1))
+        given(candleQueryService.getCandles(leagueId, stockId, TRADE_DAY_1))
                 .willReturn(List.of());
     }
 
-    private static TradeExecuted trade(long leagueId, long stockId) {
-        return new TradeExecuted(leagueId, stockId, 11L, 12L, 7L, 8L, 10_300, 2, T1430, false);
+    private static TradeCompleted trade(long leagueId, long stockId) {
+        return new TradeCompleted(leagueId, stockId, 7L);
     }
 
     private static Set<String> types(Class<?> recordClass) {

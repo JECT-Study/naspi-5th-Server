@@ -7,10 +7,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import java.time.LocalDateTime;
 import java.util.Set;
 import kr.ject.naspi.market.application.CurrentPricesChanged;
-import kr.ject.naspi.order.application.TradeExecuted;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,8 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringJUnitConfig(StockTopicTransactionTest.Config.class)
 class StockTopicTransactionTest {
-
-    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 27, 21, 30, 1);
 
     @Configuration
     @EnableTransactionManagement
@@ -137,7 +134,7 @@ class StockTopicTransactionTest {
                 status -> eventPublisher.publishEvent(trade()))).doesNotThrowAnyException();
     }
 
-    private static TradeExecuted trade() {
-        return new TradeExecuted(1L, 100L, 11L, 12L, 7L, 8L, 10_500, 3, NOW, false);
+    private static TradeCompleted trade() {
+        return new TradeCompleted(1L, 100L, 7L);
     }
 }

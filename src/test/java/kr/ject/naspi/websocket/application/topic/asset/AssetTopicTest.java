@@ -27,10 +27,7 @@ import kr.ject.naspi.common.security.LoginMember;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.league.application.LeagueQueryService;
 import kr.ject.naspi.market.application.CurrentPricesChanged;
-import kr.ject.naspi.order.application.OrderCanceled;
-import kr.ject.naspi.order.application.OrderPlaced;
-import kr.ject.naspi.order.application.TradeExecuted;
-import kr.ject.naspi.order.domain.CancelReason;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.api.WebSocketConfig;
 import kr.ject.naspi.websocket.api.response.asset.AssetResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
@@ -136,33 +133,16 @@ class AssetTopicTest {
     }
 
     @Test
-    @DisplayName("체결되면 매수자·매도자 중 구독 중인 플레이어에게만 발행한다")
-    void publishToBuyerAndSeller() {
-        subscribe(1L, "/topic/leagues/1/players/7/assets", "/topic/leagues/1/players/8/assets",
-                "/topic/leagues/1/players/9/assets");
-        given(query.getAssets(1L, List.of(7L, 8L))).willReturn(List.of(asset(7L), asset(8L)));
-
-        topic.onTradeExecuted(
-                new TradeExecuted(1L, 100L, 11L, 12L, 7L, 8L, 10_500, 3, AS_OF, false));
-
-        verify(query).getAssets(1L, List.of(7L, 8L));
-        verify(publisher).publish(message(1L, 7L));
-        verify(publisher).publish(message(1L, 8L));
-        verify(publisher, never()).publish(message(1L, 9L));
-    }
-
-    @Test
-    @DisplayName("주문을 접수·취소하면 주문한 플레이어에게만 발행하고, 구독하지 않았으면 조회하지 않는다")
-    void publishToOrderingPlayer() {
+    @DisplayName("현재가로 매수·매도하면 주문한 플레이어에게만 발행하고, 구독하지 않았으면 조회하지 않는다")
+    void publishToTradingPlayer() {
         subscribe(1L, "/topic/leagues/1/players/7/assets", "/topic/leagues/1/players/8/assets");
         given(query.getAssets(1L, List.of(7L))).willReturn(List.of(asset(7L)));
 
-        topic.onOrderPlaced(new OrderPlaced(1L, 100L, 11L, 7L));
-        topic.onOrderCanceled(new OrderCanceled(1L, 100L, 11L, 7L, CancelReason.USER_REQUESTED));
-        topic.onOrderPlaced(new OrderPlaced(1L, 100L, 12L, 99L));
+        topic.onTradeCompleted(new TradeCompleted(1L, 100L, 7L));
+        topic.onTradeCompleted(new TradeCompleted(1L, 100L, 99L));
 
-        verify(publisher, times(2)).publish(message(1L, 7L));
-        verify(query, times(2)).getAssets(anyLong(), anyCollection());
+        verify(query, times(1)).getAssets(anyLong(), anyCollection());
+        verify(publisher).publish(message(1L, 7L));
         verify(publisher, never()).publish(message(1L, 8L));
     }
 
@@ -171,9 +151,7 @@ class AssetTopicTest {
     void listenersRunAsyncOnTopicPool() throws NoSuchMethodException {
         List<Method> listeners = List.of(
                 AssetTopic.class.getMethod("onCurrentPricesChanged", CurrentPricesChanged.class),
-                AssetTopic.class.getMethod("onTradeExecuted", TradeExecuted.class),
-                AssetTopic.class.getMethod("onOrderPlaced", OrderPlaced.class),
-                AssetTopic.class.getMethod("onOrderCanceled", OrderCanceled.class));
+                AssetTopic.class.getMethod("onTradeCompleted", TradeCompleted.class));
 
         assertThat(listeners).allSatisfy(method -> assertThat(
                 method.getAnnotation(Async.class).value())
@@ -233,7 +211,7 @@ class AssetTopicTest {
     }
 
     static AssetResponse asset(long playerId) {
-        return new AssetResponse(playerId, 50_000_000, 50_000_000, 50_000_000, 100_000_000, 0,
+        return new AssetResponse(playerId, 50_000_000, 50_000_000, 100_000_000, 0,
                 new BigDecimal("0.0"), List.of(), AS_OF);
     }
 

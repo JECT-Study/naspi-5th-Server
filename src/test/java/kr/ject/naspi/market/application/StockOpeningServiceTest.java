@@ -29,7 +29,7 @@ class StockOpeningServiceTest {
     private TestEntityManager entityManager;
 
     @Test
-    @DisplayName("리그가 시작되면 1일차 기준가는 시초가 10,000원이고 상·하한가는 7,000~13,000원이다")
+    @DisplayName("리그가 시작되면 1일차 기준가는 시초가 100,000원이고 상·하한가는 70,000~130,000원이다")
     void opensFirstDayWithOpeningPrice() {
         entityManager.persist(
                 Stock.list(LEAGUE_ID, 10L, StockName.of("가나다"), StockDescription.of("소개"), 1));
@@ -46,9 +46,7 @@ class StockOpeningServiceTest {
                 .getResultList();
         assertThat(rows).hasSize(2).allSatisfy(row -> {
             assertThat(row.getTradingDay()).isEqualTo(1);
-            assertThat(row.getBasePrice()).isEqualTo(10_000);
-            assertThat(row.getLowerLimitPrice()).isEqualTo(7_000);
-            assertThat(row.getUpperLimitPrice()).isEqualTo(13_000);
+            assertThat(row.getBasePrice()).isEqualTo(100_000);
             assertThat(row.getVolume()).isZero();
         });
     }

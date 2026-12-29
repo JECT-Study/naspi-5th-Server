@@ -104,8 +104,6 @@ REST `GET /api/leagues/{leagueId}/stocks`의 `data` 각 항목에서 `mine`만 �
 | stocks[].listerName | String | 상장자 이름 | 시작된 리그에서 탈퇴한 상장자면 '탈퇴한 사용자' |
 | stocks[].currentPrice | Long | 현재가 (원) | |
 | stocks[].basePrice | Long | 기준가 (원) | 직전 거래일 종가, 첫 거래일은 시초가 |
-| stocks[].upperLimitPrice | Long | 상한가 (원) | |
-| stocks[].lowerLimitPrice | Long | 하한가 (원) | |
 | stocks[].changeAmount | Long | 등락액 (원) | 기준가 대비. 하락이면 음수 |
 | stocks[].changeRate | Number | 등락률 (%) | `(현재가 - 기준가) / 기준가 × 100`. 소수점 첫째 자리. 하락이면 음수 |
 | stocks[].volume | Long | 현재 거래일 거래량 (주) | |
@@ -124,13 +122,13 @@ message-id:a1b2c3-0
     "stocks": [
       {
         "stockId": 1, "name": "수빈전자", "description": "성실함이 주력 사업입니다.", "listerName": "수빈",
-        "currentPrice": 12500, "basePrice": 10000, "upperLimitPrice": 13000, "lowerLimitPrice": 7000,
-        "changeAmount": 2500, "changeRate": 25.0, "volume": 5
+        "currentPrice": 112000, "basePrice": 100000,
+        "changeAmount": 12000, "changeRate": 12.0, "volume": 5
       },
       {
         "stockId": 2, "name": "민준건설", "description": "튼튼하게 짓습니다.", "listerName": "민준",
-        "currentPrice": 9800, "basePrice": 10000, "upperLimitPrice": 13000, "lowerLimitPrice": 7000,
-        "changeAmount": -200, "changeRate": -2.0, "volume": 12
+        "currentPrice": 97000, "basePrice": 100000,
+        "changeAmount": -3000, "changeRate": -3.0, "volume": 12
       }
     ],
     "asOf": "2026-11-27T21:30:01.123456"
@@ -188,7 +186,7 @@ content-length:0
 
 1. **없는 리그 ID, 입장하지 않은 리그, 종료 시각이 지난 리그로 구독한 경우:** `ERROR` 프레임(`토픽 구독 권한이 없습니다: ...`)을 받고 연결 전체가 끊깁니다.
 2. **리그 시작 전:** 구독은 되지만 시세가 바뀌지 않아 메시지가 오지 않습니다. 시작되면 REST로 다시 조회합니다.
-3. **거래일 전환(09:00):** 기준가·상하한가·등락률·거래량이 초기화되지만 체결 전까지는 메시지가 오지 않습니다. 09:00를 넘기면 REST로 다시 조회합니다.
+3. **거래일 전환(09:00):** 기준가·등락률·거래량이 초기화되지만 체결이나 현재가 변경 전까지는 메시지가 오지 않습니다. 09:00를 넘기면 REST로 다시 조회합니다.
 4. **종목 소개 수정:** 진행 중인 리그에서 소개를 고쳐도 다음 시세 변경 전까지는 메시지가 오지 않습니다.
 5. **연결이 끊긴 동안의 변화:** 다시 받을 수 없습니다. 다시 연결한 직후 `GET /api/leagues/{leagueId}/stocks`로 현재 상태를 받습니다.
 
@@ -293,8 +291,6 @@ export type Stock = {
   listerName: string;
   currentPrice: number | null;
   basePrice: number | null;
-  upperLimitPrice: number | null;
-  lowerLimitPrice: number | null;
   changeAmount: number | null;
   changeRate: number | null;
   volume: number | null;

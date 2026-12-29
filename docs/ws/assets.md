@@ -80,8 +80,7 @@ destination:/topic/leagues/1/players/12/assets
 | **원인** | **받는 사람** |
 | --- | --- |
 | 현재가 변경 | 그 리그의 구독자 전원 |
-| 체결 | 매수자·매도자 |
-| 주문 접수·취소·만료 (예약금·예약 수량 변동) | 주문한 플레이어 |
+| 현재가 매수·매도 | 주문한 사람 |
 
 ### 받는 메시지
 
@@ -102,8 +101,7 @@ REST `GET /assets/me`의 `data`와 같은 필드에 `asOf`만 더해 보냅니�
 | **필드** | **타입** | **설명** | **비고** |
 | --- | --- | --- | --- |
 | playerId | Long | 내 플레이어 ID |  |
-| deposit | Long | 보유 현금 (원) | 대기 중인 매수 주문에 묶인 예약금 포함 |
-| orderableDeposit | Long | 주문 가능 현금 (원) | `deposit - 매수 예약금` |
+| deposit | Long | 보유 현금 (원) | 전액을 매수에 쓸 수 있습니다 |
 | stockValuation | Long | 보유 주식 평가 금액 합계 (원) | `Σ holdings[].valuation` |
 | totalAsset | Long | 총자산 (원) | `deposit + stockValuation` |
 | totalProfit | Long | 총자산 평가 손익 (원) | `totalAsset - 100,000,000`. 음수 가능 |
@@ -113,8 +111,7 @@ REST `GET /assets/me`의 `data`와 같은 필드에 `asOf`만 더해 보냅니�
 | holdings[].stockId | Long | 종목 ID |  |
 | holdings[].stockName | String | 종목 이름 | 상장자 이름 |
 | holdings[].treasuryStock | Boolean | 자사주(내 종목) 여부 |  |
-| holdings[].quantity | Long | 보유 수량 (주) | 매도 주문에 묶인 수량 포함 |
-| holdings[].orderableQuantity | Long | 매도 가능 수량 (주) | 일반 종목: `quantity - 매도 예약 수량`. 자사주: `max(0, quantity - 매도 예약 수량 - 1,000)` |
+| holdings[].quantity | Long | 보유 수량 (주) | 자사주를 포함해 전량 매도할 수 있습니다 |
 | holdings[].currentPrice | Long | 현재가 (원) |  |
 | holdings[].averagePrice | Long | 평균 매입가 (원) | 이동평균법, `매입 금액 ÷ quantity`, 원 미만 절사. 표시용 |
 | holdings[].valuation | Long | 평가 금액 (원) | `quantity × currentPrice` |
@@ -133,7 +130,6 @@ message-id:a1b2c3-0
   "payload": {
     "playerId": 12,
     "deposit": 49010000,
-    "orderableDeposit": 48040000,
     "stockValuation": 51615000,
     "totalAsset": 100625000,
     "totalProfit": 625000,
@@ -142,17 +138,17 @@ message-id:a1b2c3-0
     "holdings": [
       {
         "stockId": 5, "stockName": "수빈", "treasuryStock": true,
-        "quantity": 2400, "orderableQuantity": 900, "currentPrice": 10300,
+        "quantity": 2400, "currentPrice": 10300,
         "averagePrice": 10000, "valuation": 24720000, "profit": 720000, "returnRate": 3.0
       },
       {
         "stockId": 6, "stockName": "민준", "treasuryStock": false,
-        "quantity": 1250, "orderableQuantity": 1250, "currentPrice": 9800,
+        "quantity": 1250, "currentPrice": 9800,
         "averagePrice": 10000, "valuation": 12250000, "profit": -250000, "returnRate": -2.0
       },
       {
         "stockId": 7, "stockName": "지아", "treasuryStock": false,
-        "quantity": 1450, "orderableQuantity": 1450, "currentPrice": 10100,
+        "quantity": 1450, "currentPrice": 10100,
         "averagePrice": 10027, "valuation": 14645000, "profit": 105000, "returnRate": 0.7
       }
     ]
@@ -313,7 +309,6 @@ export type Holding = {
   stockName: string;
   treasuryStock: boolean;
   quantity: number;
-  orderableQuantity: number;
   currentPrice: number;
   averagePrice: number;
   valuation: number;
@@ -325,7 +320,6 @@ export type Holding = {
 export type MyAsset = {
   playerId: number;
   deposit: number;
-  orderableDeposit: number;
   stockValuation: number;
   totalAsset: number;
   totalProfit: number;

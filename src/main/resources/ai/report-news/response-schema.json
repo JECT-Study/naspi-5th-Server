@@ -20,7 +20,7 @@
     },
     "sentimentPercent": {
       "type": "integer",
-      "description": "sentiment 방향의 강도(%), 0~100 정수. 100에 가까울수록 강하다. publishable 이 false 이면 0"
+      "description": "sentiment 방향의 강도(%), 1~99 정수. 99에 가까울수록 강하다. publishable 이 false 이면 0"
     }
   },
   "required": ["publishable", "title", "body", "sentiment", "sentimentPercent"],

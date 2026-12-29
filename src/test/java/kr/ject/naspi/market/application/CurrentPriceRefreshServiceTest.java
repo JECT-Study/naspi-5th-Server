@@ -31,7 +31,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ActiveProfiles("test")
 @DataJpaTest
 @RecordApplicationEvents
-@Import({CurrentPriceRefreshService.class, LocalStockSnapshotCache.class,
+@Import({CurrentPriceRefreshService.class, NewsPriceService.class, LocalStockSnapshotCache.class,
         LeagueQueryService.class, MemberService.class, ClockConfig.class})
 class CurrentPriceRefreshServiceTest {
 
@@ -39,6 +39,9 @@ class CurrentPriceRefreshServiceTest {
 
     @Autowired
     private CurrentPriceRefreshService service;
+
+    @Autowired
+    private NewsPriceService newsPriceService;
 
     @Autowired
     private LocalStockSnapshotCache cache;
@@ -92,21 +95,22 @@ class CurrentPriceRefreshServiceTest {
     }
 
     @Test
-    @DisplayName("체결로 바뀐 현재가는 다음 캐시 갱신에서 반영되고 그 리그가 변경으로 알려진다")
-    void reflectsTradeAfterCommit() {
+    @DisplayName("뉴스로 바뀐 현재가는 다음 캐시 갱신에서 반영되고, 그 리그만 변경으로 알려진다")
+    void reflectsNewsPrice() {
         long leagueId = league("AAAAAAA", LeagueStatus.STARTED);
-        final long stockId = stock(leagueId, 10L, "가나다", 10_000L);
+        long otherLeagueId = league("BBBBBBB", LeagueStatus.STARTED);
+        final long stockId = stock(leagueId, 10L, "가나다", 100_000L);
+        stock(otherLeagueId, 20L, "라마바", 100_000L);
         service.refresh();
         events.clear();
 
-        Stock stock = entityManager.find(Stock.class, stockId);
-        stock.applyTrade(10_500L);
+        newsPriceService.applyNews(new PublishedNews(leagueId, stockId, 1L, true, 50, 1, NOW));
         entityManager.flush();
 
         assertThat(service.refresh()).containsExactly(leagueId);
         assertThat(cache.findByLeagueId(leagueId).orElseThrow())
                 .extracting(StockSnapshot::currentPrice)
-                .containsExactly(10_500L);
+                .containsExactly(107_000L);
         assertThat(events.stream(CurrentPricesChanged.class))
                 .containsExactly(new CurrentPricesChanged(Set.of(leagueId)));
     }

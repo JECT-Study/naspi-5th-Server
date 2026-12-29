@@ -119,6 +119,9 @@ class StockEditServiceTest {
         assertThatThrownBy(() -> service.editInLobby(leagueId, OWNER_MEMBER, stockId, "!!!", "소개"))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STOCK_NAME);
+        assertThatThrownBy(() -> service.editInLobby(leagueId, OWNER_MEMBER, stockId, "새이름😀", "소개"))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STOCK_NAME);
         assertThatThrownBy(() -> service.editInLobby(leagueId, OWNER_MEMBER, stockId, "새이름", " "))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STOCK_DESCRIPTION);

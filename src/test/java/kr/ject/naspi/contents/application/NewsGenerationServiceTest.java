@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import kr.ject.naspi.contents.domain.Disclosure;
 import kr.ject.naspi.contents.domain.DisclosureBody;
 import kr.ject.naspi.contents.domain.DisclosureTitle;
@@ -26,7 +27,11 @@ import kr.ject.naspi.contents.domain.NewsSentiment;
 import kr.ject.naspi.contents.domain.NewsSource;
 import kr.ject.naspi.contents.domain.NewsStatus;
 import kr.ject.naspi.contents.domain.NewsType;
+import kr.ject.naspi.league.application.LeagueMoment;
+import kr.ject.naspi.league.application.LeagueTradingService;
 import kr.ject.naspi.market.application.LeagueStock;
+import kr.ject.naspi.market.application.NewsPriceService;
+import kr.ject.naspi.market.application.PublishedNews;
 import kr.ject.naspi.market.application.StockQueryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -49,11 +54,15 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @ActiveProfiles("test")
 @DataJpaTest
 @RecordApplicationEvents
-@Import({NewsGenerationService.class, ImageService.class, NewsGenerationServiceTest.Config.class})
+@Import({NewsGenerationService.class, ImageService.class, NewsPublisher.class,
+        NewsGenerationServiceTest.Config.class})
 class NewsGenerationServiceTest {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 17, 10, 0);
+
+    /** 리그 락을 잡은 뒤의 발행 시각. */
+    private static final LocalDateTime PUBLISHED_AT = NOW.plusSeconds(5);
 
     private static final long LEAGUE_ID = 3L;
     private static final long STOCK_ID = 11L;
@@ -73,6 +82,12 @@ class NewsGenerationServiceTest {
     private NewsGenerator newsGenerator;
 
     @MockitoBean
+    private LeagueTradingService leagueTradingService;
+
+    @MockitoBean
+    private NewsPriceService newsPriceService;
+
+    @MockitoBean
     private ImageStorage imageStorage;
 
     @MockitoBean
@@ -80,6 +95,8 @@ class NewsGenerationServiceTest {
 
     @BeforeEach
     void stubStocks() {
+        given(leagueTradingService.lockIfStarted(LEAGUE_ID))
+                .willReturn(Optional.of(new LeagueMoment(PUBLISHED_AT, 3)));
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
                 new LeagueStock(STOCK_ID, "수빈전자", "소개", null, AUTHOR_PLAYER_ID, null),
                 new LeagueStock(OTHER_STOCK_ID, "민영네트워크", "소개", null, 71L, null)));
@@ -335,6 +352,51 @@ class NewsGenerationServiceTest {
         assertThat(source.getAllValues()).extracting(NewsSource::forced)
                 .containsExactly(true, true);
         assertThat(news(disclosure.getId()).getStatus()).isEqualTo(NewsStatus.PUBLISHED);
+    }
+
+    @Test
+    @DisplayName("뉴스를 발행하면 호재·악재와 강도를 발행 시각의 거래일로 주가에 반영한다")
+    void appliesPriceOnPublish() {
+        Disclosure source = disclosure(STOCK_ID, "공시", "본문", 2);
+        given(newsGenerator.generate(any())).willReturn(generated("제목", "본문",
+                NewsSentiment.NEGATIVE, "요약"));
+
+        newsGenerationService.generate(source.getId());
+
+        News published = news(source.getId());
+        assertThat(published.getPublishedAt()).isEqualTo(PUBLISHED_AT);
+        then(newsPriceService).should().applyNews(new PublishedNews(LEAGUE_ID, STOCK_ID,
+                published.getId(), false, 80, 3, PUBLISHED_AT));
+    }
+
+    @Test
+    @DisplayName("미생성·생성 실패는 주가에 반영하지 않는다")
+    void noPriceChangeWithoutPublish() {
+        final Disclosure source = disclosure(STOCK_ID, "공시", "본문", 2);
+        given(newsGenerator.generate(any())).willReturn(new NewsGenerationResult.Skipped("사실 없음"));
+        newsGenerationService.generate(source.getId());
+        final Disclosure other = disclosure(STOCK_ID, "공시", "본문", 2);
+        given(newsGenerator.generate(any())).willReturn(new NewsGenerationResult.Failed("timeout"));
+        newsGenerationService.generate(other.getId());
+
+        then(newsPriceService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("생성하는 동안 리그가 종료 상태로 전환되면 뉴스를 발행하지 않고 주가도 바꾸지 않는다")
+    void doesNotPublishAfterLeagueEnded() {
+        given(leagueTradingService.lockIfStarted(LEAGUE_ID)).willReturn(Optional.empty());
+        final Disclosure source = disclosure(STOCK_ID, "공시", "본문", 2);
+        given(newsGenerator.generate(any())).willReturn(generated("제목", "본문",
+                NewsSentiment.NEGATIVE, "요약"));
+
+        newsGenerationService.generate(source.getId());
+
+        News notPublished = news(source.getId());
+        assertThat(notPublished.getStatus()).isEqualTo(NewsStatus.FAILED);
+        assertThat(notPublished.getTitle()).isNull();
+        assertThat(notPublished.getPublishedAt()).isNull();
+        then(newsPriceService).shouldHaveNoInteractions();
     }
 
     private Disclosure disclosure(long stockId, String title, String body, int tradingDay) {

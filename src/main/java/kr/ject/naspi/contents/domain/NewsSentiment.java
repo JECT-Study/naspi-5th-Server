@@ -12,13 +12,13 @@ public enum NewsSentiment {
     NEGATIVE;
 
     /** 호재·악재 강도 최솟값 (%). */
-    public static final int MIN_PERCENT = 0;
+    public static final int MIN_PERCENT = 1;
 
     /** 호재·악재 강도 최댓값 (%). */
-    public static final int MAX_PERCENT = 100;
+    public static final int MAX_PERCENT = 99;
 
     /**
-     * 호재·악재 강도가 있고 0~100 범위인지 검증한다.
+     * 호재·악재 강도가 있고 1~99 범위인지 검증한다.
      *
      * @throws IllegalArgumentException 값이 없거나 범위를 벗어난 경우
      */

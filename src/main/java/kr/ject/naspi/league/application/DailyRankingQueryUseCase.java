@@ -42,7 +42,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       공동 순위이고, 다음 순위는 해당 순위에 동점자 수를 더해 산정하며, 상장 일시가 이른 참여자를 먼저
  *       표시한다.</li>
  *   <li>수익률은 거래일 종료 시점 총자산에 자산 조회의 총자산 수익률 기준을 적용한다.</li>
- *   <li>조회 시점에 탈퇴한 참여자는 제외하고 남은 참여자로 순위를 산정한다.</li>
+ *   <li>순위 산정 전에 탈퇴한 참여자는 산정에서 제외한다. 산정 뒤에 탈퇴하면 다음 갱신까지 순위를 유지하고 표시
+ *       이름만 '탈퇴한 사용자'로 바꾼다.</li>
  *   <li>첫 거래일 종료 후 다음 거래일 09:00 KST에 첫 순위를 공개하고, 매 거래일 09:00 KST에 직전 거래일 집계로
  *       갱신한다. 대기실과 첫 거래일에는 공개하지 않는다.</li>
  *   <li>오전 9시 이후 새 집계가 끝나기 전까지는 이전 순위를 유지하고, 집계가 끝나면 갱신한다.</li>
@@ -108,7 +109,8 @@ public class DailyRankingQueryUseCase {
                 .findAllByLeagueIdAndType(leagueId, PlayerType.NORMAL).stream()
                 .collect(Collectors.toMap(Player::getId, Function.identity()));
         List<DailyAssetSnapshot> targets = snapshots.stream()
-                .filter(snapshot -> !playerOf(players, snapshot).isWithdrawn())
+                .filter(snapshot -> !withdrawnBeforeRanking(playerOf(players, snapshot), snapshot,
+                        tradingDay))
                 .toList();
 
         Comparator<DailyAssetSnapshot> tieOrder = Comparator
@@ -135,6 +137,16 @@ public class DailyRankingQueryUseCase {
                 .toList();
         return new DailyRankingView(leagueId, true, rankingDay,
                 tradingDay.getStartsAt().toLocalDate(), rankedPlayers);
+    }
+
+    /**
+     * 순위 산정 전에 탈퇴했는지 확인한다. 거래일 종료 뒤라도 집계 전에 탈퇴했으면 자산이 이미 소멸돼 총자산이 0원으로
+     * 집계된다. 탈퇴하지 않은 참여자의 총자산은 0원이 될 수 없다.
+     */
+    private static boolean withdrawnBeforeRanking(Player player, DailyAssetSnapshot snapshot,
+            TradingDay tradingDay) {
+        return player.isWithdrawnBefore(tradingDay.getEndsAt())
+                || player.isWithdrawn() && snapshot.getTotalAsset() == 0;
     }
 
     private static Player playerOf(Map<Long, Player> players, DailyAssetSnapshot snapshot) {

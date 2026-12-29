@@ -11,6 +11,7 @@ import kr.ject.naspi.contents.domain.NewsGenerator;
 import kr.ject.naspi.contents.domain.NewsRepository;
 import kr.ject.naspi.contents.domain.NewsSource;
 import kr.ject.naspi.contents.domain.NewsStatus;
+import kr.ject.naspi.league.application.LeagueMoment;
 import kr.ject.naspi.market.application.LeagueStock;
 import kr.ject.naspi.market.application.StockQueryService;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,7 @@ public class NewsGenerationService {
     private final ImageService imageService;
     private final NewsGenerator newsGenerator;
     private final StockQueryService stockQueryService;
+    private final NewsPublisher newsPublisher;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
@@ -51,6 +53,7 @@ public class NewsGenerationService {
      * @param imageService 공시 이미지 URL 발급
      * @param newsGenerator AI 뉴스 생성기
      * @param stockQueryService 공시한 종목 이름 조회
+     * @param newsPublisher 발행 확정과 주가 반영
      * @param transactionManager 뉴스 저장 트랜잭션
      * @param clock 발행 일시 기준 시계
      * @param eventPublisher 생성 결과 이벤트 발행
@@ -59,6 +62,7 @@ public class NewsGenerationService {
                                  DisclosureRepository disclosureRepository,
                                  ImageService imageService, NewsGenerator newsGenerator,
                                  StockQueryService stockQueryService,
+                                 NewsPublisher newsPublisher,
                                  PlatformTransactionManager transactionManager,
                                  Clock clock, ApplicationEventPublisher eventPublisher) {
         this.eventPublisher = eventPublisher;
@@ -67,6 +71,7 @@ public class NewsGenerationService {
         this.imageService = imageService;
         this.newsGenerator = newsGenerator;
         this.stockQueryService = stockQueryService;
+        this.newsPublisher = newsPublisher;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
     }
@@ -85,7 +90,8 @@ public class NewsGenerationService {
         // AI 뉴스 생성 시도
         NewsGenerationResult result = callGenerator(disclosureId, request);
 
-        transactionTemplate.executeWithoutResult(status -> complete(disclosureId, result));
+        transactionTemplate.executeWithoutResult(
+                status -> complete(request.leagueId(), disclosureId, result));
     }
 
     /**
@@ -147,17 +153,30 @@ public class NewsGenerationService {
                         "공시한 종목을 찾을 수 없음: stockId=" + stockId));
     }
 
-    private void complete(long disclosureId, NewsGenerationResult result) {
+    /**
+     * 생성 결과를 저장한다. 발행이면 리그 락을 먼저 잡아 같은 트랜잭션에서 주가까지 반영하고, 그사이 종료된 리그면
+     * 발행하지 않고 실패로 남긴다.
+     */
+    private void complete(long leagueId, long disclosureId, NewsGenerationResult generated) {
+        LeagueMoment moment = generated instanceof NewsGenerationResult.Generated
+                ? newsPublisher.begin(leagueId).orElse(null) : null;
+        NewsGenerationResult result =
+                generated instanceof NewsGenerationResult.Generated && moment == null
+                        ? new NewsGenerationResult.Failed(NewsPublisher.LEAGUE_NOT_STARTED)
+                        : generated;
         News news = newsRepository.findByDisclosureId(disclosureId).orElseThrow();
-        news.complete(result, LocalDateTime.now(clock));
+        news.complete(result, moment == null ? LocalDateTime.now(clock) : moment.at());
+        if (moment != null) {
+            newsPublisher.applyPrice(news, moment);
+        }
         Disclosure disclosure = disclosureRepository.findById(disclosureId).orElseThrow();
         NewsGenerationOutcome outcome = switch (result) {
-            case NewsGenerationResult.Generated generated -> {
+            case NewsGenerationResult.Generated published -> {
                 // 같은 종목의 다음 뉴스 생성에 과거 맥락으로 쓴다
-                disclosure.recordAiSummary(generated.summary());
+                disclosure.recordAiSummary(published.summary());
                 log.info("AI 뉴스 발행: disclosureId={}, newsId={}, sentiment={}, "
                                 + "sentimentPercent={}", disclosureId,
-                        news.getId(), generated.sentiment(), generated.sentimentPercent());
+                        news.getId(), published.sentiment(), published.sentimentPercent());
                 yield NewsGenerationOutcome.PUBLISHED;
             }
             case NewsGenerationResult.Skipped skipped -> {

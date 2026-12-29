@@ -24,18 +24,16 @@ import kr.ject.naspi.league.domain.LeagueResultHolding;
 import kr.ject.naspi.league.domain.LeagueResultPlayer;
 import kr.ject.naspi.league.domain.LeagueResultStock;
 import kr.ject.naspi.league.domain.Player;
-import kr.ject.naspi.market.application.FinalEvaluationPriceUseCase;
+import kr.ject.naspi.market.application.FinalEvaluationPriceService;
 import kr.ject.naspi.market.application.StockQueryService;
 import kr.ject.naspi.market.domain.Stock;
 import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
 import kr.ject.naspi.market.infra.LocalStockSnapshotCache;
 import kr.ject.naspi.member.application.MemberService;
-import kr.ject.naspi.order.application.TradeQueryService;
-import kr.ject.naspi.order.domain.Execution;
-import kr.ject.naspi.order.domain.Order;
-import kr.ject.naspi.order.domain.OrderSide;
-import kr.ject.naspi.order.domain.Trade;
+import kr.ject.naspi.trade.domain.Trade;
+import kr.ject.naspi.trade.domain.TradeOrder;
+import kr.ject.naspi.trade.domain.TradeSide;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,7 +45,6 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @ActiveProfiles("test")
 @DataJpaTest
-@Import({LeagueResultUseCase.class, FinalEvaluationPriceUseCase.class, TradeQueryService.class,
+@Import({LeagueResultUseCase.class, FinalEvaluationPriceService.class,
         AssetQueryService.class, StockQueryService.class, LocalStockSnapshotCache.class,
         DailyAssetSnapshotUseCase.class})
 class LeagueResultUseCaseTest {
@@ -90,7 +87,7 @@ class LeagueResultUseCaseTest {
     }
 
     @Test
-    @DisplayName("최종 총자산은 최종 현금과 각 종목 보유 수량 × 종료 평가 가격(VWAP)의 합이다")
+    @DisplayName("최종 총자산은 최종 현금과 각 종목 보유 수량 × 종료 평가 가격의 합이고, 종료 평가 가격은 체결가와 무관한 종료 시점의 현재가다")
     void totalAssetUsesFinalEvaluationPrice() {
         Player lister = player(LISTED_AT);
         Player holder = player(LISTED_AT);
@@ -101,22 +98,22 @@ class LeagueResultUseCaseTest {
         account(holder, 60_000_000);
         holding(holder, stockId, 1_000);
         account(cashOnly, 70_000_000);
-        // 7일차 500주: (300 × 10,000 + 200 × 11,000) / 500 = 10,400. 현재가(마지막 체결가)는 11,000
+        // 체결 500주의 평균은 10,400이지만 종료 시점의 현재가 11,000으로 평가한다
         trade(stockId, LAST_DAY, 10_000, 300, DAY7);
         trade(stockId, LAST_DAY, 11_000, 200, DAY7.plusMinutes(1));
-        entityManager.find(Stock.class, stockId).applyTrade(11_000);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
         entityManager.flush();
 
         useCase.calculate(LEAGUE_ID, ENDS_AT, FINALIZED_AT);
 
         assertThat(resultStocks()).extracting(LeagueResultStock::getStockId,
                         LeagueResultStock::getFinalEvaluationPrice)
-                .containsExactly(tuple(stockId, 10_400L));
+                .containsExactly(tuple(stockId, 11_000L));
         assertThat(resultPlayers()).extracting(LeagueResultPlayer::getPlayerId,
                         LeagueResultPlayer::getFinalTotalAsset, LeagueResultPlayer::getFinalRank)
                 .containsExactly(
-                        tuple(lister.getId(), 50_000_000L + 2_500L * 10_400, 1),
-                        tuple(holder.getId(), 60_000_000L + 1_000L * 10_400, 2),
+                        tuple(lister.getId(), 50_000_000L + 2_500L * 11_000, 1),
+                        tuple(holder.getId(), 60_000_000L + 1_000L * 11_000, 2),
                         tuple(cashOnly.getId(), 70_000_000L, 3));
         LeagueResult result = result();
         assertThat(result.getFinalizedAt()).isEqualTo(FINALIZED_AT);
@@ -134,7 +131,7 @@ class LeagueResultUseCaseTest {
         Player bot = entityManager.persist(Player.createBot(LEAGUE_ID, LISTED_AT));
         account(bot, 900_000_000);
         holding(bot, stockId, 2_500);
-        trade(stockId, LAST_DAY, 12_000, 500, DAY7);
+        entityManager.find(Stock.class, stockId).changePrice(12_000);
         entityManager.flush();
 
         useCase.calculate(LEAGUE_ID, ENDS_AT, FINALIZED_AT);
@@ -155,7 +152,7 @@ class LeagueResultUseCaseTest {
         account(lister, 10_000_000);
         holding(lister, stockId, 3_000);
         account(other, 30_000_000);
-        trade(stockId, LAST_DAY, 12_000, 500, DAY7);
+        entityManager.find(Stock.class, stockId).changePrice(12_000);
         entityManager.flush();
 
         useCase.calculate(LEAGUE_ID, ENDS_AT, FINALIZED_AT);
@@ -257,10 +254,7 @@ class LeagueResultUseCaseTest {
         account(lister, 50_000_000);
         holding(lister, stockId, 2_500);
         account(cashOnly, 70_000_000);
-        // 7일차 VWAP 10,400, 7일차 종가(마지막 체결가)는 11,000
-        trade(stockId, LAST_DAY, 10_000, 300, DAY7);
-        trade(stockId, LAST_DAY, 11_000, 200, DAY7.plusMinutes(1));
-        entityManager.find(Stock.class, stockId).applyTrade(11_000);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
         entityManager.flush();
 
         useCase.calculate(LEAGUE_ID, ENDS_AT, FINALIZED_AT);
@@ -269,8 +263,8 @@ class LeagueResultUseCaseTest {
                         DailyAssetSnapshot::getCash, DailyAssetSnapshot::getStockValuation,
                         DailyAssetSnapshot::getTotalAsset)
                 .containsExactly(
-                        tuple(lister.getId(), 50_000_000L, 2_500L * 10_400,
-                                50_000_000L + 2_500L * 10_400),
+                        tuple(lister.getId(), 50_000_000L, 2_500L * 11_000,
+                                50_000_000L + 2_500L * 11_000),
                         tuple(cashOnly.getId(), 70_000_000L, 0L, 70_000_000L));
         for (DailyAssetSnapshot snapshot : lastDaySnapshots()) {
             assertThat(snapshot.getTotalAsset()).isEqualTo(
@@ -299,7 +293,8 @@ class LeagueResultUseCaseTest {
                         DailyAssetSnapshot::getCash, DailyAssetSnapshot::getStockValuation,
                         DailyAssetSnapshot::getTotalAsset)
                 .containsExactly(
-                        tuple(withdrawn.getId(), 0L, 2_000L * 10_000, 2_000L * 10_000),
+                        tuple(withdrawn.getId(), 0L, 2_000L * 100_000,
+                                2_000L * 100_000),
                         tuple(other.getId(), 100_000_000L, 0L, 100_000_000L));
     }
 
@@ -360,7 +355,7 @@ class LeagueResultUseCaseTest {
         account(holder, 50_000_000);
         holding(holder, stockId, 100);
         withdrawnLister.withdraw(ENDS_AT.minusDays(1));
-        trade(stockId, LAST_DAY, 12_000, 600, DAY7);
+        entityManager.find(Stock.class, stockId).changePrice(12_000);
         entityManager.flush();
 
         useCase.calculate(LEAGUE_ID, ENDS_AT, FINALIZED_AT);
@@ -390,7 +385,7 @@ class LeagueResultUseCaseTest {
         holding(target, stockC, 0);
         account(other, 50_000_000);
         account(entityManager.find(Player.class, stockLister(stockC)), 50_000_000);
-        trade(stockA, LAST_DAY, 9_000, 500, DAY7);
+        entityManager.find(Stock.class, stockA).changePrice(9_000);
         entityManager.flush();
 
         useCase.calculate(LEAGUE_ID, ENDS_AT, FINALIZED_AT);
@@ -398,7 +393,7 @@ class LeagueResultUseCaseTest {
         LeagueResultPlayer result = resultPlayer(target);
         assertThat(result.getFinalCash()).isEqualTo(40_000_000L);
         assertThat(result.getFinalTotalAsset())
-                .isEqualTo(40_000_000L + 2_500L * 9_000 + 1_250L * 10_000);
+                .isEqualTo(40_000_000L + 2_500L * 9_000 + 1_250L * 100_000);
         assertThat(result.getLeagueId()).isEqualTo(LEAGUE_ID);
         assertThat(result.getLeagueResultId()).isEqualTo(result().getId());
         // 보유 수량 0인 종목은 행이 없다
@@ -406,7 +401,7 @@ class LeagueResultUseCaseTest {
                         LeagueResultHolding::getQuantity, LeagueResultHolding::getValuation,
                         LeagueResultHolding::getLeagueId)
                 .containsExactly(tuple(stockA, 2_500L, 22_500_000L, LEAGUE_ID),
-                        tuple(stockB, 1_250L, 12_500_000L, LEAGUE_ID));
+                        tuple(stockB, 1_250L, 125_000_000L, LEAGUE_ID));
         assertThat(resultStocks()).extracting(LeagueResultStock::getStockId)
                 .containsExactly(stockA, stockB, stockC);
     }
@@ -492,18 +487,8 @@ class LeagueResultUseCaseTest {
 
     private void trade(long stockId, int tradingDay, long price, long quantity,
             LocalDateTime executedAt) {
-        Order sell = order(10L, stockId, OrderSide.SELL, price, quantity, tradingDay, executedAt);
-        Order buy = order(20L, stockId, OrderSide.BUY, price, quantity, tradingDay, executedAt);
-        entityManager.persist(Trade.record(new Execution(sell, buy, price, quantity), tradingDay,
-                executedAt));
-    }
-
-    private Order order(long playerId, long stockId, OrderSide side, long price, long quantity,
-            int tradingDay, LocalDateTime orderedAt) {
-        Order order = Order.limit(LEAGUE_ID, playerId, stockId, side, price, quantity, tradingDay,
-                orderedAt);
-        ReflectionTestUtils.setField(order, "id", playerId);
-        return order;
+        entityManager.persist(Trade.execute(new TradeOrder(LEAGUE_ID, 10L, stockId, TradeSide.BUY,
+                quantity, "r" + executedAt), tradingDay, price, executedAt));
     }
 
     private LeagueResult result() {

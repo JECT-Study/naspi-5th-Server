@@ -35,9 +35,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringJUnitConfig(AlertTopicTransactionTest.Config.class)
 class AlertTopicTransactionTest {
 
-    private static final AlertResponse TRADE_ALERT = new AlertResponse(
-            AlertType.TRADE_EXECUTED, "진영전자 매도 주문이 체결됐어요.", "/leagues/1/stocks/100/mine",
-            null, null);
+    private static final AlertResponse ALERT = new AlertResponse(
+            AlertType.TRADING_DAY_CHANGED, "새 거래일이 시작됐어요.", null, null, null);
 
     @Configuration
     @EnableTransactionManagement
@@ -95,26 +94,25 @@ class AlertTopicTransactionTest {
     void setUp() {
         given(subscriptions.subscribedDestinations("/topic/leagues/1/players/"))
                 .willReturn(Set.of("/topic/leagues/1/players/8/alerts"));
-        given(query.tradeExecuted(any())).willReturn(TRADE_ALERT);
+        given(query.tradingDayChanged()).willReturn(ALERT);
     }
 
     @Test
-    @DisplayName("체결이 커밋되면 대기 주문 주인에게 즉시 알림을 보낸다")
+    @DisplayName("거래일 전환이 커밋되면 구독자에게 즉시 알림을 보낸다")
     void publishAfterCommit() {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            eventPublisher.publishEvent(AlertTopicTest.trade(false));
+            eventPublisher.publishEvent(new TradingDayChanged(1L, 2));
             verify(publisher, never()).publish(any());
         });
 
-        verify(publisher).publish(AlertTopicTest.message(8L, TRADE_ALERT));
+        verify(publisher).publish(AlertTopicTest.message(8L, ALERT));
     }
 
     @Test
-    @DisplayName("체결·거래일 전환이 롤백되면 알림을 보내지 않는다")
+    @DisplayName("거래일 전환이 롤백되면 알림을 보내지 않는다")
     void noPublishOnRollback() {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            eventPublisher.publishEvent(AlertTopicTest.trade(false));
-            eventPublisher.publishEvent(new TradingDayChanged(1L, 2, Set.of()));
+            eventPublisher.publishEvent(new TradingDayChanged(1L, 2));
             status.setRollbackOnly();
         });
 
@@ -124,10 +122,10 @@ class AlertTopicTransactionTest {
     @Test
     @DisplayName("알림 발행에 실패해도 원래 트랜잭션은 커밋된다")
     void publishFailureDoesNotAffectTransaction() {
-        given(query.tradeExecuted(any())).willThrow(new IllegalStateException("조회 실패"));
+        given(query.tradingDayChanged()).willThrow(new IllegalStateException("조회 실패"));
 
         assertThatCode(() -> new TransactionTemplate(transactionManager).executeWithoutResult(
-                status -> eventPublisher.publishEvent(AlertTopicTest.trade(false))))
+                status -> eventPublisher.publishEvent(new TradingDayChanged(1L, 2))))
                 .doesNotThrowAnyException();
     }
 }

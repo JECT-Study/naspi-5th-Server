@@ -30,7 +30,7 @@ class MyAssetQueryServiceTest {
     @Test
     @DisplayName("로그인한 회원은 참여 중인 리그에서 본인 플레이어의 자산을 조회한다")
     void getMyAsset() {
-        PlayerAsset asset = new PlayerAsset(PLAYER_ID, 50_000_000, 0, 50_000_000, 50_000_000,
+        PlayerAsset asset = new PlayerAsset(PLAYER_ID, 50_000_000, 50_000_000,
                 100_000_000, 0, new BigDecimal("0.0"), List.of());
         given(leagueQueryService.requireAccessiblePlayer(MEMBER_ID, LEAGUE_ID))
                 .willReturn(PLAYER_ID);

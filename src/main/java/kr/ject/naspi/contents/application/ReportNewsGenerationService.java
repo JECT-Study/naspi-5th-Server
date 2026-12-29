@@ -11,6 +11,7 @@ import kr.ject.naspi.contents.domain.ReportNewsGenerationResult;
 import kr.ject.naspi.contents.domain.ReportNewsGenerator;
 import kr.ject.naspi.contents.domain.ReportNewsSource;
 import kr.ject.naspi.contents.domain.ReportRepository;
+import kr.ject.naspi.league.application.LeagueMoment;
 import kr.ject.naspi.league.application.LeagueQueryService;
 import kr.ject.naspi.market.application.LeagueStock;
 import kr.ject.naspi.market.application.StockQueryService;
@@ -42,6 +43,7 @@ public class ReportNewsGenerationService {
     private final ReportNewsGenerator reportNewsGenerator;
     private final LeagueQueryService leagueQueryService;
     private final StockQueryService stockQueryService;
+    private final NewsPublisher newsPublisher;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
@@ -55,6 +57,7 @@ public class ReportNewsGenerationService {
      * @param reportNewsGenerator 제보 뉴스 생성기
      * @param leagueQueryService 제보자 이름·탈퇴 여부 조회
      * @param stockQueryService 종목 이름 조회
+     * @param newsPublisher 발행 확정과 주가 반영
      * @param transactionManager 뉴스 저장 트랜잭션
      * @param clock 발행 일시 기준 시계
      * @param eventPublisher 생성 결과 이벤트 발행
@@ -65,6 +68,7 @@ public class ReportNewsGenerationService {
                                        ReportNewsGenerator reportNewsGenerator,
                                        LeagueQueryService leagueQueryService,
                                        StockQueryService stockQueryService,
+                                       NewsPublisher newsPublisher,
                                        PlatformTransactionManager transactionManager,
                                        Clock clock, ApplicationEventPublisher eventPublisher) {
         this.eventPublisher = eventPublisher;
@@ -74,6 +78,7 @@ public class ReportNewsGenerationService {
         this.reportNewsGenerator = reportNewsGenerator;
         this.leagueQueryService = leagueQueryService;
         this.stockQueryService = stockQueryService;
+        this.newsPublisher = newsPublisher;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
     }
@@ -91,7 +96,8 @@ public class ReportNewsGenerationService {
 
         ReportNewsGenerationResult result = callGenerator(request.report(), request.forced());
 
-        transactionTemplate.executeWithoutResult(status -> complete(reportId, result));
+        transactionTemplate.executeWithoutResult(
+                status -> complete(request.report().getLeagueId(), reportId, result));
     }
 
     /**
@@ -149,14 +155,27 @@ public class ReportNewsGenerationService {
                 imageUrls, forced);
     }
 
-    private void complete(long reportId, ReportNewsGenerationResult result) {
+    /**
+     * 생성 결과를 저장한다. 발행이면 리그 락을 먼저 잡아 같은 트랜잭션에서 주가까지 반영하고, 그사이 종료된 리그면
+     * 발행하지 않고 실패로 남긴다.
+     */
+    private void complete(long leagueId, long reportId, ReportNewsGenerationResult generated) {
+        LeagueMoment moment = generated instanceof ReportNewsGenerationResult.Generated
+                ? newsPublisher.begin(leagueId).orElse(null) : null;
+        ReportNewsGenerationResult result =
+                generated instanceof ReportNewsGenerationResult.Generated && moment == null
+                        ? new ReportNewsGenerationResult.Failed(NewsPublisher.LEAGUE_NOT_STARTED)
+                        : generated;
         News news = newsRepository.findByReportId(reportId).orElseThrow();
-        news.complete(result, LocalDateTime.now(clock));
+        news.complete(result, moment == null ? LocalDateTime.now(clock) : moment.at());
+        if (moment != null) {
+            newsPublisher.applyPrice(news, moment);
+        }
         NewsGenerationOutcome outcome = switch (result) {
-            case ReportNewsGenerationResult.Generated generated -> {
+            case ReportNewsGenerationResult.Generated published -> {
                 log.info("제보 AI 뉴스 발행: reportId={}, newsId={}, sentiment={}, "
                                 + "sentimentPercent={}", reportId,
-                        news.getId(), generated.sentiment(), generated.sentimentPercent());
+                        news.getId(), published.sentiment(), published.sentimentPercent());
                 yield NewsGenerationOutcome.PUBLISHED;
             }
             case ReportNewsGenerationResult.Skipped skipped -> {

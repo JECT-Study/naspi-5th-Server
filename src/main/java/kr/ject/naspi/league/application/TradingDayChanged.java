@@ -1,7 +1,5 @@
 package kr.ject.naspi.league.application;
 
-import java.util.Set;
-
 /**
  * 거래일 전환 이벤트. 한 리그의 밀린 거래일 전환을 모두 처리한 뒤 리그당 한 번 발행한다.
  *
@@ -10,7 +8,6 @@ import java.util.Set;
  *
  * @param leagueId 리그 ID
  * @param dayNumber 새 거래일 일차
- * @param expiredPlayerIds 전환으로 미체결 주문이 만료된 플레이어 ID
  */
-public record TradingDayChanged(long leagueId, int dayNumber, Set<Long> expiredPlayerIds) {
+public record TradingDayChanged(long leagueId, int dayNumber) {
 }

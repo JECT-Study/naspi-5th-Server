@@ -33,7 +33,7 @@ public record LeagueResultResponse(long leagueId, String name, LocalDateTime sta
      *
      * @param stockId 종목 ID
      * @param name 종목 이름
-     * @param finalEvaluationPrice 종료 평가 가격 (1주당 원, 마지막 거래일 VWAP)
+     * @param finalEvaluationPrice 종료 평가 가격 (1주당 원, 리그 종료 시점의 현재가)
      */
     public record StockResponse(long stockId, String name, long finalEvaluationPrice) {
 

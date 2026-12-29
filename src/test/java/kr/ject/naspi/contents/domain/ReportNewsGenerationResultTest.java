@@ -93,12 +93,12 @@ class ReportNewsGenerationResultTest {
     }
 
     @Test
-    @DisplayName("호재·악재 강도는 0~100%이고, 없거나 범위를 벗어나면 생성 결과로 인정하지 않는다")
+    @DisplayName("호재·악재 강도는 1~99%이고, 없거나 범위를 벗어나면 생성 결과로 인정하지 않는다")
     void sentimentPercentRange() {
-        for (int percent : new int[] {0, 100}) {
+        for (int percent : new int[] {1, 99}) {
             assertThatCode(() -> withPercent(percent)).doesNotThrowAnyException();
         }
-        for (Integer percent : new Integer[] {null, -1, 101}) {
+        for (Integer percent : new Integer[] {null, 0, 100}) {
             assertThatThrownBy(() -> withPercent(percent))
                     .isInstanceOf(IllegalArgumentException.class);
         }

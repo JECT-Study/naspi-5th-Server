@@ -10,13 +10,13 @@ public sealed interface ReportNewsGenerationResult {
     /**
      * 제보 뉴스 생성 성공.
      *
-     * <p>제목 1~30자, 본문 1~100자, 호재·악재 값, 강도 0~100이 있어야 한다. 규칙을 어기면 생성할 수 없고,
+     * <p>제목 1~30자, 본문 1~100자, 호재·악재 값, 강도 1~99이 있어야 한다. 규칙을 어기면 생성할 수 없고,
      * 호출한 쪽은 이를 실패로 보고 재시도한다.
      *
      * @param title 제목
      * @param body 본문
      * @param sentiment 호재·악재
-     * @param sentimentPercent 호재·악재 강도 (0~100%)
+     * @param sentimentPercent 호재·악재 강도 (1~99%)
      */
     record Generated(String title, String body, NewsSentiment sentiment,
                      Integer sentimentPercent) implements ReportNewsGenerationResult {

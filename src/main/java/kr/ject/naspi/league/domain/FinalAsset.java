@@ -14,7 +14,7 @@ import java.util.Objects;
  * 결과를 옮겨 담는다.
  *
  * @param playerId 플레이어 ID
- * @param cash 최종 현금 (예약 해제 후 전체 현금)
+ * @param cash 최종 현금
  * @param totalAsset 최종 총자산 (자사주 포함)
  * @param profit 최종 손익
  * @param returnRate 최종 수익률(%). 소수점 첫째 자리까지

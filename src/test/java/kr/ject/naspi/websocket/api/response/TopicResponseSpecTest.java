@@ -16,7 +16,6 @@ import kr.ject.naspi.websocket.api.response.alert.AlertResponse;
 import kr.ject.naspi.websocket.api.response.asset.AssetResponse;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse;
 import kr.ject.naspi.websocket.api.response.league.LeagueDetailResponse;
-import kr.ject.naspi.websocket.api.response.orderbook.OrderBookResponse;
 import kr.ject.naspi.websocket.api.response.stock.StockResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,9 +34,6 @@ class TopicResponseSpecTest {
     private static final List<Pair> PAIRS = List.of(
             new Pair(AssetResponse.class, AssetResponse.class,
                     "kr.ject.naspi.asset.api.me.MyAssetResponse", Set.of("asOf"), Set.of()),
-            new Pair(OrderBookResponse.class, OrderBookResponse.class,
-                    "kr.ject.naspi.order.api.orderbook.OrderBookResponse", Set.of("asOf"),
-                    Set.of()),
             new Pair(StockResponse.class, StockResponse.Stock.class,
                     "kr.ject.naspi.market.api.stock.MemberStockResponse", Set.of(),
                     Set.of("mine")),
@@ -45,7 +41,7 @@ class TopicResponseSpecTest {
                     "kr.ject.naspi.league.api.lobby.LeagueDetailResponse", Set.of("asOf"),
                     Set.of("players[].me")),
             new Pair(CandleChartResponse.class, CandleChartResponse.Candle.class,
-                    "kr.ject.naspi.order.api.candle.CandleResponse", Set.of(), Set.of()));
+                    "kr.ject.naspi.trade.api.candle.CandleResponse", Set.of(), Set.of()));
 
     private static final Set<Class<?>> WITHOUT_REST = Set.of(AlertResponse.class);
 

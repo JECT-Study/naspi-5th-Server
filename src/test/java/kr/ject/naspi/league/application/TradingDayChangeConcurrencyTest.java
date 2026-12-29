@@ -16,20 +16,20 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.domain.Account;
-import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.league.domain.InviteCode;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueName;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.TradingDay;
 import kr.ject.naspi.league.domain.TradingDayRepository;
+import kr.ject.naspi.market.application.StockQueryService;
 import kr.ject.naspi.market.application.StockTradingDayService;
 import kr.ject.naspi.market.domain.Stock;
 import kr.ject.naspi.market.domain.StockDailyPrice;
 import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
+import kr.ject.naspi.market.infra.LocalStockSnapshotCache;
 import kr.ject.naspi.member.application.MemberService;
-import kr.ject.naspi.order.application.OrderClosingTestConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ActiveProfiles("test")
 @DataJpaTest
 @Import({TradingDayChangeUseCase.class, StockTradingDayService.class,
-        OrderClosingTestConfig.class, MutableClock.Config.class, DailyAssetSnapshotUseCase.class,
+        StockQueryService.class, LocalStockSnapshotCache.class, DailyAssetSnapshotUseCase.class,
         AssetQueryService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class TradingDayChangeConcurrencyTest {
@@ -55,9 +55,6 @@ class TradingDayChangeConcurrencyTest {
     private static final LocalDateTime STARTED_AT = LocalDateTime.of(2026, 11, 15, 10, 0);
     private static final LocalDateTime DAY2 = LocalDateTime.of(2026, 11, 16, 9, 0);
     private static final int THREADS = 4;
-
-    @MockitoBean
-    private LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
 
     @MockitoBean
     private MemberService memberService;

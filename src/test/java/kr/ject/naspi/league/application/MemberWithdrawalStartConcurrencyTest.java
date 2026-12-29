@@ -9,17 +9,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import kr.ject.naspi.asset.application.AssetWithdrawalService;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
 import kr.ject.naspi.asset.domain.Account;
-import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.market.application.StockListingService;
 import kr.ject.naspi.market.application.StockOpeningService;
+import kr.ject.naspi.market.application.StockQueryService;
+import kr.ject.naspi.market.infra.LocalStockSnapshotCache;
 import kr.ject.naspi.member.application.MemberService;
 import kr.ject.naspi.member.application.MemberWithdrawalUseCase;
 import kr.ject.naspi.member.domain.Member;
 import kr.ject.naspi.member.domain.MemberName;
-import kr.ject.naspi.order.application.OrderClosingTestConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,14 +43,12 @@ import org.springframework.transaction.support.TransactionTemplate;
         LeagueStartUseCase.class, LeagueService.class, LeagueCreationUseCase.class,
         InviteCodeIssuer.class, LeagueJoinLimit.class, StockListingService.class,
         StockOpeningService.class, InitialAssetAllocationService.class,
-        OrderClosingTestConfig.class, MutableClock.Config.class})
+        LeagueQueryService.class, StockQueryService.class, LocalStockSnapshotCache.class,
+        AssetWithdrawalService.class, LeagueTradingService.class, MutableClock.Config.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberWithdrawalStartConcurrencyTest {
 
     /** 리그 시작과 무관한 테스트라 봇 초기 주문 접수는 목으로 대체한다. */
-    @MockitoBean
-    private LiquidityBotInitialOrderService liquidityBotInitialOrderService;
-
     @Autowired
     private MemberWithdrawalUseCase memberWithdrawalUseCase;
 

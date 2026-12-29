@@ -9,7 +9,7 @@ package kr.ject.naspi.admin.contents;
  * @param stockName 종목 이름
  * @param type 유형
  * @param sentiment 호재·악재
- * @param sentimentPercent 호재·악재 강도 (0~100%)
+ * @param sentimentPercent 호재·악재 강도 (1~99%)
  * @param title 제목
  * @param body 본문
  * @param status 상태

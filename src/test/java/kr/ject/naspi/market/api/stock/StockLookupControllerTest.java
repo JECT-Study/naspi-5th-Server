@@ -70,7 +70,7 @@ class StockLookupControllerTest {
     }
 
     @Test
-    @DisplayName("종목 목록·상세는 현재가, 기준가, 상·하한가, 등락액, 등락률, 거래량을 포함한다")
+    @DisplayName("종목 목록·상세는 현재가, 기준가, 등락액, 등락률, 거래량을 포함하고 상·하한가는 포함하지 않는다")
     void quoteFields() throws Exception {
         given(leagueStockLookupService.findAll(MEMBER_ID, 3L))
                 .willReturn(List.of(
@@ -79,8 +79,8 @@ class StockLookupControllerTest {
         mockMvc.perform(get(URL).with(loginMember()))
                 .andExpect(jsonPath("$.data[0].currentPrice").value(12_500))
                 .andExpect(jsonPath("$.data[0].basePrice").value(10_000))
-                .andExpect(jsonPath("$.data[0].upperLimitPrice").value(13_000))
-                .andExpect(jsonPath("$.data[0].lowerLimitPrice").value(7_000))
+                .andExpect(jsonPath("$.data[0].upperLimitPrice").doesNotExist())
+                .andExpect(jsonPath("$.data[0].lowerLimitPrice").doesNotExist())
                 .andExpect(jsonPath("$.data[0].changeAmount").value(2_500))
                 .andExpect(jsonPath("$.data[0].changeRate").value(25.0))
                 .andExpect(jsonPath("$.data[0].volume").value(5));
@@ -101,7 +101,7 @@ class StockLookupControllerTest {
     }
 
     private static StockQuote quote() {
-        return new StockQuote(12_500, 10_000, 13_000, 7_000, 2_500, new BigDecimal("25.0"), 5);
+        return new StockQuote(12_500, 10_000, 2_500, new BigDecimal("25.0"), 5);
     }
 
     @Test

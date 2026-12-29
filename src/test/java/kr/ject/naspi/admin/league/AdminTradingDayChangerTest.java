@@ -15,12 +15,10 @@ import java.util.stream.LongStream;
 import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.Holding;
-import kr.ject.naspi.bot.application.LiquidityBotOrderService;
-import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
-import kr.ject.naspi.bot.domain.BotQuote;
 import kr.ject.naspi.global.config.ClockConfig;
 import kr.ject.naspi.league.application.DailyAssetSnapshotUseCase;
 import kr.ject.naspi.league.application.LeagueQueryService;
+import kr.ject.naspi.league.application.LeagueTradingService;
 import kr.ject.naspi.league.application.TradingDayChangeUseCase;
 import kr.ject.naspi.league.domain.InviteCode;
 import kr.ject.naspi.league.domain.League;
@@ -28,19 +26,18 @@ import kr.ject.naspi.league.domain.LeagueName;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.TradingDay;
 import kr.ject.naspi.league.domain.TradingSchedule;
+import kr.ject.naspi.market.application.StockQueryService;
 import kr.ject.naspi.market.application.StockTradingDayService;
 import kr.ject.naspi.market.domain.Stock;
 import kr.ject.naspi.market.domain.StockDailyPrice;
 import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
+import kr.ject.naspi.market.domain.StockPriceChange;
+import kr.ject.naspi.market.infra.LocalStockSnapshotCache;
 import kr.ject.naspi.member.application.MemberService;
-import kr.ject.naspi.order.application.LimitOrderService;
-import kr.ject.naspi.order.application.LimitOrderTestConfig;
-import kr.ject.naspi.order.application.PlaceLimitOrder;
-import kr.ject.naspi.order.domain.Order;
-import kr.ject.naspi.order.domain.OrderSide;
-import kr.ject.naspi.order.domain.OrderStatus;
-import kr.ject.naspi.order.domain.Trade;
+import kr.ject.naspi.trade.domain.Trade;
+import kr.ject.naspi.trade.domain.TradeOrder;
+import kr.ject.naspi.trade.domain.TradeSide;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,14 +53,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @DataJpaTest
 @Import({AdminTradingDayChanger.class, TradingDayChangeUseCase.class,
         StockTradingDayService.class, DailyAssetSnapshotUseCase.class, AssetQueryService.class,
-        LimitOrderTestConfig.class, LiquidityBotTradingDayOrderService.class,
-        LiquidityBotOrderService.class})
+        LeagueTradingService.class, LeagueQueryService.class, StockQueryService.class,
+        LocalStockSnapshotCache.class})
 class AdminTradingDayChangerTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 15, 15, 0);
-    private static final long BOT = 99_000L;
-    private static final long BUYER = 5_000L;
-    private static final long SELLER = 5_001L;
+    private static final long PLAYER = 5_000L;
 
     @MockitoBean
     private MemberService memberService;
@@ -78,9 +73,6 @@ class AdminTradingDayChangerTest {
     private LeagueQueryService leagueQueryService;
 
     @Autowired
-    private LimitOrderService limitOrderService;
-
-    @Autowired
     private TestEntityManager entityManager;
 
     @BeforeEach
@@ -93,13 +85,10 @@ class AdminTradingDayChangerTest {
     }
 
     @Test
-    @DisplayName("강제 전환하면 현재 거래일이 1일 늘고 종가 확정·기준가 적용·미체결 만료·봇 주문이 실제 전환처럼 처리된다")
+    @DisplayName("강제 전환하면 현재 거래일이 1일 늘고 종가 확정·기준가 적용이 실제 전환처럼 처리된다")
     void changesToNextDay() {
         long leagueId = league(NOW.minusHours(5));
-        final long stockId = stockId(leagueId);
-        place(leagueId, stockId, SELLER, OrderSide.SELL, 11_000, 3);
-        place(leagueId, stockId, BUYER, OrderSide.BUY, 11_000, 3);
-        final long openOrderId = place(leagueId, stockId, BUYER, OrderSide.BUY, 9_000, 1);
+        entityManager.find(Stock.class, stockId(leagueId)).changePrice(11_000);
 
         assertThat(changer.changeToNextDay(leagueId, 1)).isEqualTo(TradingDayChangeResult.CHANGED);
         flushAndClear();
@@ -111,20 +100,17 @@ class AdminTradingDayChangerTest {
                 .extracting(StockDailyPrice::getTradingDay, StockDailyPrice::getBasePrice,
                         StockDailyPrice::getClosePrice)
                 .containsExactlyInAnyOrder(tuple(1, 10_000L, 11_000L), tuple(2, 11_000L, null));
-        assertThat(entityManager.find(Order.class, openOrderId).getStatus())
-                .isEqualTo(OrderStatus.EXPIRED);
-        assertThat(list(Order.class, leagueId)).filteredOn(order -> order.getPlayerId() == BOT)
-                .hasSize(2)
-                .allMatch(order -> order.getTradingDay() == 2 && order.getStatus().isOpen());
     }
 
     @Test
-    @DisplayName("강제 전환하면 리그 일정과 주문·체결 시각이 함께 앞당겨져 체결이 원래 거래일 구간에 남는다")
+    @DisplayName("강제 전환하면 리그 일정과 체결·주가 변동 시각이 함께 앞당겨져 원래 거래일 구간에 남는다")
     void shiftsScheduleAndTrades() {
         long leagueId = league(NOW.minusHours(5));
         long stockId = stockId(leagueId);
-        place(leagueId, stockId, SELLER, OrderSide.SELL, 11_000, 3);
-        place(leagueId, stockId, BUYER, OrderSide.BUY, 11_000, 3);
+        entityManager.persist(Trade.execute(
+                new TradeOrder(leagueId, PLAYER, stockId, TradeSide.BUY, 3, "r1"), 1, 11_000, NOW));
+        entityManager.persist(StockPriceChange.record(
+                entityManager.find(Stock.class, stockId), 1L, 1, 100_000, NOW));
 
         changer.changeToNextDay(leagueId, 1);
         flushAndClear();
@@ -143,6 +129,8 @@ class AdminTradingDayChangerTest {
             assertThat(trade.getExecutedAt()).isEqualTo(NOW.minusDays(1))
                     .isBefore(first.getEndsAt());
         });
+        assertThat(list(StockPriceChange.class, leagueId)).singleElement()
+                .extracting(StockPriceChange::getChangedAt).isEqualTo(NOW.minusDays(1));
     }
 
     @Test
@@ -222,12 +210,6 @@ class AdminTradingDayChangerTest {
         return leagueQueryService.findCurrentTradingDay(leagueId).orElseThrow().dayNumber();
     }
 
-    private long place(long leagueId, long stockId, long playerId, OrderSide side, long price,
-            long quantity) {
-        return limitOrderService.placeLimitOrder(new PlaceLimitOrder(leagueId, playerId, stockId,
-                side, price, quantity)).orderId();
-    }
-
     private List<TradingDay> days(long leagueId) {
         return list(TradingDay.class, leagueId);
     }
@@ -247,7 +229,7 @@ class AdminTradingDayChangerTest {
         entityManager.clear();
     }
 
-    /** 시작한 리그에 종목 1개(1일차 기준가 10,000원)와 봇·매수자·매도자 자산을 만든다. */
+    /** 시작한 리그에 종목 1개(1일차 기준가 10,000원)와 참여자 자산을 만든다. */
     private long league(LocalDateTime startedAt) {
         long leagueId = startedLeague("AAAAAAA", startedAt).getId();
         Stock stock = Stock.list(leagueId, 10_000L, StockName.of("종목"),
@@ -255,11 +237,8 @@ class AdminTradingDayChangerTest {
         stock.open();
         long stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(leagueId, stockId, 1, 10_000));
-        entityManager.persist(BotQuote.open(leagueId, stockId, BOT, 10_000, startedAt));
-        for (long playerId : List.of(BOT, BUYER, SELLER)) {
-            entityManager.persist(Account.open(leagueId, playerId, 100_000_000));
-            entityManager.persist(Holding.allocate(leagueId, playerId, stockId, 250));
-        }
+        entityManager.persist(Account.open(leagueId, PLAYER, 100_000_000));
+        entityManager.persist(Holding.allocate(leagueId, PLAYER, stockId, 250));
         entityManager.flush();
         return leagueId;
     }

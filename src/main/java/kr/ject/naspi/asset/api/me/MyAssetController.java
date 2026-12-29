@@ -45,14 +45,14 @@ class MyAssetController {
                     **성공 시** HTTP 200, `code` `"000"`, `data`에 다음 값. 금액은 원, 수량은 주.
                     - `playerId`: 내 플레이어 ID. 웹소켓 내 자산 토픽 \
                     `/topic/leagues/{leagueId}/players/{playerId}/assets` 구독에 쓴다
-                    - `deposit`: 보유 현금 (예약금 포함), `orderableDeposit`: 주문 가능 현금
+                    - `deposit`: 보유 현금. 전액 주문에 쓸 수 있다
                     - `stockValuation`: 보유 주식 평가 금액 합계
                     - `totalAsset`: 총자산, `totalProfit`: 총자산 평가 손익 (총자산 - 1억 원)
                     - `totalReturnRate`: 총자산 수익률(%), 소수점 첫째 자리까지 (예: `2.5`, `-12.4`)
                     - `holdings`: 보유 수량이 있는 종목, 종목 ID 순
                       - `stockName`, `stockColor`(종목 프로필 색 번호 1~10, 색 배정 전 기존 종목이면 `null`), \
-                    `treasuryStock`(내 종목 여부), `quantity`(보유 수량), \
-                    `orderableQuantity`(매도 가능 수량), `currentPrice`
+                    `treasuryStock`(내 종목 여부), `quantity`(보유 수량. 전량 매도할 수 있다), \
+                    `currentPrice`
                       - `averagePrice`: 평균 매입가(평단가, 이동평균법), 원 미만 절사 (예: `11000`)
                       - `valuation`(평가 금액), `profit`(평가 손익 = 평가 금액 - 매입 금액), \
                     `returnRate`(수익률 % = 평가 손익 ÷ 매입 금액 × 100)

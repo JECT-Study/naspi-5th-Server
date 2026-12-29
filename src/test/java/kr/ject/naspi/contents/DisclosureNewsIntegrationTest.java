@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
@@ -76,6 +78,9 @@ class DisclosureNewsIntegrationTest {
 
     @Autowired
     private StockQueryService stockQueryService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @MockitoBean
     private NewsGenerator newsGenerator;
@@ -162,6 +167,45 @@ class DisclosureNewsIntegrationTest {
         assertThat(JsonPath.<String>read(detail, "$.data.title")).isEqualTo("헬스장 등록");
         assertThat(JsonPath.<String>read(detail, "$.data.news.status")).isEqualTo("FAILED");
         assertThat(JsonPath.<String>read(detail, "$.data.news.title")).isNull();
+    }
+
+    @Test
+    @DisplayName("뉴스가 발행되면 주가가 변동되고, 공시를 삭제해도 이미 반영된 주가는 유지된다")
+    void newsChangesPriceAndDeletionKeepsIt() throws Exception {
+        given(newsGenerator.generate(any())).willReturn(new NewsGenerationResult.Generated(
+                "방장 헬스 시작", "3개월 등록", NewsSentiment.POSITIVE, 99, "헬스장 3개월 등록"));
+        long disclosureId = publishDisclosure("헬스장 등록", "3개월 끊었습니다.");
+        awaitNewsCompleted(disclosureId);
+        assertThat(hostStockPrice()).isEqualTo(112_000);
+
+        mockMvc.perform(post("/api/leagues/{leagueId}/stocks/{stockId}/disclosures/"
+                        + "{disclosureId}/delete", leagueId, hostStockId, disclosureId)
+                        .with(login(hostMemberId))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("000"));
+
+        assertThat(hostStockPrice()).isEqualTo(112_000);
+    }
+
+    @Test
+    @DisplayName("뉴스를 생성하는 동안 상장자가 탈퇴해도 발행된 뉴스는 주가에 반영된다")
+    void appliesNewsAfterListerWithdrawal() throws Exception {
+        given(newsGenerator.generate(any())).willAnswer(invocation -> {
+            leagueService.recordWithdrawal(hostMemberId);
+            return new NewsGenerationResult.Generated("방장 부상", "헬스장 휴업",
+                    NewsSentiment.NEGATIVE, 50, "헬스장 휴업");
+        });
+
+        awaitNewsCompleted(publishDisclosure("헬스장 휴업", "쉽니다."));
+
+        assertThat(hostStockPrice()).isEqualTo(93_000);
+    }
+
+    /** 현재가 캐시를 거치지 않고 DB에 저장된 현재가를 읽는다. */
+    private long hostStockPrice() {
+        return jdbcTemplate.queryForObject("select current_price from stock where id = ?",
+                Long.class, hostStockId);
     }
 
     private long signUp(String name) {

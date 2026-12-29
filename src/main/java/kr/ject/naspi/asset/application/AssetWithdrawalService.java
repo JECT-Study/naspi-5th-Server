@@ -1,8 +1,10 @@
 package kr.ject.naspi.asset.application;
 
+import java.time.LocalDateTime;
+import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.AccountRepository;
+import kr.ject.naspi.asset.domain.Holding;
 import kr.ject.naspi.asset.domain.HoldingRepository;
-import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.league.application.LeagueQueryService;
 import kr.ject.naspi.league.application.MemberPlayer;
 import lombok.RequiredArgsConstructor;
@@ -12,13 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 회원 탈퇴 시 자산 처리 (AST-07, docs/policies/v1/domain/member.md "회원 탈퇴").
  *
- * <p>회원 탈퇴 UseCase가 order의 미체결 주문 취소(예약 해제 포함) 뒤에 호출한다 (ORD-11). 예약이 남아 있으면
- * 폐기를 거절하므로 주문 취소보다 먼저 호출하면 안 된다.
+ * <p>진행 중인 리그에서 탈퇴자의 현금과 모든 종목의 보유 주식을 소멸시킨다. 이후 거래는
+ * {@link AssetTradeService}가 거절한다. 종료된 리그는 확정된 결과를 유지하므로 대상이 아니고,
+ * 종료 시각이 지난 리그에서는 자산을 유지한 채 거래만 막는다.
  *
- * <p>현금만 폐기하고 보유 주식은 조회·변경하지 않는다. 보유 수량이 그대로 남으므로 탈퇴자의 보유분은 발행주식 총수
- * ({@code InitialAllocation.ISSUED_SHARES} = 리그 내 종목별 {@code Holding.quantity} 합)에 계속 포함되고,
- * 이후 거래는 {@link AssetReservationService}가 거절한다. 종료된 리그는 확정된 결과를 유지하므로 진행 중인 리그만
- * 대상이다.
+ * <p>회원 탈퇴 UseCase가 리그 락을 잡은 뒤 호출한다. 락이 탈퇴 트랜잭션이 끝날 때까지 체결을 막는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -29,43 +29,43 @@ public class AssetWithdrawalService {
     private final LeagueQueryService leagueQueryService;
 
     /**
-     * 참여자의 현금을 폐기하고 탈퇴 처리한다. 자산이 배분되지 않았으면(계좌 없음) 아무것도 하지 않는다.
-     * 미체결 주문 취소와 예약 해제가 끝난 뒤 호출해야 한다.
+     * 참여자의 현금과 보유 주식을 소멸시키고 탈퇴 처리한다. 자산이 배분되지 않았으면(계좌 없음) 아무것도 하지
+     * 않는다.
      *
      * @param leagueId 리그 ID
      * @param playerId 탈퇴한 회원의 플레이어 ID
-     * @throws NaspiRuntimeException 예약금이나 매도 예약 수량이 남아 있는 경우 (데이터 오류)
      */
     @Transactional
-    public void discardCash(long leagueId, long playerId) {
-        // 락 순서는 정산·예약과 같은 "계좌 → 보유 주식"이다. 계좌 락이 매도 예약과 폐기를 직렬화한다.
+    public void discardAssets(long leagueId, long playerId) {
+        // 락 순서는 체결 정산과 같은 "계좌 → 보유 주식"이다. 계좌 락이 정산과 소멸을 직렬화한다.
         accountRepository.findWithLockByLeagueIdAndPlayerId(leagueId, playerId)
                 .ifPresent(account -> {
-                    ensureNoReservedStock(leagueId, playerId);
                     account.discardForWithdrawal();
+                    holdingRepository.findAllByLeagueIdAndPlayerId(leagueId, playerId)
+                            .forEach(Holding::discardForWithdrawal);
                 });
     }
 
-    /** 매도 예약 수량이 남은 채 탈퇴 처리되면 이후 정산이 막혀 예약이 영구히 묶이므로 거절한다. */
-    private void ensureNoReservedStock(long leagueId, long playerId) {
-        boolean reserved = holdingRepository.findAllByLeagueIdAndPlayerId(leagueId, playerId)
-                .stream().anyMatch(holding -> holding.getReservedQuantity() > 0);
-        if (reserved) {
-            throw new NaspiRuntimeException("미체결 매도 주문에 묶인 주식이 남아 있어 폐기할 수 없습니다: leagueId="
-                    + leagueId + ", playerId=" + playerId);
-        }
-    }
-
     /**
-     * 회원이 참여 중인 진행 중 리그 전체에서 현금을 폐기한다. 회원이 삭제되기 전 탈퇴 트랜잭션 안에서 호출한다.
+     * 회원이 참여 중인 진행 중 리그 전체에서 현금과 보유 주식을 소멸시킨다. 회원이 삭제되기 전 탈퇴
+     * 트랜잭션 안에서 호출한다.
+     *
+     * <p>종료 시각이 지났지만 아직 종료 처리되지 않은 리그에서는 자산을 유지하고 거래만 막는다. 종료 후 탈퇴라
+     * 최종 결과에 남기 때문이다.
      *
      * @param memberId 탈퇴한 회원 ID
-     * @throws NaspiRuntimeException 예약금이나 매도 예약 수량이 남아 있는 계좌가 있는 경우
+     * @param withdrawnAt 플레이어에 기록한 탈퇴 일시. 결과 산정도 이 시각으로 종료 전 탈퇴인지 판정한다
      */
     @Transactional
-    public void discardCashOfMember(long memberId) {
+    public void discardAssetsOfMember(long memberId, LocalDateTime withdrawnAt) {
         for (MemberPlayer player : leagueQueryService.findStartedPlayersOfMember(memberId)) {
-            discardCash(player.leagueId(), player.playerId());
+            if (leagueQueryService.isEndDue(player.leagueId(), withdrawnAt)) {
+                accountRepository
+                        .findWithLockByLeagueIdAndPlayerId(player.leagueId(), player.playerId())
+                        .ifPresent(Account::closeForWithdrawal);
+            } else {
+                discardAssets(player.leagueId(), player.playerId());
+            }
         }
     }
 }

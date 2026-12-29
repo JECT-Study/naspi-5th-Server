@@ -34,15 +34,15 @@ class StockExecutionServiceTest {
     private TestEntityManager entityManager;
 
     @Test
-    @DisplayName("체결이 발생하면 종목의 현재가와 그 거래일 거래량이 갱신된다")
-    void updatesPriceAndDailyVolume() {
+    @DisplayName("체결이 발생하면 그 거래일 거래량이 갱신되고, 매매는 현재가를 바꾸지 않는다")
+    void updatesDailyVolumeOnly() {
         long stockId = openedStock();
 
-        service.applyExecution(LEAGUE_ID, stockId, 1, 10_500, 3);
+        service.applyExecution(LEAGUE_ID, stockId, 1, 3);
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(entityManager.find(Stock.class, stockId).getCurrentPrice()).isEqualTo(10_500);
+        assertThat(entityManager.find(Stock.class, stockId).getCurrentPrice()).isEqualTo(100_000);
         assertThat(dailyPrices(stockId)).singleElement().satisfies(daily -> {
             assertThat(daily.getLeagueId()).isEqualTo(LEAGUE_ID);
             assertThat(daily.getTradingDay()).isEqualTo(1);
@@ -51,19 +51,18 @@ class StockExecutionServiceTest {
     }
 
     @Test
-    @DisplayName("거래일 거래량은 체결 1건당 1회 합산되고 현재가는 마지막 체결가가 된다")
+    @DisplayName("거래일 거래량은 체결 1건당 1회 합산된다")
     void accumulatesPerExecution() {
         long stockId = openedStock();
 
-        service.applyExecution(LEAGUE_ID, stockId, 1, 10_500, 3);
-        service.applyExecution(LEAGUE_ID, stockId, 1, 10_300, 1);
-        service.applyExecution(LEAGUE_ID, stockId, 1, 10_400, 5);
+        service.applyExecution(LEAGUE_ID, stockId, 1, 3);
+        service.applyExecution(LEAGUE_ID, stockId, 1, 1);
+        service.applyExecution(LEAGUE_ID, stockId, 1, 5);
         entityManager.flush();
         entityManager.clear();
 
         assertThat(dailyPrices(stockId)).singleElement()
                 .extracting(StockDailyPrice::getVolume).isEqualTo(9L);
-        assertThat(entityManager.find(Stock.class, stockId).getCurrentPrice()).isEqualTo(10_400);
     }
 
     @Test
@@ -72,8 +71,8 @@ class StockExecutionServiceTest {
         long stockId = openedStock();
 
         entityManager.persist(StockDailyPrice.open(LEAGUE_ID, stockId, 2, 10_500));
-        service.applyExecution(LEAGUE_ID, stockId, 1, 10_500, 5);
-        service.applyExecution(LEAGUE_ID, stockId, 2, 10_600, 2);
+        service.applyExecution(LEAGUE_ID, stockId, 1, 5);
+        service.applyExecution(LEAGUE_ID, stockId, 2, 2);
         entityManager.flush();
         entityManager.clear();
 
@@ -88,18 +87,9 @@ class StockExecutionServiceTest {
     void rejectsStockOfOtherLeague() {
         long stockId = openedStock();
 
-        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID + 1, stockId, 1, 10_500, 3))
+        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID + 1, stockId, 1, 3))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID, 9_999L, 1, 10_500, 3))
-                .isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    @DisplayName("거래가 열리지 않은 종목에는 체결을 반영할 수 없다")
-    void rejectsUnopenedStock() {
-        long stockId = entityManager.persistAndGetId(newStock(), Long.class);
-
-        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID, stockId, 1, 10_500, 3))
+        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID, 9_999L, 1, 3))
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -108,7 +98,7 @@ class StockExecutionServiceTest {
     void rejectsMissingRow() {
         long stockId = openedStock();
 
-        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID, stockId, 2, 10_500, 3))
+        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID, stockId, 2, 3))
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -116,7 +106,7 @@ class StockExecutionServiceTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("체결 트랜잭션 밖에서는 체결을 반영할 수 없다")
     void requiresTransaction() {
-        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID, 1L, 1, 10_500, 3))
+        assertThatThrownBy(() -> service.applyExecution(LEAGUE_ID, 1L, 1, 3))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 

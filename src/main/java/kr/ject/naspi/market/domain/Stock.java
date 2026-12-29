@@ -30,7 +30,7 @@ import lombok.NoArgsConstructor;
 public class Stock {
 
     /** 시초가 (1주당 원). 모든 종목의 최초 가격이자 최초 거래일의 기준가다. */
-    public static final long OPENING_PRICE = 10_000L;
+    public static final long OPENING_PRICE = 100_000L;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,8 +49,8 @@ public class Stock {
     private StockDescription description;
 
     /**
-     * 현재가 (1주당 원). 상장 시점에는 비어 있고, 리그 시작 시 시초가({@link #open()}), 이후 체결마다
-     * 최신 체결가({@link #applyTrade(long)})가 된다.
+     * 현재가 (1주당 원). 상장 시점에는 비어 있고, 리그 시작 시 시초가({@link #open()}), 이후 뉴스가
+     * 발행될 때마다 바뀐다({@link #changePrice(long)}).
      *
      * <p>발행량·발행가는 정책상 고정값이라 저장하지 않고 상수로 계산한다 (InitialAllocation).
      */
@@ -112,8 +112,8 @@ public class Stock {
     /**
      * 리그 시작 시 거래를 연다. 현재가를 시초가로 정한다.
      *
-     * <p>정책 (docs/policies/v1/domain/market.md "시장"): 모든 종목의 최초 가격은 시초가 1주당 10,000원이고,
-     * 첫 체결 전 현재가와 최초 거래일의 기준가는 시초가다.
+     * <p>정책 (docs/policies/v1/domain/market.md "시장"): 모든 종목의 최초 가격은 시초가 1주당 100,000원이고,
+     * 첫 뉴스 반영 전 현재가와 최초 거래일의 기준가는 시초가다.
      *
      * @throws IllegalStateException 이미 거래가 열린 종목인 경우
      */
@@ -125,21 +125,20 @@ public class Stock {
     }
 
     /**
-     * 체결이 발생하면 현재가를 최신 체결가로 바꾼다.
+     * 현재가를 바꾼다. 변경 후 가격 계산은 {@link NewsPriceMovement}가 맡는다.
      *
-     * <p>정책 (docs/policies/v1/domain/market.md "시장"): 현재가는 최신 체결가다. 호가 단위와 가격제한폭은
-     * 주문 접수에서 이미 검증되었으므로 다시 확인하지 않는다.
+     * <p>정책 (docs/policies/v1/domain/market.md "주가 변동"): 주가는 뉴스 발행으로만 변동하고, 매매로는 바뀌지 않는다.
      *
-     * @param price 체결가 (1주당 원)
+     * @param price 변경 후 현재가 (1주당 원)
      * @throws IllegalStateException 거래가 열리지 않은 종목인 경우
-     * @throws IllegalArgumentException 체결가가 0 이하인 경우
+     * @throws IllegalArgumentException 가격이 0 이하인 경우
      */
-    public void applyTrade(long price) {
+    public void changePrice(long price) {
         if (currentPrice == null) {
             throw new IllegalStateException("거래가 열리지 않은 종목입니다: stockId=" + id);
         }
         if (price <= 0) {
-            throw new IllegalArgumentException("체결가는 0보다 커야 합니다: " + price);
+            throw new IllegalArgumentException("현재가는 0보다 커야 합니다: " + price);
         }
         this.currentPrice = price;
     }

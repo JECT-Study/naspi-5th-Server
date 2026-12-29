@@ -38,11 +38,10 @@ class StockMessageQuery {
         StockQuote quote = view.quote();
         if (quote == null) {
             return new Stock(view.stockId(), view.name(), view.description(), view.color(),
-                    view.listerName(), null, null, null, null, null, null, null);
+                    view.listerName(), null, null, null, null, null);
         }
         return new Stock(view.stockId(), view.name(), view.description(), view.color(),
-                view.listerName(), quote.currentPrice(), quote.basePrice(), quote.upperLimitPrice(),
-                quote.lowerLimitPrice(), quote.changeAmount(), quote.changeRate(),
-                quote.volume());
+                view.listerName(), quote.currentPrice(), quote.basePrice(), quote.changeAmount(),
+                quote.changeRate(), quote.volume());
     }
 }

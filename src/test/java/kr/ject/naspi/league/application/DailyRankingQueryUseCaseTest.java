@@ -422,29 +422,67 @@ class DailyRankingQueryUseCaseTest {
     }
 
     @Test
-    @DisplayName("조회 시점에 탈퇴한 참여자는 순위에서 제외하고, 남은 참여자로 순위를 산정한다")
-    void withdrawnPlayerExcluded() {
+    @DisplayName("순위 산정 전에 탈퇴한 참여자는 산정에서 제외한다 (거래일 종료 뒤 집계 전에 탈퇴한 경우 포함)")
+    void excludesPlayersWithdrawnBeforeRanking() {
         League league = league();
         Player a = player(league, "가", STARTED_AT.minusHours(4));
-        Player withdrawn = player(league, "나", STARTED_AT.minusHours(3));
-        Player c = player(league, "다", STARTED_AT.minusHours(2));
+        Player beforeEnd = player(league, "나", STARTED_AT.minusHours(3));
+        Player beforeSnapshot = player(league, "다", STARTED_AT.minusHours(2));
         Player d = player(league, "라", STARTED_AT.minusHours(1));
-        start(league, a, withdrawn, c, d);
+        start(league, a, beforeEnd, beforeSnapshot, d);
         closeDay(league, 1);
-        snapshot(league, 1, withdrawn, 130_000_000);
         snapshot(league, 1, a, 120_000_000);
-        snapshot(league, 1, c, 110_000_000);
+        snapshot(league, 1, beforeEnd, 0);
+        snapshot(league, 1, beforeSnapshot, 0);
         snapshot(league, 1, d, 100_000_000);
-        // 1일차 집계 이후(2일차 중) 탈퇴
-        withdrawn.withdraw(LocalDateTime.of(2026, 11, 17, 12, 0));
-        entityManager.merge(withdrawn);
+        beforeEnd.withdraw(LocalDateTime.of(2026, 11, 17, 8, 59, 59));
+        beforeSnapshot.withdraw(LocalDateTime.of(2026, 11, 17, 9, 0, 1));
+        entityManager.merge(beforeEnd);
+        entityManager.merge(beforeSnapshot);
         flushAndClear();
         clock.setTo(LocalDateTime.of(2026, 11, 17, 13, 0));
 
         DailyRankingView view = useCase.getDailyRanking(a.getMemberId(), league.getId());
 
         assertThat(view.players()).extracting(RankedPlayer::playerId, RankedPlayer::rank)
-                .containsExactly(tuple(a.getId(), 1), tuple(c.getId(), 2), tuple(d.getId(), 3));
+                .containsExactly(tuple(a.getId(), 1), tuple(d.getId(), 2));
+    }
+
+    @Test
+    @DisplayName("순위 산정 뒤에 탈퇴한 참여자는 다음 갱신까지 순위를 유지하고 이름만 '탈퇴한 사용자'로 바뀌며, 다음 산정부터 제외된다")
+    void keepsPlayersWithdrawnAfterRankingUntilNextRefresh() {
+        League league = league();
+        Player a = player(league, "가", STARTED_AT.minusHours(3));
+        Player withdrawn = player(league, "나", STARTED_AT.minusHours(2));
+        Player c = player(league, "다", STARTED_AT.minusHours(1));
+        start(league, a, withdrawn, c);
+        closeDay(league, 1);
+        snapshot(league, 1, withdrawn, 130_000_000);
+        snapshot(league, 1, a, 120_000_000);
+        snapshot(league, 1, c, 110_000_000);
+        withdrawn.withdraw(LocalDateTime.of(2026, 11, 17, 12, 0));
+        entityManager.merge(withdrawn);
+        flushAndClear();
+        clock.setTo(LocalDateTime.of(2026, 11, 17, 13, 0));
+
+        DailyRankingView kept = useCase.getDailyRanking(a.getMemberId(), league.getId());
+
+        assertThat(kept.players()).extracting(RankedPlayer::playerId, RankedPlayer::rank,
+                        RankedPlayer::name, RankedPlayer::totalAsset)
+                .containsExactly(tuple(withdrawn.getId(), 1, "탈퇴한 사용자", 130_000_000L),
+                        tuple(a.getId(), 2, "가", 120_000_000L),
+                        tuple(c.getId(), 3, "다", 110_000_000L));
+
+        closeDay(league, 2);
+        snapshot(league, 2, withdrawn, 0);
+        snapshot(league, 2, a, 120_000_000);
+        snapshot(league, 2, c, 125_000_000);
+        flushAndClear();
+        clock.setTo(LocalDateTime.of(2026, 11, 18, 9, 0));
+        DailyRankingView refreshed = useCase.getDailyRanking(a.getMemberId(), league.getId());
+
+        assertThat(refreshed.players()).extracting(RankedPlayer::playerId, RankedPlayer::rank)
+                .containsExactly(tuple(c.getId(), 1), tuple(a.getId(), 2));
     }
 
     @Test

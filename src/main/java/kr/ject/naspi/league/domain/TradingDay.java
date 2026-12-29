@@ -49,7 +49,7 @@ public class TradingDay {
     private LocalDateTime endsAt;
 
     /**
-     * 마감 일시. 다음 거래일로 전환하며 이 거래일의 종가를 확정하고 미체결 주문을 만료한 시각이다.
+     * 마감 일시. 다음 거래일로 전환하며 이 거래일의 종가를 확정한 시각이다.
      * 마감 전에는 비어 있다. 마지막 거래일의 마감은 리그 종료 처리가 맡는다.
      */
     @Column(name = "closed_at")

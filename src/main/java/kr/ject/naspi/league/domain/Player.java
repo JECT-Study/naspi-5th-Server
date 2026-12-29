@@ -23,7 +23,7 @@ import lombok.NoArgsConstructor;
  * 방장이 대기실을 나가면 상장일시가 빠른 참여자부터 다음 방장이 된다.
  * 한 회원은 같은 리그에 한 번만 입장할 수 있다.
  *
- * <p>유동성 봇도 리그 시작 시 플레이어 행으로 생기며 회원이 없다.
+ * <p>매매봇도 플레이어 행으로 두며 회원이 없다. 지금은 새로 만들지 않는다 ({@link PlayerType#BOT}).
  */
 @Entity
 @Table(name = "player",
@@ -95,10 +95,10 @@ public class Player {
     }
 
     /**
-     * 리그 시작 시 유동성 봇 플레이어를 만든다. 회원이 없고 상장하지 않으므로 참여자가 아니다.
+     * 매매봇 플레이어를 만든다. 회원이 없고 상장하지 않으므로 참여자가 아니다.
      *
      * @param leagueId 리그 ID
-     * @param createdAt 생성일시 (리그 시작 일시)
+     * @param createdAt 생성일시
      * @return 봇 플레이어
      */
     public static Player createBot(long leagueId, LocalDateTime createdAt) {
@@ -106,7 +106,7 @@ public class Player {
     }
 
     /**
-     * 유동성 봇인지 확인한다.
+     * 매매봇인지 확인한다.
      *
      * @return 봇이면 true
      */

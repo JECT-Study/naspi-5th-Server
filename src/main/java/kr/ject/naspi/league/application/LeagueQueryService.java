@@ -230,7 +230,7 @@ public class LeagueQueryService {
 
     /**
      * 거래할 수 있는 리그인지 검증한다. 조회용이라 락을 걸지 않는다. 거래 처리에는
-     * {@code LeagueTradingService.lockForTrading}을 쓴다. 판정과 에러 코드는 접수·취소 경로와 같다.
+     * {@code LeagueTradingService.lockForTrading}을 쓴다. 판정과 에러 코드는 체결 경로와 같다.
      *
      * @param leagueId 리그 ID
      * @throws NaspiBizException 없거나 만료된 대기실이거나, 종료되었거나, 아직 시작하지 않은 리그인 경우
@@ -293,17 +293,6 @@ public class LeagueQueryService {
      */
     public Optional<Long> findPlayerId(long memberId, long leagueId) {
         return playerRepository.findByLeagueIdAndMemberId(leagueId, memberId).map(Player::getId);
-    }
-
-    /**
-     * 리그의 유동성 봇 플레이어 ID를 조회한다. 리그 상태는 따지지 않는다.
-     *
-     * @param leagueId 리그 ID
-     * @return 봇 플레이어 ID, 봇이 생기기 전(시작 전 리그)이면 빈 값
-     */
-    public Optional<Long> findBotPlayerId(long leagueId) {
-        return playerRepository.findByLeagueIdAndType(leagueId, PlayerType.BOT)
-                .map(Player::getId);
     }
 
     /**
@@ -393,6 +382,19 @@ public class LeagueQueryService {
                 .stream()
                 .map(player -> new MemberPlayer(player.getLeagueId(), player.getId()))
                 .toList();
+    }
+
+    /**
+     * 진행 중 상태지만 종료 시각이 지나 종료 처리를 기다리는 리그인지 확인한다. 이때의 탈퇴는 종료 후 탈퇴로 본다
+     * (docs/policies/v1/domain/member.md "회원 탈퇴").
+     *
+     * @param leagueId 리그 ID
+     * @param at 판정 시각
+     * @return 시작 상태이고 판정 시각이 종료 시각 이후(같은 시각 포함)면 true
+     * @throws NaspiBizException 리그가 없는 경우 (만료·삭제된 대기실 포함)
+     */
+    public boolean isEndDue(long leagueId, LocalDateTime at) {
+        return getLeague(leagueId).isEndDue(at);
     }
 
     /**

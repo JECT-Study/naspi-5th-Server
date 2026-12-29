@@ -37,7 +37,7 @@ class AssetMessageQuery {
     }
 
     private static AssetResponse toResponse(PlayerAsset asset, LocalDateTime asOf) {
-        return new AssetResponse(asset.playerId(), asset.deposit(), asset.orderableDeposit(),
+        return new AssetResponse(asset.playerId(), asset.deposit(),
                 asset.stockValuation(), asset.totalAsset(), asset.totalProfit(),
                 asset.totalReturnRate(),
                 asset.holdings().stream().map(AssetMessageQuery::toHolding).toList(), asOf);
@@ -46,7 +46,7 @@ class AssetMessageQuery {
     private static Holding toHolding(HoldingAsset holding) {
         return new Holding(holding.stockId(), holding.stockName(), holding.stockColor(),
                 holding.treasuryStock(),
-                holding.quantity(), holding.orderableQuantity(), holding.currentPrice(),
+                holding.quantity(), holding.currentPrice(),
                 holding.averagePrice(), holding.valuation(), holding.profit(),
                 holding.returnRate());
     }
