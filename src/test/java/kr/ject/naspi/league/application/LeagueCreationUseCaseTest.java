@@ -111,6 +111,14 @@ class LeagueCreationUseCaseTest {
     }
 
     @Test
+    @DisplayName("리그 이름에 이모지가 있으면 리그를 생성할 수 없다")
+    void failLeagueCreationWhenNameHasEmoji() {
+        assertThatThrownBy(() -> useCase.create(HOST_MEMBER_ID, "우리 리그🚀", "나스피", "소개"))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_LEAGUE_NAME);
+    }
+
+    @Test
     @DisplayName("방장의 종목이 상장 규칙에 맞지 않으면 리그를 생성할 수 없다")
     void failLeagueCreationWhenHostStockInvalid() {
         assertThatThrownBy(() -> useCase.create(HOST_MEMBER_ID, "리그", "!!!", "소개"))

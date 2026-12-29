@@ -22,7 +22,7 @@ import kr.ject.naspi.contents.domain.NewsType;
  * @param title 제목
  * @param body 본문
  * @param sentiment 호재(POSITIVE)·악재(NEGATIVE)
- * @param sentimentPercent 호재·악재 강도 (0~100%). 강도를 판단하기 전에 발행된 뉴스면 null
+ * @param sentimentPercent 호재·악재 강도 (1~99%). 강도를 판단하기 전에 발행된 뉴스면 null
  * @param tradingDay 원본 공시를 작성한 거래일 번호 (1~7)
  * @param createdAt 뉴스 생성 요청 일시 (KST)
  * @param publishedAt 발행 일시 (KST)

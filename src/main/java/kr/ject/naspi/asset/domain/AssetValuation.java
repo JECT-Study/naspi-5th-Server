@@ -15,8 +15,6 @@ import java.util.Objects;
  * (진행 중: 현재가, 리그 종료 시: 종료 평가 가격), 자사주를 포함한다. 금액은 모두 정수(원)라
  * 원 미만이 생기지 않는다.
  *
- * <p>예수금과 보유 수량은 예약분을 포함한 전체 값이므로 예약 자산을 따로 더하지 않는다 (중복 합산 없음).
- *
  * <p>손익 (docs/policies/v1/domain/asset.md "자산 조회"):
  * <ul>
  *   <li>{@code 평균 매입가 = 매입 금액 ÷ 보유 수량}, 원 미만 절사 (표시용)</li>
@@ -30,9 +28,7 @@ import java.util.Objects;
  * <p>매입 금액은 이동평균법으로 관리한다. 체결 시 갱신은 정산(AST-05)이 맡고, 여기서는 저장된 값을 쓴다.
  *
  * @param playerId 플레이어 ID
- * @param deposit 예수금. 예약금을 포함한 전체 현금
- * @param reservedDeposit 예약금. 미체결 매수 주문에 묶인 현금
- * @param orderableDeposit 주문 가능 현금
+ * @param deposit 예수금 (보유 현금)
  * @param stockValuation 보유 주식 평가액 합계
  * @param totalAsset 총자산
  * @param totalProfit 총자산 평가 손익 ({@code 총자산 - 1억 원})
@@ -42,8 +38,6 @@ import java.util.Objects;
 public record AssetValuation(
         long playerId,
         long deposit,
-        long reservedDeposit,
-        long orderableDeposit,
         long stockValuation,
         long totalAsset,
         long totalProfit,
@@ -93,8 +87,7 @@ public record AssetValuation(
                 .reduce(0L, Math::addExact);
         long totalAsset = Math.addExact(account.getDeposit(), stockValuation);
         long totalProfit = Math.subtractExact(totalAsset, InitialAllocation.INITIAL_TOTAL_ASSET);
-        return new AssetValuation(account.getPlayerId(), account.getDeposit(),
-                account.getReservedDeposit(), account.orderableDeposit(), stockValuation,
+        return new AssetValuation(account.getPlayerId(), account.getDeposit(), stockValuation,
                 totalAsset, totalProfit, totalReturnRate(totalAsset), valuations);
     }
 
@@ -166,9 +159,7 @@ public record AssetValuation(
      *
      * @param stockId 종목 ID
      * @param treasuryStock 자사주(본인이 상장한 종목) 여부
-     * @param quantity 보유 수량. 예약 수량 포함
-     * @param reservedQuantity 예약 수량. 미체결 매도 주문에 묶인 수량
-     * @param orderableQuantity 매도 주문 가능 수량. 자사주는 최소 유지분 1,000주 제외
+     * @param quantity 보유 수량
      * @param evaluationPrice 평가 가격 (1주당 원)
      * @param valuation 평가액 ({@code 보유 수량 × 평가 가격})
      * @param purchaseAmount 매입 금액 (이동평균법)
@@ -180,8 +171,6 @@ public record AssetValuation(
             long stockId,
             boolean treasuryStock,
             long quantity,
-            long reservedQuantity,
-            long orderableQuantity,
             long evaluationPrice,
             long valuation,
             long purchaseAmount,
@@ -197,8 +186,6 @@ public record AssetValuation(
                     holding.getStockId(),
                     treasuryStock,
                     holding.getQuantity(),
-                    holding.getReservedQuantity(),
-                    holding.orderableQuantity(treasuryStock),
                     evaluationPrice,
                     valuation,
                     purchaseAmount,

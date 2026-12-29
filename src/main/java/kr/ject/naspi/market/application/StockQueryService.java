@@ -11,6 +11,7 @@ import kr.ject.naspi.market.domain.StockSnapshot;
 import kr.ject.naspi.market.domain.StockSnapshotCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -65,23 +66,24 @@ public class StockQueryService {
     }
 
     /**
-     * 종목의 거래일 기준가와 상·하한가를 조회한다. 거래 로직에서 쓰므로 캐시가 아니라 DB에서 읽는다. 주문 접수는
-     * 거래일 전환 완료를 확인한 뒤 호출하므로 시세 행이 항상 있다.
+     * 체결에 쓸 종목의 현재가를 조회한다. 캐시가 아니라 DB에서 읽는다. 뉴스의 주가 반영도 리그 락 안에서 일어나므로,
+     * 리그 락을 잡은 뒤 호출하면 그 체결이 끝날 때까지 가격이 바뀌지 않는다.
      *
      * @param leagueId 리그 ID
      * @param stockId 종목 ID
-     * @param tradingDay 거래일 번호
-     * @return 거래일 기준가와 상·하한가
-     * @throws IllegalStateException 그 거래일의 시세 행이 없는 경우
+     * @return 현재가 (1주당 원)
+     * @throws NaspiBizException 리그에 해당 종목이 없는 경우 ({@link ErrorCode#STOCK_NOT_FOUND})
+     * @throws IllegalStateException 거래가 열리지 않은 종목인 경우
      */
-    @Transactional(readOnly = true)
-    public DailyPriceLimit getDailyPriceLimit(long leagueId, long stockId, int tradingDay) {
-        return dailyPriceRepository.findByStockIdAndTradingDay(stockId, tradingDay)
-                .filter(price -> price.getLeagueId() == leagueId)
-                .map(price -> new DailyPriceLimit(price.getBasePrice(),
-                        price.getLowerLimitPrice(), price.getUpperLimitPrice()))
-                .orElseThrow(() -> new IllegalStateException(
-                        "거래일 시세가 없습니다: stockId=" + stockId + ", tradingDay=" + tradingDay));
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long getTradingPrice(long leagueId, long stockId) {
+        Stock stock = stockRepository.findById(stockId)
+                .filter(found -> found.getLeagueId() == leagueId)
+                .orElseThrow(() -> new NaspiBizException(ErrorCode.STOCK_NOT_FOUND));
+        if (stock.getCurrentPrice() == null) {
+            throw new IllegalStateException("거래가 열리지 않은 종목입니다: stockId=" + stockId);
+        }
+        return stock.getCurrentPrice();
     }
 
     private static LeagueStock toLeagueStock(StockSnapshot stock) {

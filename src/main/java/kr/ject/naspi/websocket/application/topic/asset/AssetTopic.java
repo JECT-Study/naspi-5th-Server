@@ -9,9 +9,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.market.application.CurrentPricesChanged;
-import kr.ject.naspi.order.application.OrderCanceled;
-import kr.ject.naspi.order.application.OrderPlaced;
-import kr.ject.naspi.order.application.TradeExecuted;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.api.response.asset.AssetResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
 import kr.ject.naspi.websocket.application.TopicPublishExecutor;
@@ -33,9 +31,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * <p>값이 바뀔 수 있을 때 바뀐 대상에게만 발행한다 (docs/design/asset-realtime.md 2장).
  * <ul>
  *   <li>현재가 변경({@link CurrentPricesChanged}): 그 리그의 구독자 전원</li>
- *   <li>체결({@link TradeExecuted}): 매수자·매도자</li>
- *   <li>지정가 주문 접수({@link OrderPlaced}), 취소·만료·일괄 취소({@link OrderCanceled}): 주문한
- *       플레이어</li>
+ *   <li>현재가 매수·매도({@link TradeCompleted}): 주문한 플레이어</li>
  * </ul>
  * 도메인 이벤트는 커밋 이후에 발행해 롤백된 변경은 보내지 않는다. 구독자가 없으면 조회하지 않고, 자산이 없는
  * 플레이어(리그 시작 전)는 보내지 않는다. 리그 단위로 예외를 원인별(DB 조회 실패, 자산 계산 불가, 그 밖의
@@ -73,37 +69,14 @@ public class AssetTopic {
     }
 
     /**
-     * 체결 커밋 후 매수자·매도자에게 발행한다.
+     * 현재가 매수·매도 커밋 후 주문한 플레이어에게 발행한다.
      *
-     * @param event 체결 이벤트
+     * @param event 체결 완료 이벤트
      */
     @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onTradeExecuted(TradeExecuted event) {
-        publish("체결", event.leagueId(),
-                List.of(event.buyerPlayerId(), event.sellerPlayerId()));
-    }
-
-    /**
-     * 지정가 주문 접수 커밋 후 주문한 플레이어에게 발행한다.
-     *
-     * @param event 주문 접수 이벤트
-     */
-    @Async(TopicPublishExecutor.BEAN_NAME)
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onOrderPlaced(OrderPlaced event) {
-        publish("주문 접수", event.leagueId(), List.of(event.playerId()));
-    }
-
-    /**
-     * 주문 취소·만료 커밋 후 주문한 플레이어에게 발행한다.
-     *
-     * @param event 주문 종료 이벤트
-     */
-    @Async(TopicPublishExecutor.BEAN_NAME)
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onOrderCanceled(OrderCanceled event) {
-        publish("주문 종료(" + event.reason() + ")", event.leagueId(), List.of(event.playerId()));
+    public void onTradeCompleted(TradeCompleted event) {
+        publish("체결", event.leagueId(), List.of(event.playerId()));
     }
 
     private void publish(String trigger, long leagueId, Collection<Long> playerIds) {
@@ -135,7 +108,7 @@ public class AssetTopic {
             log.warn("내 자산 발행 실패 (DB 조회 실패): trigger={}, leagueId={}, playerIds={}",
                     trigger, leagueId, playerIds, e);
         } catch (NaspiRuntimeException | IllegalStateException e) {
-            // 현재가 없음, 보유·주문 종목이 리그에 없음 등 데이터 불일치
+            // 현재가 없음, 보유 종목이 리그에 없음 등 데이터 불일치
             log.error("내 자산 발행 실패 (자산 계산 불가): trigger={}, leagueId={}, playerIds={}",
                     trigger, leagueId, playerIds, e);
         } catch (RuntimeException e) {

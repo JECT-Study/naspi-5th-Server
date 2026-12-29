@@ -64,7 +64,7 @@ public class News {
     @Column(name = "sentiment", length = 20)
     private NewsSentiment sentiment;
 
-    /** 호재·악재 강도 (0~100%). 강도를 판단하기 전에 발행된 뉴스는 null. */
+    /** 호재·악재 강도 (1~99%). 강도를 판단하기 전에 발행된 뉴스는 null. */
     @Column(name = "sentiment_percent")
     private Integer sentimentPercent;
 

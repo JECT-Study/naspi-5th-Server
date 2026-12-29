@@ -9,7 +9,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param description 새 종목 소개
  */
 public record EditStockRequest(
-        @Schema(description = "종목 이름 (앞뒤 공백 제거 후 1~12자, 글자·숫자·공백만)", example = "수빈바이오")
+        @Schema(description = "종목 이름 (앞뒤 공백 제거 후 1~12자, 글자나 숫자 포함, 이모지 불가)",
+                example = "수빈바이오")
         String name,
         @Schema(description = "종목 소개 (1~50자)", example = "꼼꼼함이 주력 사업입니다.")
         String description) {

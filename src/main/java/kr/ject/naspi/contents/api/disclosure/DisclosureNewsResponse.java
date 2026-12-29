@@ -12,7 +12,7 @@ import kr.ject.naspi.contents.domain.NewsStatus;
  * @param title 제목. 생성 실패면 null
  * @param body 본문. 생성 실패면 null
  * @param sentiment 호재({@code POSITIVE})·악재({@code NEGATIVE}). 생성 실패면 null
- * @param sentimentPercent 호재·악재 강도 (0~100%). 생성 실패이거나 강도를 판단하기 전에 발행된 뉴스면 null
+ * @param sentimentPercent 호재·악재 강도 (1~99%). 생성 실패이거나 강도를 판단하기 전에 발행된 뉴스면 null
  */
 record DisclosureNewsResponse(long newsId, NewsStatus status, String title, String body,
                               NewsSentiment sentiment, Integer sentimentPercent) {

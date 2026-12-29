@@ -3,7 +3,7 @@ package kr.ject.naspi.websocket.application.topic.stock;
 import java.util.regex.Pattern;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.market.application.CurrentPricesChanged;
-import kr.ject.naspi.order.application.TradeExecuted;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.api.response.stock.StockResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
 import kr.ject.naspi.websocket.application.TopicPublishExecutor;
@@ -22,10 +22,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * 종목 정보 토픽: {@code /topic/leagues/{leagueId}/stocks}.
  *
- * <p>리그 전체 종목을 한 메시지로 발행한다. 발행 시점은 두 가지다.
+ * <p>리그 전체 종목을 한 메시지로 발행한다. 발행 시점은 다음과 같다.
  * <ul>
  *   <li>현재가 변경({@link CurrentPricesChanged}): 트랜잭션 밖에서 발행되므로 바로 받는다</li>
- *   <li>체결({@link TradeExecuted}): 커밋 이후. 현재가가 같은 체결의 거래량을 반영한다</li>
+ *   <li>체결({@link TradeCompleted}): 커밋 이후. 거래량을 반영한다</li>
  * </ul>
  * 구독자가 없는 리그는 조회하지 않는다. 리그 단위로 예외를 잡아 기록만 하므로 한 리그의 실패가 다른 리그
  * 발행이나 원래 트랜잭션에 영향을 주지 않는다. 거래일 전환과 종목 소개 수정으로는 발행하지 않는다.
@@ -59,13 +59,13 @@ public class StockTopic {
     }
 
     /**
-     * 체결 커밋 후 그 리그의 구독자에게 발행한다.
+     * 현재가 매수·매도 커밋 후 그 리그의 구독자에게 발행한다.
      *
-     * @param event 체결 이벤트
+     * @param event 체결 완료 이벤트
      */
     @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onTradeExecuted(TradeExecuted event) {
+    public void onTradeCompleted(TradeCompleted event) {
         publish("체결", event.leagueId());
     }
 

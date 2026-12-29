@@ -7,12 +7,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import kr.ject.naspi.global.exception.NaspiBizException;
+import kr.ject.naspi.market.application.CurrentPricesChanged;
 import kr.ject.naspi.market.application.LeagueStock;
 import kr.ject.naspi.market.application.StockQueryService;
-import kr.ject.naspi.order.application.CandleQueryService;
-import kr.ject.naspi.order.application.CandleView;
-import kr.ject.naspi.order.application.TradeExecuted;
+import kr.ject.naspi.trade.application.CandleQueryService;
+import kr.ject.naspi.trade.application.CandleView;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Candle;
 import kr.ject.naspi.websocket.api.response.chart.CandleChartResponse.Series;
@@ -24,6 +26,7 @@ import kr.ject.naspi.websocket.domain.TopicMessage;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -34,17 +37,19 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * 캔들 차트 토픽: {@code /topic/leagues/{leagueId}/stocks/{stockId}/candles}.
  *
- * <p>과거 캔들은 최초 접속 시 REST로 받고, 이 토픽은 체결 기록으로 집계한 봉 단위별 최근 2개 캔들(이전 봉, 현재
- * 봉)만 보낸다. 캔들은 과거 캔들 조회({@link CandleQueryService})를 봉 단위마다 호출해 그 마지막 2개를 쓴다.
+ * <p>과거 캔들은 최초 접속 시 REST로 받고, 이 토픽은 봉 단위별 최근 2개 캔들(이전 봉, 현재 봉)만
+ * 보낸다. 캔들은 과거 캔들 조회({@link CandleQueryService})를 봉 단위마다 호출해 그 마지막 2개를 쓴다.
  * <ul>
- *   <li>체결({@link TradeExecuted}) 커밋 후: 그 종목. 현재 봉의 종가·고가·저가·거래량이 바뀐다.</li>
- *   <li>주기 발행({@link PeriodicTopic}): 구독 중인 모든 종목. 체결이 없어도 봉 구간이 넘어가면 직전 종가로
+ *   <li>현재가 변경({@link CurrentPricesChanged}): 그 리그에서 구독 중인 종목. 현재 봉의 종가·고가·저가가
+ *       바뀐다.</li>
+ *   <li>체결({@link TradeCompleted}) 커밋 후: 그 종목. 현재 봉의 거래량이 바뀐다.</li>
+ *   <li>주기 발행({@link PeriodicTopic}): 구독 중인 모든 종목. 변동이 없어도 봉 구간이 넘어가면 직전 종가로
  *       열린 새 봉을 보낸다.</li>
  * </ul>
  * 구독자가 없으면 조회하지 않는다. 종목 단위로 예외를 원인별로 잡아 기록만 하므로 한 종목의 실패가 다른 종목
  * 발행이나 체결 트랜잭션에 영향을 주지 않는다.
  *
- * <p>체결 발행은 웹소켓 발행 스레드 풀에서 비동기로 한다. 이벤트를 낸 스레드를 막지 않고, 커밋 직후 원래
+ * <p>이벤트 발행은 웹소켓 발행 스레드 풀에서 비동기로 한다. 이벤트를 낸 스레드를 막지 않고, 커밋 직후 원래
  * 트랜잭션의 DB 커넥션을 쥔 채 조회용 커넥션을 하나 더 잡지 않기 위해서다. 같은 종목이 짧은 간격으로 여러 번
  * 발행될 수 있고 메시지 순서가 바뀔 수 있다.
  */
@@ -85,16 +90,21 @@ public class CandleChartTopic implements PeriodicTopic {
      */
     @Override
     public List<TopicMessage> produce() {
-        return subscriptions.subscribedDestinations(PREFIX).stream()
-                .map(DESTINATION::matcher)
-                .filter(Matcher::matches)
-                .map(matcher -> new StockKey(Long.parseLong(matcher.group(1)),
-                        Long.parseLong(matcher.group(2))))
-                .distinct()
+        return messages("주기", PREFIX).toList();
+    }
+
+    /**
+     * 현재가가 바뀐 리그에서 구독 중인 종목마다 최근 캔들을 발행한다.
+     *
+     * @param event 현재가 변경 이벤트
+     */
+    @Async(TopicPublishExecutor.BEAN_NAME)
+    @EventListener
+    public void onCurrentPricesChanged(CurrentPricesChanged event) {
+        event.leagueIds().stream()
                 .sorted()
-                .map(key -> message("주기", key.leagueId(), key.stockId()))
-                .flatMap(Optional::stream)
-                .toList();
+                .flatMap(leagueId -> messages("현재가 변경", leaguePrefix(leagueId)))
+                .forEach(publisher::publish);
     }
 
     /**
@@ -104,13 +114,26 @@ public class CandleChartTopic implements PeriodicTopic {
      */
     @Async(TopicPublishExecutor.BEAN_NAME)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onTradeExecuted(TradeExecuted event) {
+    public void onTradeCompleted(TradeCompleted event) {
         String destination = destination(event.leagueId(), event.stockId());
         if (!subscriptions.subscribedDestinations(leaguePrefix(event.leagueId()))
                 .contains(destination)) {
             return;
         }
         message("체결", event.leagueId(), event.stockId()).ifPresent(publisher::publish);
+    }
+
+    /** 경로 접두어 아래에서 구독 중인 종목마다 메시지를 만든다. 조회에 실패한 종목은 건너뛴다. */
+    private Stream<TopicMessage> messages(String trigger, String prefix) {
+        return subscriptions.subscribedDestinations(prefix).stream()
+                .map(DESTINATION::matcher)
+                .filter(Matcher::matches)
+                .map(matcher -> new StockKey(Long.parseLong(matcher.group(1)),
+                        Long.parseLong(matcher.group(2))))
+                .distinct()
+                .sorted()
+                .map(key -> message(trigger, key.leagueId(), key.stockId()))
+                .flatMap(Optional::stream);
     }
 
     /**
@@ -137,7 +160,7 @@ public class CandleChartTopic implements PeriodicTopic {
             log.warn("캔들 발행 실패 (캔들 계산 불가): trigger={}, leagueId={}, stockId={}, code={}",
                     trigger, leagueId, stockId, e.getErrorCode());
         } catch (DataAccessException | TransactionException e) {
-            // 일시적인 DB 오류. 다음 체결이나 주기 발행 때 최신 상태가 다시 발행된다
+            // 일시적인 DB 오류. 다음 변동이나 주기 발행 때 최신 상태가 다시 발행된다
             log.warn("캔들 발행 실패 (DB 조회 실패): trigger={}, leagueId={}, stockId={}",
                     trigger, leagueId, stockId, e);
         } catch (RuntimeException e) {
@@ -159,7 +182,7 @@ public class CandleChartTopic implements PeriodicTopic {
     /** 봉 단위 하나의 전체 캔들에서 마지막 {@link #RECENT_COUNT}개. 봉이 그보다 적으면 있는 만큼. */
     private List<Candle> recentCandles(long leagueId, long stockId, CandleInterval interval) {
         List<CandleView> candles = candleQueryService.getCandles(leagueId, stockId,
-                kr.ject.naspi.order.application.CandleInterval.valueOf(interval.name()));
+                kr.ject.naspi.trade.application.CandleInterval.valueOf(interval.name()));
         return candles.subList(Math.max(0, candles.size() - RECENT_COUNT), candles.size())
                 .stream()
                 .map(CandleChartTopic::toCandle)

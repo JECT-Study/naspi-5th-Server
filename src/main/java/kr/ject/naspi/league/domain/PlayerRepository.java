@@ -77,15 +77,6 @@ public interface PlayerRepository {
     List<Player> findAllByLeagueIdAndType(Long leagueId, PlayerType type);
 
     /**
-     * 리그의 주어진 유형 플레이어를 찾는다. 리그당 하나뿐인 유동성 봇을 찾을 때 쓴다.
-     *
-     * @param leagueId 리그 ID
-     * @param type 플레이어 유형
-     * @return 플레이어, 없으면 빈 값
-     */
-    Optional<Player> findByLeagueIdAndType(Long leagueId, PlayerType type);
-
-    /**
      * 회원이 입장한 리그 중 주어진 상태인 리그 수를 센다.
      *
      * @param memberId 회원 ID

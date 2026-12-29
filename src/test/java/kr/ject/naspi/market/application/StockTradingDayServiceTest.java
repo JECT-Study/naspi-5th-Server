@@ -3,11 +3,13 @@ package kr.ject.naspi.market.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 import kr.ject.naspi.market.domain.Stock;
 import kr.ject.naspi.market.domain.StockDailyPrice;
 import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
+import kr.ject.naspi.market.domain.StockPriceChange;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,25 +38,24 @@ class StockTradingDayServiceTest {
     private TestEntityManager entityManager;
 
     @Test
-    @DisplayName("직전 거래일 종가가 새 거래일 기준가가 되고 새 상·하한가가 적용된다")
+    @DisplayName("직전 거래일 종가가 새 거래일 기준가가 된다")
     void closeAndApplyNewBase() {
         long stockId = openedStock();
-        executionService.applyExecution(LEAGUE_ID, stockId, 1, 11_000, 3);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
+        executionService.applyExecution(LEAGUE_ID, stockId, 1, 3);
 
         service.changeTradingDay(LEAGUE_ID, 1);
 
         assertThat(day(stockId, 1).getClosePrice()).isEqualTo(11_000);
         StockDailyPrice next = day(stockId, 2);
         assertThat(next.getBasePrice()).isEqualTo(11_000);
-        assertThat(next.getLowerLimitPrice()).isEqualTo(7_700);
-        assertThat(next.getUpperLimitPrice()).isEqualTo(14_300);
         assertThat(next.getClosePrice()).isNull();
         assertThat(entityManager.find(Stock.class, stockId).getCurrentPrice())
                 .isEqualTo(11_000);
     }
 
     @Test
-    @DisplayName("거래량 0이면 종가는 기준가이고 다음 기준가도 같다")
+    @DisplayName("뉴스가 없으면 현재가가 그대로라 종가와 다음 기준가도 같다")
     void noVolumeKeepsBase() {
         long stockId = openedStock();
 
@@ -65,41 +66,74 @@ class StockTradingDayServiceTest {
     }
 
     @Test
-    @DisplayName("거래일 전환 시 확정한 종목별 종가를 돌려주며, 거래량 0인 종목은 기준가다")
+    @DisplayName("거래일 전환 시 확정한 종목별 종가를 돌려주며, 종가는 거래량과 관계없이 현재가다")
     void changeTradingDayReturnsCloses() {
         long traded = openedStock(1, 10L, "가나다");
         long untraded = openedStock(1, 11L, "라마바");
-        executionService.applyExecution(LEAGUE_ID, traded, 1, 12_300, 2);
+        entityManager.find(Stock.class, traded).changePrice(12_300);
+        entityManager.find(Stock.class, untraded).changePrice(9_700);
+        executionService.applyExecution(LEAGUE_ID, traded, 1, 2);
 
         Map<Long, Long> closes = service.changeTradingDay(LEAGUE_ID, 1);
 
         assertThat(closes).containsExactlyInAnyOrderEntriesOf(Map.of(
                 traded, 12_300L,
-                untraded, 10_000L));
+                untraded, 9_700L));
+    }
+
+    @Test
+    @DisplayName("09:00 이후 전환 처리 전에 발행된 뉴스는 직전 거래일 종가에 섞이지 않고 새 거래일의 변동으로 남는다")
+    void newsBeforeChangeBelongsToNewDay() {
+        long stockId = openedStock();
+        applyNews(stockId, 1, 1, 11_000);
+        applyNews(stockId, 2, 2, 12_000);
+        applyNews(stockId, 3, 2, 13_000);
+
+        Map<Long, Long> closes = service.changeTradingDay(LEAGUE_ID, 1);
+
+        assertThat(closes).containsExactly(Map.entry(stockId, 11_000L));
+        assertThat(day(stockId, 1).getClosePrice()).isEqualTo(11_000);
+        assertThat(day(stockId, 2).getBasePrice()).isEqualTo(11_000);
+        assertThat(entityManager.find(Stock.class, stockId).getCurrentPrice())
+                .isEqualTo(13_000);
+    }
+
+    @Test
+    @DisplayName("밀린 전환을 이어서 처리해도 거래일마다 그 거래일의 마지막 가격이 종가가 된다")
+    void closesEachMissedDay() {
+        long stockId = openedStock();
+        applyNews(stockId, 1, 1, 11_000);
+        applyNews(stockId, 2, 3, 12_000);
+
+        service.changeTradingDay(LEAGUE_ID, 1);
+        service.changeTradingDay(LEAGUE_ID, 2);
+        service.changeTradingDay(LEAGUE_ID, 3);
+
+        assertThat(day(stockId, 1).getClosePrice()).isEqualTo(11_000);
+        assertThat(day(stockId, 2).getClosePrice()).isEqualTo(11_000);
+        assertThat(day(stockId, 3).getClosePrice()).isEqualTo(12_000);
+    }
+
+    /** 뉴스 1건이 주가를 바꾼 상태를 만든다. */
+    private void applyNews(long stockId, long newsId, int tradingDay, long price) {
+        Stock stock = entityManager.find(Stock.class, stockId);
+        final long before = stock.getCurrentPrice();
+        stock.changePrice(price);
+        entityManager.persist(StockPriceChange.record(stock, newsId, tradingDay, before,
+                LocalDateTime.of(2026, 11, 14 + tradingDay, 9, 0)));
     }
 
     @Test
     @DisplayName("새 거래일 거래량은 0부터 시작한다")
     void resetsVolume() {
         long stockId = openedStock();
-        executionService.applyExecution(LEAGUE_ID, stockId, 1, 10_500, 7);
+        entityManager.find(Stock.class, stockId).changePrice(10_500);
+        executionService.applyExecution(LEAGUE_ID, stockId, 1, 7);
 
         service.changeTradingDay(LEAGUE_ID, 1);
 
         assertThat(day(stockId, 1).getVolume()).isEqualTo(7);
         assertThat(day(stockId, 2).getVolume()).isZero();
-    }
-
-    @Test
-    @DisplayName("종가가 100원 단위로 절사되는 기준가에서 상·하한가를 계산한다")
-    void limitBoundaryRounding() {
-        long stockId = openedStock();
-        executionService.applyExecution(LEAGUE_ID, stockId, 1, 12_300, 1);
-
-        service.changeTradingDay(LEAGUE_ID, 1);
-
-        assertThat(day(stockId, 2).getLowerLimitPrice()).isEqualTo(8_700);
-        assertThat(day(stockId, 2).getUpperLimitPrice()).isEqualTo(15_900);
     }
 
     @Test
@@ -115,10 +149,11 @@ class StockTradingDayServiceTest {
     }
 
     @Test
-    @DisplayName("리그 종료 시 7일차 종가는 마지막 체결가로 확정되고 다음 거래일 시세는 만들지 않는다")
+    @DisplayName("리그 종료 시 7일차 종가는 종료 시점의 현재가로 확정되고 다음 거래일 시세는 만들지 않는다")
     void closeLastTradingDay() {
         long stockId = openedStock(7);
-        executionService.applyExecution(LEAGUE_ID, stockId, 7, 11_000, 3);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
+        executionService.applyExecution(LEAGUE_ID, stockId, 7, 3);
 
         service.closeLastTradingDay(LEAGUE_ID, 7);
 
@@ -127,16 +162,15 @@ class StockTradingDayServiceTest {
     }
 
     @Test
-    @DisplayName("7일차 거래량이 0이면 종가는 기준가다")
+    @DisplayName("7일차 거래량이 0이어도 종가는 종료 시점의 현재가다")
     void closeLastTradingDayNoVolume() {
         long stockId = openedStock(7);
-        // 현재가가 기준가와 달라도 거래량이 0이면 기준가로 확정된다
-        entityManager.find(Stock.class, stockId).applyTrade(12_000);
+        entityManager.find(Stock.class, stockId).changePrice(12_000);
         entityManager.flush();
 
         service.closeLastTradingDay(LEAGUE_ID, 7);
 
-        assertThat(day(stockId, 7).getClosePrice()).isEqualTo(10_000);
+        assertThat(day(stockId, 7).getClosePrice()).isEqualTo(12_000);
     }
 
     @Test
@@ -175,6 +209,7 @@ class StockTradingDayServiceTest {
         Stock stock = Stock.list(LEAGUE_ID, listerPlayerId, StockName.of(name),
                 StockDescription.of("소개"), nextColor());
         stock.open();
+        stock.changePrice(10_000);
         long stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(LEAGUE_ID, stockId, tradingDay, 10_000));
         entityManager.flush();

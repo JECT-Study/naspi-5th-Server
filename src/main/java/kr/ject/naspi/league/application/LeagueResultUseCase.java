@@ -26,7 +26,7 @@ import kr.ject.naspi.league.domain.PlayerType;
 import kr.ject.naspi.league.domain.Ranked;
 import kr.ject.naspi.league.domain.Ranking;
 import kr.ject.naspi.league.domain.TradingSchedule;
-import kr.ject.naspi.market.application.FinalEvaluationPriceUseCase;
+import kr.ject.naspi.market.application.FinalEvaluationPriceService;
 import kr.ject.naspi.member.application.MemberService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>정책 (docs/policies/v1/domain/league.md "리그 결과", member.md "회원 탈퇴"):
  * <ul>
  *   <li>{@code 최종 총자산 = 최종 현금 + Σ(각 종목 보유 수량 × 해당 종목 종료 평가 가격)}, 원 미만 절사. 종료 평가
- *       가격(MKT-07)이 이미 원 단위로 절사된 정수이고 수량도 정수라 원 미만이 생기지 않으므로 따로 절사하지
+ *       가격(MKT-07, 종료 시점의 현재가)과 수량이 모두 정수라 원 미만이 생기지 않으므로 따로 절사하지
  *       않는다. 계산은 asset 총자산 집계(AST-08)가 맡는다.</li>
  *   <li>자사주를 포함한 최종 총자산 기준으로 순위를 매기며, 같으면 공동 순위이고 다음 순위는 동점자 수만큼
  *       건너뛴다. 공동 순위인 참여자는 상장 일시가 이른 순(같으면 플레이어 ID 순)으로 나열한다.</li>
@@ -52,7 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 저장하고, 조회하는 쪽이 거른다 ({@link DailyAssetSnapshotUseCase}).
  *
  * <p>하위 모듈 market(종료 평가 가격)·asset(총자산 집계)을 호출하므로 UseCase다. 리그 종료
- * ({@link LeagueEndUseCase})가 리그 락을 잡은 트랜잭션에서 미체결 취소 뒤, 종료 상태 전환 전에 호출한다.
+ * ({@link LeagueEndUseCase})가 리그 락을 잡은 트랜잭션에서 7일차 마감 뒤에 호출한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -63,7 +63,7 @@ public class LeagueResultUseCase {
     private final LeagueResultStockRepository leagueResultStockRepository;
     private final LeagueResultPlayerRepository leagueResultPlayerRepository;
     private final LeagueResultHoldingRepository leagueResultHoldingRepository;
-    private final FinalEvaluationPriceUseCase finalEvaluationPriceUseCase;
+    private final FinalEvaluationPriceService finalEvaluationPriceService;
     private final AssetQueryService assetQueryService;
     private final MemberService memberService;
     private final DailyAssetSnapshotUseCase dailyAssetSnapshotUseCase;
@@ -85,8 +85,7 @@ public class LeagueResultUseCase {
         if (leagueResultRepository.existsByLeagueId(leagueId)) {
             throw new IllegalStateException("리그 결과가 이미 있습니다. leagueId=" + leagueId);
         }
-        Map<Long, Long> prices = finalEvaluationPriceUseCase.getFinalEvaluationPrices(leagueId,
-                TradingSchedule.TRADING_DAYS);
+        Map<Long, Long> prices = finalEvaluationPriceService.getFinalEvaluationPrices(leagueId);
         List<PlayerTotalAsset> allTotals = assetQueryService.aggregateTotalAssets(leagueId, prices);
         // 7일차 거래일별 자산 집계는 종료 전 탈퇴자를 거르기 전 집계 전체로 저장한다
         dailyAssetSnapshotUseCase.save(leagueId, TradingSchedule.TRADING_DAYS, allTotals);

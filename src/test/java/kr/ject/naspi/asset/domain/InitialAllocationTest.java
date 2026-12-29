@@ -10,103 +10,48 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class InitialAllocationTest {
 
-    private static final long BOT_ID = 999L;
-
-    @ParameterizedTest(name = "참여자 {0}명")
-    @ValueSource(ints = {3, 4, 5, 6, 7, 8, 9, 10})
-    @DisplayName("종목마다 5,000주를 발행해 참여자와 유동성 봇에게 모두 배분한다")
-    void issuesAllShares(int playerCount) {
-        InitialAllocation allocation = InitialAllocation.calculate(listings(playerCount), BOT_ID);
-
-        for (StockListing listing : listings(playerCount)) {
-            long distributed = allocation.allocations().stream()
-                    .mapToLong(player -> player.shares().get(listing.stockId()))
-                    .sum();
-            assertThat(distributed).isEqualTo(5_000);
-        }
-    }
-
-    @ParameterizedTest(name = "참여자 {0}명: 상장자 {1}주, 다른 참여자·봇 {2}주")
+    @ParameterizedTest(name = "참여자 {0}명: 종목당 {1}주, 총 {2}주, 현금 {3}원")
     @CsvSource({
-        "3, 2501, 833",
-        "4, 2500, 625",
-        "5, 2500, 500",
-        "6, 2504, 416",
-        "7, 2501, 357",
-        "8, 2504, 312",
-        "9, 2507, 277",
-        "10, 2500, 250",
+        "3, 316, 948, 5200000",
+        "4, 237, 948, 5200000",
+        "5, 190, 950, 5000000",
+        "6, 158, 948, 5200000",
+        "7, 135, 945, 5500000",
+        "8, 118, 944, 5600000",
+        "9, 105, 945, 5500000",
+        "10, 95, 950, 5000000",
     })
-    @DisplayName("상장자는 2,500주와 균등 배분 후 남은 주식을, 다른 참여자와 유동성 봇은 나머지 2,500주를 균등 배분받는다")
-    void listerOthersAndBotShares(int playerCount, long listerShares, long otherShares) {
-        InitialAllocation allocation = InitialAllocation.calculate(listings(playerCount), BOT_ID);
+    @DisplayName("모든 참여자에게 본인 종목을 포함한 모든 종목을 950 ÷ 참여자 수(소수점 버림)씩 배분하고, "
+            + "1억 원에서 주식 평가액(1주당 100,000원)을 뺀 나머지를 현금으로 지급한다")
+    void allocatesEqually(int playerCount, long sharesPerStock, long totalShares, long cash) {
+        List<StockListing> listings = listings(playerCount);
 
+        InitialAllocation allocation = InitialAllocation.calculate(listings);
+
+        // 상장자가 아닌 대상(유동성 봇 등)에게는 배분하지 않는다
+        assertThat(allocation.allocations()).extracting(PlayerAllocation::playerId)
+                .containsExactlyElementsOf(
+                        listings.stream().map(StockListing::listerPlayerId).toList());
         for (PlayerAllocation player : allocation.allocations()) {
-            for (StockListing listing : listings(playerCount)) {
-                long expected = listing.listerPlayerId() == player.playerId()
-                        ? listerShares : otherShares;
-                assertThat(player.shares().get(listing.stockId())).isEqualTo(expected);
-            }
+            assertThat(player.shares()).hasSize(playerCount)
+                    .containsOnlyKeys(listings.stream().map(StockListing::stockId).toList());
+            assertThat(player.shares().values()).containsOnly(sharesPerStock);
+            assertThat(player.shares().values().stream().mapToLong(Long::longValue).sum())
+                    .isEqualTo(totalShares);
+            assertThat(player.cash()).isEqualTo(cash);
+            assertThat(player.cash() + totalShares * 100_000).isEqualTo(100_000_000);
         }
-    }
-
-    @ParameterizedTest(name = "참여자 {0}명: 사용자 {1}주/{2}원, 봇 {3}주/{4}원")
-    @CsvSource({
-        "3, 4167, 58330000, 2499, 75010000",
-        "4, 4375, 56250000, 2500, 75000000",
-        "5, 4500, 55000000, 2500, 75000000",
-        "6, 4584, 54160000, 2496, 75040000",
-        "7, 4643, 53570000, 2499, 75010000",
-        "8, 4688, 53120000, 2496, 75040000",
-        "9, 4723, 52770000, 2493, 75070000",
-        "10, 4750, 52500000, 2500, 75000000",
-    })
-    @DisplayName("사용자와 유동성 봇의 초기 현금은 모두 1억 원에서 배분받은 전체 주식 수 × 10,000원을 뺀 금액이다")
-    void initialCash(int playerCount, long userShares, long userCash, long botShares,
-            long botCash) {
-        InitialAllocation allocation = InitialAllocation.calculate(listings(playerCount), BOT_ID);
-
-        assertThat(allocation.allocations()).hasSize(playerCount + 1);
-        for (PlayerAllocation player : allocation.allocations()) {
-            long totalShares = player.shares().values().stream().mapToLong(Long::longValue).sum();
-            assertThat(player.cash() + totalShares * 10_000).isEqualTo(100_000_000);
-            if (player.playerId() == BOT_ID) {
-                assertThat(totalShares).isEqualTo(botShares);
-                assertThat(player.cash()).isEqualTo(botCash);
-            } else {
-                assertThat(totalShares).isEqualTo(userShares);
-                assertThat(player.cash()).isEqualTo(userCash);
-            }
-        }
-    }
-
-    @Test
-    @DisplayName("균등 배분 후 남은 주식은 상장자에게만 추가되고 유동성 봇은 받지 않는다")
-    void botReceivesNoRemainder() {
-        InitialAllocation allocation = InitialAllocation.calculate(listings(9), BOT_ID);
-
-        PlayerAllocation bot = allocation.allocations().get(9);
-        assertThat(bot.playerId()).isEqualTo(BOT_ID);
-        assertThat(bot.shares().values()).hasSize(9).allMatch(shares -> shares == 277);
-    }
-
-    @Test
-    @DisplayName("유동성 봇 플레이어가 상장자와 같으면 배분할 수 없다")
-    void botIdOverlapsLister() {
-        assertThatThrownBy(() -> InitialAllocation.calculate(listings(3), 2))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("상장 종목이 2개 미만이면 배분할 수 없다")
     void tooFewListings() {
-        assertThatThrownBy(() -> InitialAllocation.calculate(listings(1), BOT_ID))
+        assertThatThrownBy(() -> InitialAllocation.calculate(listings(1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> InitialAllocation.calculate(List.of(), BOT_ID))
+        assertThatThrownBy(() -> InitialAllocation.calculate(List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -116,7 +61,7 @@ class InitialAllocationTest {
         List<StockListing> listings = List.of(
                 new StockListing(1, 10), new StockListing(2, 10), new StockListing(3, 30));
 
-        assertThatThrownBy(() -> InitialAllocation.calculate(listings, BOT_ID))
+        assertThatThrownBy(() -> InitialAllocation.calculate(listings))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -126,7 +71,7 @@ class InitialAllocationTest {
         List<StockListing> listings = List.of(
                 new StockListing(1, 10), new StockListing(1, 20), new StockListing(3, 30));
 
-        assertThatThrownBy(() -> InitialAllocation.calculate(listings, BOT_ID))
+        assertThatThrownBy(() -> InitialAllocation.calculate(listings))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

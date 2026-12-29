@@ -47,7 +47,7 @@ public class LeagueResultController {
                     - `startedAt`·`endsAt`: 리그 시작·종료 일시 (KST)
                     - `stocks`: 리그 종목 목록 (종목 ID 순)
                       - `stockId`, `name`: 종목 ID와 이름
-                      - `finalEvaluationPrice`: 종료 평가 가격 (1주당 원, 마지막 거래일 VWAP)
+                      - `finalEvaluationPrice`: 종료 평가 가격 (1주당 원, 리그 종료 시점의 현재가)
                     - `players`: 최종 순위 순 목록. 총자산이 같으면 공동 순위(같은 `rank`)이고 \
                     상장 일시가 이른 참여자가 먼저 온다
                       - `rank`: 최종 순위 (1부터)

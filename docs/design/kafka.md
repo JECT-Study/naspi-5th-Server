@@ -3,6 +3,7 @@
 > 상태: **제안 / 미승인**. 학습 목적으로 Kafka를 도입할 때의 설계안이다.
 > 새 라이브러리·기술 스택 도입은 CLAUDE.md 규칙상 팀 승인 후 진행한다 (`spring-kafka`, 로컬 docker Kafka, Testcontainers, k8s 배포).
 > 정책 기준: [docs/policies/v1](../policies/v1) — 이 문서와 정책서가 어긋나면 정책서가 기준이다.
+> 2026-12-29: 주문이 현재가로 즉시 체결되도록 바뀌고 order 모듈이 삭제되어, 주문 매칭을 전제로 한 1장의 주문 항목과 3장, 5장의 주문 부분은 더 이상 맞지 않는다. 기록으로만 남긴다.
 
 ## 1. 요약
 
@@ -40,7 +41,7 @@
      └─ outbox → [order-commands, key=종목 ID] → [매칭 컨슈머]
                                                    │
                          ┌─(직접 호출)→ asset:  매수자·매도자 정산, 예약 해제
-                         ├─(직접 호출)→ market: 현재가·거래량 갱신
+                         ├─(직접 호출)→ market: 거래량 갱신
                          └─ outbox → [trade-executed] → websocket
 ```
 
@@ -99,7 +100,7 @@
 2. 멱등 확인: 상태가 `접수`가 아니면 건너뜀
 3. 반대편 대기 주문을 가격·시간 우선으로 매칭
 4. 체결 저장, 양쪽 잔량·상태 갱신
-5. asset 정산, market 현재가·거래량 갱신
+5. asset 정산, market 거래량 갱신
 6. outbox에 `TradeExecuted` 저장
 
 실패: `DefaultErrorHandler`로 재시도 → DLT. DLT로 간 주문은 `거절` 처리하고 예약 해제.

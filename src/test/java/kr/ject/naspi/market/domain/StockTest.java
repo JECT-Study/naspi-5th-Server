@@ -13,14 +13,14 @@ class StockTest {
     }
 
     @Test
-    @DisplayName("상장 시점에는 현재가가 없고, 거래가 열리면 현재가는 시초가 10,000원이다")
+    @DisplayName("상장 시점에는 현재가가 없고, 거래가 열리면 현재가는 시초가 100,000원이다")
     void openSetsOpeningPrice() {
         Stock stock = newStock();
         assertThat(stock.getCurrentPrice()).isNull();
 
         stock.open();
 
-        assertThat(stock.getCurrentPrice()).isEqualTo(10_000L);
+        assertThat(stock.getCurrentPrice()).isEqualTo(100_000L);
     }
 
     @Test
@@ -33,39 +33,39 @@ class StockTest {
     }
 
     @Test
-    @DisplayName("현재가는 최신 체결가로 갱신된다")
-    void applyTradeUpdatesCurrentPrice() {
+    @DisplayName("현재가는 뉴스가 반영될 때마다 새 가격으로 바뀐다")
+    void changePriceUpdatesCurrentPrice() {
         Stock stock = newStock();
         stock.open();
 
-        stock.applyTrade(10_500L);
+        stock.changePrice(10_500L);
         assertThat(stock.getCurrentPrice()).isEqualTo(10_500L);
 
-        stock.applyTrade(9_800L);
+        stock.changePrice(9_800L);
         assertThat(stock.getCurrentPrice()).isEqualTo(9_800L);
     }
 
     @Test
-    @DisplayName("거래가 열리지 않은 종목에는 체결가를 반영할 수 없다")
-    void applyTradeRejectsUnopenedStock() {
+    @DisplayName("거래가 열리지 않은 종목에는 새 가격을 반영할 수 없다")
+    void changePriceRejectsUnopenedStock() {
         Stock stock = newStock();
 
-        assertThatThrownBy(() -> stock.applyTrade(10_000L))
+        assertThatThrownBy(() -> stock.changePrice(10_000L))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(stock.getCurrentPrice()).isNull();
     }
 
     @Test
-    @DisplayName("체결가는 0보다 커야 한다")
-    void applyTradeRejectsNonPositivePrice() {
+    @DisplayName("현재가는 0보다 커야 한다")
+    void changePriceRejectsNonPositivePrice() {
         Stock stock = newStock();
         stock.open();
 
-        assertThatThrownBy(() -> stock.applyTrade(0L))
+        assertThatThrownBy(() -> stock.changePrice(0L))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> stock.applyTrade(-100L))
+        assertThatThrownBy(() -> stock.changePrice(-100L))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThat(stock.getCurrentPrice()).isEqualTo(10_000L);
+        assertThat(stock.getCurrentPrice()).isEqualTo(100_000L);
     }
 
     @Test

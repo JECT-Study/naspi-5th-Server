@@ -44,7 +44,7 @@ public class DailyAssetSnapshot {
     @Column(name = "player_id", nullable = false, updatable = false)
     private Long playerId;
 
-    /** 현금 (예수금, 원). 예약금을 포함한 전체 현금. */
+    /** 현금 (예수금, 원). */
     @Column(name = "cash", nullable = false, updatable = false)
     private long cash;
 

@@ -26,7 +26,7 @@ import kr.ject.naspi.common.security.LoginMember;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.league.application.LeagueQueryService;
 import kr.ject.naspi.market.application.CurrentPricesChanged;
-import kr.ject.naspi.order.application.TradeExecuted;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.api.WebSocketConfig;
 import kr.ject.naspi.websocket.api.response.stock.StockResponse;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
@@ -123,13 +123,12 @@ class StockTopicTest {
     }
 
     @Test
-    @DisplayName("체결되면 해당 리그의 종목 정보 구독자에게 발행해 같은 가격 체결의 거래량도 반영한다")
-    void publishOnTradeExecuted() {
+    @DisplayName("현재가로 매수·매도하면 해당 리그의 종목 정보 구독자에게 발행해 거래량을 반영한다")
+    void publishOnTradeCompleted() {
         subscribe(1L, "/topic/leagues/1/stocks");
         given(query.getStocks(1L)).willReturn(response());
 
-        topic.onTradeExecuted(
-                new TradeExecuted(1L, 100L, 11L, 12L, 7L, 8L, 10_500, 3, AS_OF, false));
+        topic.onTradeCompleted(new TradeCompleted(1L, 100L, 7L));
 
         verify(publisher).publish(message(1L));
     }
@@ -157,7 +156,7 @@ class StockTopicTest {
     void listenersRunAsyncOnTopicPool() throws NoSuchMethodException {
         List<Method> listeners = List.of(
                 StockTopic.class.getMethod("onCurrentPricesChanged", CurrentPricesChanged.class),
-                StockTopic.class.getMethod("onTradeExecuted", TradeExecuted.class));
+                StockTopic.class.getMethod("onTradeCompleted", TradeCompleted.class));
 
         assertThat(listeners).allSatisfy(method -> assertThat(
                 method.getAnnotation(Async.class).value())
@@ -172,7 +171,7 @@ class StockTopicTest {
     void listenerPhases() throws NoSuchMethodException {
         Method priceChanged =
                 StockTopic.class.getMethod("onCurrentPricesChanged", CurrentPricesChanged.class);
-        Method traded = StockTopic.class.getMethod("onTradeExecuted", TradeExecuted.class);
+        Method traded = StockTopic.class.getMethod("onTradeCompleted", TradeCompleted.class);
 
         assertThat(priceChanged.isAnnotationPresent(EventListener.class)).isTrue();
         assertThat(priceChanged.isAnnotationPresent(TransactionalEventListener.class)).isFalse();
@@ -214,8 +213,8 @@ class StockTopicTest {
 
     static StockResponse response() {
         return new StockResponse(List.of(
-                new StockResponse.Stock(1L, "수빈전자", "소개", 1, "수빈", 12_500L, 10_000L, 13_000L,
-                        7_000L, 2_500L, new BigDecimal("25.0"), 5L)), AS_OF);
+                new StockResponse.Stock(1L, "수빈전자", "소개", 1, "수빈", 12_500L, 10_000L, 2_500L,
+                        new BigDecimal("25.0"), 5L)), AS_OF);
     }
 
     static TopicMessage message(long leagueId) {

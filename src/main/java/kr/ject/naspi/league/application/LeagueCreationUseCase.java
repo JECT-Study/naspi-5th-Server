@@ -44,7 +44,7 @@ public class LeagueCreationUseCase {
      * @param stockName 방장의 종목 이름
      * @param stockDescription 방장의 종목 소개
      * @return 생성된 리그
-     * @throws NaspiBizException 리그 이름이 규칙(1~12자)에 맞지 않거나, 이미 리그 5개에 참여 중이거나,
+     * @throws NaspiBizException 리그 이름이 규칙(1~12자, 이모지 불가)에 맞지 않거나, 이미 리그 5개에 참여 중이거나,
      *         방장의 종목이 상장 규칙에 맞지 않는 경우
      */
     @Transactional

@@ -97,14 +97,16 @@ public class LeagueService {
      * 탈퇴일시와 리그 종료 시각을 비교해 판정한다. 대기실은 퇴장 처리로 플레이어가 삭제되므로 대상이 아니다.
      *
      * @param memberId 탈퇴한 회원 ID
+     * @return 기록한 탈퇴 일시. 자산 소멸 여부도 같은 시각으로 판정해야 결과 산정과 어긋나지 않는다
      */
     @Transactional
-    public void recordWithdrawal(long memberId) {
+    public LocalDateTime recordWithdrawal(long memberId) {
         LocalDateTime now = LocalDateTime.now(clock);
         for (LeagueStatus status : new LeagueStatus[] {LeagueStatus.STARTED, LeagueStatus.ENDED}) {
             playerRepository.findAllByMemberIdAndLeagueStatus(memberId, status)
                     .forEach(player -> player.withdraw(now));
         }
+        return now;
     }
 
     /**

@@ -51,9 +51,9 @@ class MyAssetControllerTest {
     @DisplayName("참여자는 본인의 현금, 종목별 평가 금액·평가 손익·수익률, 총자산과 총자산 평가 손익·수익률을 조회할 수 있다")
     void getMyAsset() throws Exception {
         given(myAssetQueryService.getMyAsset(MEMBER_ID, 3L)).willReturn(new PlayerAsset(30L,
-                50_000_000, 1_000_000, 49_000_000, 52_500_000, 102_500_000, 2_500_000,
+                50_000_000, 52_500_000, 102_500_000, 2_500_000,
                 new BigDecimal("2.5"),
-                List.of(new HoldingAsset(11L, "나스피", 1, true, 2_500, 0, 1_500, 12_000,
+                List.of(new HoldingAsset(11L, "나스피", 1, true, 2_500, 12_000,
                         10_000, 30_000_000, 5_000_000,
                         new BigDecimal("20.0")))));
 
@@ -62,7 +62,7 @@ class MyAssetControllerTest {
                 .andExpect(jsonPath("$.code").value("000"))
                 .andExpect(jsonPath("$.data.playerId").value(30))
                 .andExpect(jsonPath("$.data.deposit").value(50_000_000))
-                .andExpect(jsonPath("$.data.orderableDeposit").value(49_000_000))
+                .andExpect(jsonPath("$.data.orderableDeposit").doesNotExist())
                 .andExpect(jsonPath("$.data.totalAsset").value(102_500_000))
                 .andExpect(jsonPath("$.data.totalProfit").value(2_500_000))
                 .andExpect(jsonPath("$.data.totalReturnRate").value(2.5))
@@ -70,6 +70,7 @@ class MyAssetControllerTest {
                 .andExpect(jsonPath("$.data.holdings[0].stockColor").value(1))
                 .andExpect(jsonPath("$.data.holdings[0].treasuryStock").value(true))
                 .andExpect(jsonPath("$.data.holdings[0].quantity").value(2_500))
+                .andExpect(jsonPath("$.data.holdings[0].orderableQuantity").doesNotExist())
                 .andExpect(jsonPath("$.data.holdings[0].averagePrice").value(10_000))
                 .andExpect(jsonPath("$.data.holdings[0].valuation").value(30_000_000))
                 .andExpect(jsonPath("$.data.holdings[0].profit").value(5_000_000))

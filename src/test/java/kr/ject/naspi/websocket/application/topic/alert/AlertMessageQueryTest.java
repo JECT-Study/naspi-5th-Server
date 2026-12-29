@@ -1,12 +1,10 @@
 package kr.ject.naspi.websocket.application.topic.alert;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import kr.ject.naspi.contents.application.NewsGenerationCompleted;
 import kr.ject.naspi.contents.application.NewsGenerationOutcome;
 import kr.ject.naspi.contents.application.NewsGenerationType;
-import kr.ject.naspi.market.application.StockQueryService;
 import kr.ject.naspi.websocket.api.response.alert.AlertResponse;
 import kr.ject.naspi.websocket.api.response.alert.AlertType;
 import org.junit.jupiter.api.DisplayName;
@@ -14,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class AlertMessageQueryTest {
 
-    private final AlertMessageQuery query = new AlertMessageQuery(mock(StockQueryService.class));
+    private final AlertMessageQuery query = new AlertMessageQuery();
 
     @Test
     @DisplayName("제보 기반 뉴스가 게시되면 '제보를 바탕으로 뉴스가 게시되었어요.' 알림을 만든다")

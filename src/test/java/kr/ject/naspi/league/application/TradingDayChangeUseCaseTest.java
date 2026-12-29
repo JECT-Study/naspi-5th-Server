@@ -6,19 +6,13 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.willThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.LongStream;
 import kr.ject.naspi.asset.application.AssetQueryService;
-import kr.ject.naspi.asset.application.AssetReservationService;
 import kr.ject.naspi.asset.domain.Account;
 import kr.ject.naspi.asset.domain.Holding;
-import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.global.exception.NaspiRuntimeException;
 import kr.ject.naspi.league.domain.DailyAssetSnapshot;
 import kr.ject.naspi.league.domain.InviteCode;
@@ -29,16 +23,14 @@ import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.TradingDay;
 import kr.ject.naspi.league.domain.TradingDayRepository;
 import kr.ject.naspi.market.application.StockExecutionService;
+import kr.ject.naspi.market.application.StockQueryService;
 import kr.ject.naspi.market.application.StockTradingDayService;
 import kr.ject.naspi.market.domain.Stock;
 import kr.ject.naspi.market.domain.StockDailyPrice;
 import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
+import kr.ject.naspi.market.infra.LocalStockSnapshotCache;
 import kr.ject.naspi.member.application.MemberService;
-import kr.ject.naspi.order.application.OrderClosingTestConfig;
-import kr.ject.naspi.order.domain.Order;
-import kr.ject.naspi.order.domain.OrderSide;
-import kr.ject.naspi.order.domain.OrderStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,7 +52,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @DataJpaTest
 @RecordApplicationEvents
 @Import({TradingDayChangeUseCase.class, StockTradingDayService.class,
-        OrderClosingTestConfig.class, MutableClock.Config.class, DailyAssetSnapshotUseCase.class,
+        StockExecutionService.class, StockQueryService.class,
+        LocalStockSnapshotCache.class, DailyAssetSnapshotUseCase.class,
         AssetQueryService.class})
 class TradingDayChangeUseCaseTest {
 
@@ -69,11 +62,7 @@ class TradingDayChangeUseCaseTest {
     private static final LocalDateTime DAY2 = LocalDateTime.of(2026, 11, 16, 9, 0);
 
     private static final long LISTER = 10L;
-    private static final long SELLER = 20L;
     private static final long BUYER = 30L;
-
-    @MockitoBean
-    private LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
 
     @MockitoBean
     private MemberService memberService;
@@ -86,9 +75,6 @@ class TradingDayChangeUseCaseTest {
 
     @Autowired
     private TradingDayChangeUseCase useCase;
-
-    @Autowired
-    private AssetReservationService reservationService;
 
     @Autowired
     private StockExecutionService executionService;
@@ -146,43 +132,6 @@ class TradingDayChangeUseCaseTest {
     }
 
     @Test
-    @DisplayName("거래일 전환이 있으면 새 거래일 거래 개시 전에 봇 주문 접수를 한 번 호출하고 전환이 없으면 호출하지 않는다")
-    void placesBotOrdersOnceAfterChange() {
-        League league = startedLeague();
-
-        useCase.change(league.getId(), DAY2.minusSeconds(1));
-        verify(liquidityBotTradingDayOrderService, never()).placeTradingDayOrders(anyLong());
-
-        useCase.change(league.getId(), DAY2.plusDays(2).plusSeconds(1));
-        verify(liquidityBotTradingDayOrderService, times(1))
-                .placeTradingDayOrders(league.getId());
-    }
-
-    @Test
-    @DisplayName("리그 종료 시각 이후 밀린 전환을 보정할 때는 봇 주문 접수를 호출하지 않는다")
-    void skipsBotOrdersAfterEndDue() {
-        League league = startedLeague();
-
-        useCase.change(league.getId(), league.getEndsAt().plusDays(1));
-
-        verify(liquidityBotTradingDayOrderService, never()).placeTradingDayOrders(anyLong());
-    }
-
-    @Test
-    @DisplayName("봇 주문 접수가 실패하면 거래일 마감이 롤백된다")
-    void rollbackOnBotOrderFailure() {
-        League league = startedLeague();
-        willThrow(new IllegalStateException("봇 주문 실패"))
-                .given(liquidityBotTradingDayOrderService).placeTradingDayOrders(anyLong());
-
-        assertThatThrownBy(() -> useCase.change(league.getId(), DAY2))
-                .isInstanceOf(IllegalStateException.class);
-        entityManager.clear();
-
-        assertThat(closedDayNumbers(league)).isEmpty();
-    }
-
-    @Test
     @DisplayName("대기실·만료 리그는 거래일 전환을 하지 않는다")
     void skipNotStarted() {
         League waiting = entityManager.persistAndFlush(
@@ -202,13 +151,13 @@ class TradingDayChangeUseCaseTest {
     void closesStockPricesOnChange() {
         League league = startedLeague();
         long stockId = stockWithFirstDay(league);
-        executionService.applyExecution(league.getId(), stockId, 1, 11_000, 3);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
+        executionService.applyExecution(league.getId(), stockId, 1, 3);
 
         useCase.change(league.getId(), DAY2);
 
         assertThat(dayPrice(stockId, 1).getClosePrice()).isEqualTo(11_000);
         assertThat(dayPrice(stockId, 2).getBasePrice()).isEqualTo(11_000);
-        assertThat(dayPrice(stockId, 2).getUpperLimitPrice()).isEqualTo(14_300);
     }
 
     @Test
@@ -216,7 +165,8 @@ class TradingDayChangeUseCaseTest {
     void catchUpChainsClosePrices() {
         League league = startedLeague();
         long stockId = stockWithFirstDay(league);
-        executionService.applyExecution(league.getId(), stockId, 1, 11_000, 3);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
+        executionService.applyExecution(league.getId(), stockId, 1, 3);
 
         useCase.change(league.getId(), DAY2.plusDays(2).plusSeconds(1));
 
@@ -243,85 +193,25 @@ class TradingDayChangeUseCaseTest {
     }
 
     @Test
-    @DisplayName("09:00 거래일 전환에서 이전 거래일 지정가 미체결 주문이 만료되고 예약 자산이 해제된다")
-    void expiresOpenOrdersOnChange() {
-        League league = startedLeague();
-        long stockId = stockWithFirstDay(league);
-        Order buy = reservedOrder(league, stockId, BUYER, OrderSide.BUY, 1);
-        final Order sell = reservedOrder(league, stockId, SELLER, OrderSide.SELL, 1);
-
-        useCase.change(league.getId(), DAY2.minusSeconds(1));
-        assertThat(buy.getStatus()).isEqualTo(OrderStatus.PENDING);
-        assertThat(account(league, BUYER).getReservedDeposit()).isEqualTo(90_000);
-
-        useCase.change(league.getId(), DAY2);
-
-        assertThat(buy.getStatus()).isEqualTo(OrderStatus.EXPIRED);
-        assertThat(sell.getStatus()).isEqualTo(OrderStatus.EXPIRED);
-        assertThat(account(league, BUYER).getReservedDeposit()).isZero();
-        assertThat(holding(league, SELLER).getReservedQuantity()).isZero();
-    }
-
-    @Test
-    @DisplayName("놓친 전환을 보정해도 만료 일시는 각 거래일의 09:00:00이다")
-    void catchUpExpiresWithEachDayStart() {
-        League league = startedLeague();
-        long stockId = stockWithFirstDay(league);
-        Order day1 = reservedOrder(league, stockId, BUYER, OrderSide.BUY, 1);
-        Order day2 = reservedOrder(league, stockId, BUYER, OrderSide.BUY, 2);
-
-        useCase.change(league.getId(), DAY2.plusDays(2).plusSeconds(1));
-
-        assertThat(day1.getCanceledAt()).isEqualTo(DAY2);
-        assertThat(day2.getCanceledAt()).isEqualTo(DAY2.plusDays(1));
-        assertThat(account(league, BUYER).getReservedDeposit()).isZero();
-    }
-
-    @Test
-    @DisplayName("미체결 만료 중 예약 해제가 실패하면 종가 확정과 거래일 마감도 롤백된다")
-    void rollbackOnExpirationFailure() {
-        League league = startedLeague();
-        long stockId = stockWithFirstDay(league);
-        executionService.applyExecution(league.getId(), stockId, 1, 11_000, 3);
-        // 예약 없이 열린 매도 주문을 만들어 해제 시 데이터 오류를 일으킨다
-        entityManager.persistAndFlush(Account.open(league.getId(), SELLER, 1_000_000));
-        entityManager.persistAndFlush(Holding.allocate(league.getId(), SELLER, stockId, 100));
-        entityManager.persistAndFlush(Order.limit(league.getId(), SELLER, stockId,
-                OrderSide.SELL, 10_000, 10, 1, STARTED_AT));
-
-        assertThatThrownBy(() -> useCase.change(league.getId(), DAY2))
-                .isInstanceOf(NaspiRuntimeException.class);
-
-        // 서비스 트랜잭션이 테스트 트랜잭션에 참여하므로 마감 기록 전 상태를 메모리로 확인한다
-        assertThat(closedDayNumbers(league)).isEmpty();
-    }
-
-    @Test
-    @DisplayName("거래일이 전환되면 새 거래일 일차와 주문이 만료된 플레이어를 담은 거래일 전환 이벤트를 한 번 발행한다")
+    @DisplayName("거래일이 전환되면 새 거래일 일차를 담은 거래일 전환 이벤트를 한 번 발행한다")
     void publishTradingDayChanged() {
         League league = startedLeague();
-        long stockId = stockWithFirstDay(league);
-        reservedOrder(league, stockId, BUYER, OrderSide.BUY, 1);
-        reservedOrder(league, stockId, BUYER, OrderSide.BUY, 1);
 
         useCase.change(league.getId(), DAY2);
 
         assertThat(events.stream(TradingDayChanged.class))
-                .containsExactly(new TradingDayChanged(league.getId(), 2, Set.of(BUYER)));
+                .containsExactly(new TradingDayChanged(league.getId(), 2));
     }
 
     @Test
-    @DisplayName("놓친 전환을 여러 거래일 보정해도 거래일 전환 이벤트는 리그당 한 번이고 만료된 플레이어를 모두 담는다")
+    @DisplayName("놓친 전환을 여러 거래일 보정해도 거래일 전환 이벤트는 마지막 거래일로 리그당 한 번만 발행한다")
     void publishOnceOnCatchUp() {
         League league = startedLeague();
-        long stockId = stockWithFirstDay(league);
-        reservedOrder(league, stockId, BUYER, OrderSide.BUY, 1);
-        reservedOrder(league, stockId, SELLER, OrderSide.SELL, 2);
 
         useCase.change(league.getId(), DAY2.plusDays(2).plusSeconds(1));
 
         assertThat(events.stream(TradingDayChanged.class))
-                .containsExactly(new TradingDayChanged(league.getId(), 4, Set.of(BUYER, SELLER)));
+                .containsExactly(new TradingDayChanged(league.getId(), 4));
     }
 
     @Test
@@ -351,7 +241,8 @@ class TradingDayChangeUseCaseTest {
         long stockId = stockWithFirstDay(league);
         asset(league, LISTER, 50_000_000, stockId, 3_000);
         asset(league, BUYER, 100_000_000, stockId, 0);
-        executionService.applyExecution(league.getId(), stockId, 1, 11_000, 3);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
+        executionService.applyExecution(league.getId(), stockId, 1, 3);
 
         useCase.change(league.getId(), DAY2);
 
@@ -384,7 +275,8 @@ class TradingDayChangeUseCaseTest {
         League league = startedLeague();
         long stockId = stockWithFirstDay(league);
         asset(league, LISTER, 50_000_000, stockId, 3_000);
-        executionService.applyExecution(league.getId(), stockId, 1, 11_000, 3);
+        entityManager.find(Stock.class, stockId).changePrice(11_000);
+        executionService.applyExecution(league.getId(), stockId, 1, 3);
 
         useCase.change(league.getId(), DAY2.plusDays(2).plusSeconds(1));
 
@@ -397,27 +289,6 @@ class TradingDayChangeUseCaseTest {
     }
 
     @Test
-    @DisplayName("미체결 주문 만료 전 거래일 종료 시점 자산으로 집계해도 총자산은 예약 해제와 무관하다")
-    void recordsBeforeExpiration() {
-        League league = startedLeague();
-        long stockId = stockWithFirstDay(league);
-        reservedOrder(league, stockId, BUYER, OrderSide.BUY, 1);
-        reservedOrder(league, stockId, SELLER, OrderSide.SELL, 1);
-
-        useCase.change(league.getId(), DAY2);
-
-        assertThat(account(league, BUYER).getReservedDeposit()).isZero();
-        assertThat(holding(league, SELLER).getReservedQuantity()).isZero();
-        // 예약 해제 전후 모두 예수금·보유 수량은 예약분을 포함한 전체 값이다
-        assertThat(snapshots(league, 1)).extracting(DailyAssetSnapshot::getPlayerId,
-                        DailyAssetSnapshot::getCash, DailyAssetSnapshot::getStockValuation,
-                        DailyAssetSnapshot::getTotalAsset)
-                .containsExactly(
-                        tuple(SELLER, 1_000_000L, 1_000_000L, 2_000_000L),
-                        tuple(BUYER, 1_000_000L, 0L, 1_000_000L));
-    }
-
-    @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("자산 집계가 실패하면 종가 확정과 거래일 마감도 롤백된다")
     void rollbackOnAggregationFailure() {
@@ -427,7 +298,8 @@ class TradingDayChangeUseCaseTest {
                 League league = startedLeague();
                 long stockId = stockWithFirstDay(league);
                 asset(league, LISTER, 50_000_000, stockId, 3_000);
-                executionService.applyExecution(league.getId(), stockId, 1, 11_000, 3);
+                entityManager.find(Stock.class, stockId).changePrice(11_000);
+                executionService.applyExecution(league.getId(), stockId, 1, 3);
                 return new long[] {league.getId(), stockId};
             });
             willThrow(new NaspiRuntimeException("집계 실패"))
@@ -478,42 +350,6 @@ class TradingDayChangeUseCaseTest {
                 .setParameter("s", stockId).getSingleResult();
     }
 
-    private Order reservedOrder(League league, long stockId, long playerId, OrderSide side,
-            int tradingDay) {
-        if (entityManager.getEntityManager().createQuery(
-                "select count(a) from Account a where a.leagueId = :l and a.playerId = :p",
-                Long.class).setParameter("l", league.getId()).setParameter("p", playerId)
-                .getSingleResult() == 0) {
-            entityManager.persist(Account.open(league.getId(), playerId, 1_000_000));
-            entityManager.persist(Holding.allocate(league.getId(), playerId, stockId,
-                    playerId == LISTER ? 3_000 : playerId == SELLER ? 100 : 0));
-            entityManager.flush();
-        }
-        Order order = Order.limit(league.getId(), playerId, stockId, side, 9_000, 10, tradingDay,
-                STARTED_AT);
-        if (side == OrderSide.BUY) {
-            reservationService.reserveCashForBuy(league.getId(), playerId, 9_000, 10);
-            order.recordReservedPrice(9_000);
-        } else {
-            reservationService.reserveStockForSell(league.getId(), playerId, stockId, 10);
-        }
-        return entityManager.persistAndFlush(order);
-    }
-
-    private Account account(League league, long playerId) {
-        return entityManager.getEntityManager().createQuery(
-                        "select a from Account a where a.leagueId = :l and a.playerId = :p",
-                        Account.class)
-                .setParameter("l", league.getId()).setParameter("p", playerId).getSingleResult();
-    }
-
-    private Holding holding(League league, long playerId) {
-        return entityManager.getEntityManager().createQuery(
-                        "select h from Holding h where h.leagueId = :l and h.playerId = :p",
-                        Holding.class)
-                .setParameter("l", league.getId()).setParameter("p", playerId).getSingleResult();
-    }
-
     /** 같은 리그 종목끼리 색이 겹치지 않도록 1~10을 차례로 쓴다. */
     private int colorSeq;
 
@@ -525,6 +361,7 @@ class TradingDayChangeUseCaseTest {
         Stock stock = Stock.list(league.getId(), 10L, StockName.of("가나다"),
                 StockDescription.of("소개"), nextColor());
         stock.open();
+        stock.changePrice(10_000);
         long stockId = entityManager.persistAndGetId(stock, Long.class);
         entityManager.persist(StockDailyPrice.open(league.getId(), stockId, 1, 10_000));
         entityManager.flush();

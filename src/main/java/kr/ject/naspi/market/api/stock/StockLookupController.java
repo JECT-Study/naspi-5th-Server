@@ -53,7 +53,7 @@ public class StockLookupController {
                     `listerName`은 상장자 이름이고, 시작된 리그에서 탈퇴한 상장자면 `"탈퇴한 사용자"`다. 종목 이름·소개는 탈퇴 후에도 그대로다. \
                     상장된 종목이 없으면 빈 배열.
                     시세 필드는 `currentPrice`(현재가), `basePrice`(기준가: 직전 거래일 종가, 첫 거래일은 시초가), \
-                    `upperLimitPrice`(상한가), `lowerLimitPrice`(하한가), `changeAmount`(기준가 대비 등락액), \
+                    `changeAmount`(기준가 대비 등락액), \
                     `changeRate`(등락률 %, 소수점 첫째 자리 숫자, 예: `25.0`), `volume`(현재 거래일 거래량)이다. \
                     리그 시작 전(대기실)에는 시세 필드가 모두 `null`이고, 종료된 리그는 마지막 거래일 값이다.
 
@@ -102,7 +102,7 @@ public class StockLookupController {
                     색 배정 전에 상장된 기존 종목이면 `null`이다. \
                     `listerName`은 상장자 이름이고, 시작된 리그에서 탈퇴한 상장자면 `"탈퇴한 사용자"`다. 종목 이름·소개는 탈퇴 후에도 그대로다.
                     시세 필드는 `currentPrice`(현재가), `basePrice`(기준가: 직전 거래일 종가, 첫 거래일은 시초가), \
-                    `upperLimitPrice`(상한가), `lowerLimitPrice`(하한가), `changeAmount`(기준가 대비 등락액), \
+                    `changeAmount`(기준가 대비 등락액), \
                     `changeRate`(등락률 %, 소수점 첫째 자리 숫자, 예: `25.0`), `volume`(현재 거래일 거래량)이다. \
                     리그 시작 전(대기실)에는 시세 필드가 모두 `null`이고, 종료된 리그는 마지막 거래일 값이다.
 

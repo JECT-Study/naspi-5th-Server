@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
-import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.domain.League;
@@ -26,7 +25,6 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @ActiveProfiles("test")
 @DataJpaTest
@@ -39,9 +37,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class LeagueLeaveUseCaseTest {
 
     /** 리그 시작과 무관한 테스트라 봇 초기 주문 접수는 목으로 대체한다. */
-    @MockitoBean
-    private LiquidityBotInitialOrderService liquidityBotInitialOrderService;
-
     private static final long HOST_MEMBER_ID = 1L;
 
     @Autowired

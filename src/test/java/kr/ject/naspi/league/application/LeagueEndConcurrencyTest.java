@@ -21,7 +21,6 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import kr.ject.naspi.asset.application.AssetQueryService;
 import kr.ject.naspi.asset.domain.Account;
-import kr.ject.naspi.bot.application.LiquidityBotTradingDayOrderService;
 import kr.ject.naspi.league.domain.InviteCode;
 import kr.ject.naspi.league.domain.League;
 import kr.ject.naspi.league.domain.LeagueName;
@@ -29,15 +28,15 @@ import kr.ject.naspi.league.domain.LeagueStatus;
 import kr.ject.naspi.league.domain.Player;
 import kr.ject.naspi.league.domain.TradingDay;
 import kr.ject.naspi.league.domain.TradingDayRepository;
-import kr.ject.naspi.market.application.FinalEvaluationPriceUseCase;
+import kr.ject.naspi.market.application.FinalEvaluationPriceService;
+import kr.ject.naspi.market.application.StockQueryService;
 import kr.ject.naspi.market.application.StockTradingDayService;
 import kr.ject.naspi.market.domain.Stock;
 import kr.ject.naspi.market.domain.StockDailyPrice;
 import kr.ject.naspi.market.domain.StockDescription;
 import kr.ject.naspi.market.domain.StockName;
+import kr.ject.naspi.market.infra.LocalStockSnapshotCache;
 import kr.ject.naspi.member.application.MemberService;
-import kr.ject.naspi.order.application.OrderClosingTestConfig;
-import kr.ject.naspi.order.application.TradeQueryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -57,8 +56,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @DataJpaTest
 @Import({LeagueEndUseCase.class, LeagueEndAggregationUseCase.class,
         TradingDayChangeUseCase.class, StockTradingDayService.class,
-        OrderClosingTestConfig.class, MutableClock.Config.class, LeagueResultUseCase.class,
-        FinalEvaluationPriceUseCase.class, TradeQueryService.class, AssetQueryService.class,
+        StockQueryService.class, LocalStockSnapshotCache.class, LeagueResultUseCase.class,
+        FinalEvaluationPriceService.class, AssetQueryService.class,
         DailyAssetSnapshotUseCase.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class LeagueEndConcurrencyTest {
@@ -67,9 +66,6 @@ class LeagueEndConcurrencyTest {
     private static final LocalDateTime STARTED_AT = LocalDateTime.of(2026, 11, 15, 10, 0);
     private static final LocalDateTime ENDS_AT = LocalDateTime.of(2026, 11, 22, 9, 0);
     private static final int THREADS = 4;
-
-    @MockitoBean
-    private LiquidityBotTradingDayOrderService liquidityBotTradingDayOrderService;
 
     @MockitoBean
     private MemberService memberService;

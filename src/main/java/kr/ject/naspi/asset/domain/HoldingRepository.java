@@ -44,7 +44,7 @@ public interface HoldingRepository {
     List<Holding> findAllByLeagueIdAndPlayerIdIn(Long leagueId, Collection<Long> playerIds);
 
     /**
-     * 리그 참여자의 종목 보유 주식을 쓰기 락을 걸어 조회한다. 예약·정산처럼 수량을 확인하고 바꾸는 작업에 쓴다.
+     * 리그 참여자의 종목 보유 주식을 쓰기 락을 걸어 조회한다. 정산처럼 수량을 확인하고 바꾸는 작업에 쓴다.
      *
      * @param leagueId 리그 ID
      * @param playerId 플레이어 ID

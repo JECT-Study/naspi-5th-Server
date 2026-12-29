@@ -54,7 +54,7 @@ class DailyAssetSnapshotUseCaseTest {
     void evaluatesHoldingsAtClosePrice() {
         long stockId = stock(LISTER, "가나다");
         // 현재가는 종가와 다르게 둔다
-        entityManager.find(Stock.class, stockId).applyTrade(15_000);
+        entityManager.find(Stock.class, stockId).changePrice(15_000);
         account(HOLDER, 50_000_000);
         holding(HOLDER, stockId, 3_000);
         entityManager.flush();
@@ -86,28 +86,11 @@ class DailyAssetSnapshotUseCaseTest {
     }
 
     @Test
-    @DisplayName("거래일 종료 시점의 예약된 현금과 주식도 현금·평가금액에 포함하고 중복 합산하지 않는다")
-    void includesReservedAssets() {
-        long stockId = stock(LISTER, "가나다");
-        Account account = account(HOLDER, 50_000_000);
-        Holding holding = holding(HOLDER, stockId, 1_000);
-        account.reserveForBuy(10_000, 100);
-        holding.reserveForSell(300, false);
-        entityManager.flush();
-
-        useCase.record(LEAGUE_ID, DAY, Map.of(stockId, 10_000L));
-
-        assertThat(snapshots()).extracting(DailyAssetSnapshot::getCash,
-                        DailyAssetSnapshot::getStockValuation, DailyAssetSnapshot::getTotalAsset)
-                .containsExactly(tuple(50_000_000L, 10_000_000L, 60_000_000L));
-    }
-
-    @Test
-    @DisplayName("탈퇴한 참여자도 거래일별 자산을 기록한다")
+    @DisplayName("탈퇴한 참여자도 소멸된 자산(0원)으로 거래일별 자산을 기록한다")
     void includesWithdrawnPlayer() {
         long stockId = stock(LISTER, "가나다");
         Account withdrawn = account(LISTER, 40_000_000);
-        holding(LISTER, stockId, 2_000);
+        holding(LISTER, stockId, 0);
         withdrawn.discardForWithdrawal();
         account(HOLDER, 100_000_000);
         entityManager.flush();
@@ -118,7 +101,7 @@ class DailyAssetSnapshotUseCaseTest {
                         DailyAssetSnapshot::getCash, DailyAssetSnapshot::getStockValuation,
                         DailyAssetSnapshot::getTotalAsset)
                 .containsExactly(
-                        tuple(LISTER, 0L, 20_000_000L, 20_000_000L),
+                        tuple(LISTER, 0L, 0L, 0L),
                         tuple(HOLDER, 100_000_000L, 0L, 100_000_000L));
     }
 

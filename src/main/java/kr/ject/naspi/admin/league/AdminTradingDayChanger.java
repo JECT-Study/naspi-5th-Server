@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 class AdminTradingDayChanger {
 
     /**
-     * 함께 앞당기는 일시. 주문·체결은 차트와 봇의 최근 체결 집계가 거래일 구간과 맞아야 하고, 탈퇴 일시는 종료 시각
+     * 함께 앞당기는 일시. 체결·주가 변동은 차트가 거래일 구간과 맞아야 하고, 탈퇴 일시는 종료 시각
      * 이전 탈퇴인지 판정할 때 쓰이므로 포함한다. 값이 없는 일시는 그대로 비어 있다.
      */
     private static final List<String> SHIFT_UPDATES = List.of(
@@ -48,12 +48,11 @@ class AdminTradingDayChanger {
             update Player p set p.withdrawnAt = timestampadd(day, :days, p.withdrawnAt)
             where p.leagueId = :leagueId""",
             """
-            update Order o set o.orderedAt = timestampadd(day, :days, o.orderedAt),
-                o.canceledAt = timestampadd(day, :days, o.canceledAt)
-            where o.leagueId = :leagueId""",
-            """
             update Trade t set t.executedAt = timestampadd(day, :days, t.executedAt)
-            where t.leagueId = :leagueId""");
+            where t.leagueId = :leagueId""",
+            """
+            update StockPriceChange c set c.changedAt = timestampadd(day, :days, c.changedAt)
+            where c.leagueId = :leagueId""");
 
     private final LeagueTradingService leagueTradingService;
     private final LeagueQueryService leagueQueryService;
@@ -70,7 +69,7 @@ class AdminTradingDayChanger {
      */
     @Transactional
     public TradingDayChangeResult changeToNextDay(long leagueId, int expectedDay) {
-        // 주문·거래일 전환·리그 종료와 같은 리그 락
+        // 체결·거래일 전환·리그 종료와 같은 리그 락
         leagueTradingService.lockForClosing(leagueId);
         LeagueTradingDay day = leagueQueryService.findCurrentTradingDay(leagueId).orElse(null);
         if (day == null) {

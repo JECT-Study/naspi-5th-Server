@@ -233,6 +233,9 @@ class StockListingServiceTest {
         assertThatThrownBy(() -> service.list(league.getId(), 10L, "!!!", "소개"))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STOCK_NAME);
+        assertThatThrownBy(() -> service.list(league.getId(), 10L, "나스피😀", "소개"))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STOCK_NAME);
         assertThatThrownBy(() -> service.list(league.getId(), 10L, "나스피", " "))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STOCK_DESCRIPTION);

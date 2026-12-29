@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import kr.ject.naspi.asset.application.AssetWithdrawalService;
 import kr.ject.naspi.asset.application.InitialAssetAllocationService;
-import kr.ject.naspi.bot.application.LiquidityBotInitialOrderService;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
 import kr.ject.naspi.league.domain.League;
@@ -21,7 +21,6 @@ import kr.ject.naspi.member.application.MemberService;
 import kr.ject.naspi.member.application.MemberWithdrawalUseCase;
 import kr.ject.naspi.member.domain.Member;
 import kr.ject.naspi.member.domain.MemberName;
-import kr.ject.naspi.order.application.OrderClosingTestConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +28,6 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * 회원 탈퇴 UseCase가 league에서 처리하는 대기실 퇴장과 탈퇴 일시 기록.
@@ -42,14 +40,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
         InviteCodeIssuer.class, LeagueJoinLimit.class, LeagueQueryService.class,
         StockListingService.class, LeagueStockLookupService.class,
         StockQueryService.class, LocalStockSnapshotCache.class,
-        InitialAssetAllocationService.class, OrderClosingTestConfig.class,
-        MutableClock.Config.class})
+        InitialAssetAllocationService.class, AssetWithdrawalService.class,
+        LeagueTradingService.class, MutableClock.Config.class})
 class MemberWithdrawalLeagueTest {
 
     /** 리그 시작과 무관한 테스트라 봇 초기 주문 접수는 목으로 대체한다. */
-    @MockitoBean
-    private LiquidityBotInitialOrderService liquidityBotInitialOrderService;
-
     private long kakaoId = 1000L;
 
     @Autowired
@@ -170,6 +165,48 @@ class MemberWithdrawalLeagueTest {
                 .isWithdrawnBefore(found.getEndsAt())).isTrue();
         assertThat(entityManager.find(Player.class, playerIdOf(league, late))
                 .isWithdrawnBefore(found.getEndsAt())).isFalse();
+    }
+
+    @Test
+    @DisplayName("종료 시각 직전에 탈퇴하면 자산이 소멸되고, 종료 시각부터는 종료 처리 전이라도 자산이 유지된다")
+    void withdrawAroundEndsAt() {
+        long before = member("직전");
+        long after = member("정각");
+        CreatedLeague league = startedLeagueWith(before, after);
+        final long beforePlayerId = playerIdOf(league, before);
+        final long afterPlayerId = playerIdOf(league, after);
+        final LocalDateTime endsAt = entityManager.find(League.class, league.leagueId())
+                .getEndsAt();
+
+        clock.setTo(endsAt.minusSeconds(1));
+        memberWithdrawalUseCase.withdraw(before);
+        clock.setTo(endsAt);
+        memberWithdrawalUseCase.withdraw(after);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(entityManager.find(Player.class, beforePlayerId).isWithdrawnBefore(endsAt))
+                .isTrue();
+        assertThat(depositOf(beforePlayerId)).isZero();
+        assertThat(sharesOf(beforePlayerId)).isZero();
+        // 3명 리그: 종목당 316주씩 948주, 현금 520만 원
+        assertThat(entityManager.find(Player.class, afterPlayerId).isWithdrawnBefore(endsAt))
+                .isFalse();
+        assertThat(depositOf(afterPlayerId)).isEqualTo(5_200_000);
+        assertThat(sharesOf(afterPlayerId)).isEqualTo(948);
+    }
+
+    private long depositOf(long playerId) {
+        return entityManager.getEntityManager()
+                .createQuery("select a.deposit from Account a where a.playerId = :p", Long.class)
+                .setParameter("p", playerId).getSingleResult();
+    }
+
+    private long sharesOf(long playerId) {
+        return entityManager.getEntityManager()
+                .createQuery("select sum(h.quantity) from Holding h where h.playerId = :p",
+                        Long.class)
+                .setParameter("p", playerId).getSingleResult();
     }
 
     /** 방장 + 주어진 회원들이 상장한 참여자인 시작된 리그를 만든다. 3명 미만이면 참여자를 더 채운다. */

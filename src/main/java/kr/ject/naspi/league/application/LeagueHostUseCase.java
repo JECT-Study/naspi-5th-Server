@@ -38,7 +38,7 @@ public class LeagueHostUseCase {
      *
      * @param memberId 요청한 회원 ID
      * @param leagueId 리그 ID
-     * @param name 새 리그 이름 (1~12자, 다른 리그와 중복 가능)
+     * @param name 새 리그 이름 (1~12자, 이모지 불가, 다른 리그와 중복 가능)
      * @return 이름을 바꾼 리그
      * @throws NaspiBizException 리그가 없거나 만료·삭제된 대기실인 경우({@code LEAGUE_NOT_FOUND}),
      *         리그에 입장하지 않은 회원인 경우({@code FORBIDDEN}), 이미 시작된 리그인 경우

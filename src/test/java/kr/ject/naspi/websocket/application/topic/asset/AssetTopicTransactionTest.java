@@ -8,11 +8,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
-import kr.ject.naspi.order.application.OrderPlaced;
-import kr.ject.naspi.order.application.TradeExecuted;
+import kr.ject.naspi.trade.application.TradeCompleted;
 import kr.ject.naspi.websocket.application.TopicMessagePublisher;
 import kr.ject.naspi.websocket.infra.TopicSubscriptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,8 +35,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringJUnitConfig(AssetTopicTransactionTest.Config.class)
 class AssetTopicTransactionTest {
-
-    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 25, 21, 30, 1);
 
     @Configuration
     @EnableTransactionManagement
@@ -97,13 +93,11 @@ class AssetTopicTransactionTest {
         given(subscriptions.subscribedDestinations("/topic/leagues/1/players/"))
                 .willReturn(Set.of("/topic/leagues/1/players/7/assets",
                         "/topic/leagues/1/players/8/assets"));
-        given(query.getAssets(1L, List.of(7L, 8L))).willReturn(
-                List.of(AssetTopicTest.asset(7L), AssetTopicTest.asset(8L)));
         given(query.getAssets(1L, List.of(7L))).willReturn(List.of(AssetTopicTest.asset(7L)));
     }
 
     @Test
-    @DisplayName("체결이 커밋되면 매수자·매도자에게 즉시 발행한다")
+    @DisplayName("체결이 커밋되면 주문한 플레이어에게 즉시 발행한다")
     void publishAfterCommit() {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             eventPublisher.publishEvent(trade());
@@ -111,15 +105,14 @@ class AssetTopicTransactionTest {
         });
 
         verify(publisher).publish(AssetTopicTest.message(1L, 7L));
-        verify(publisher).publish(AssetTopicTest.message(1L, 8L));
+        verify(publisher, never()).publish(AssetTopicTest.message(1L, 8L));
     }
 
     @Test
-    @DisplayName("체결·주문 접수가 롤백되면 발행하지 않는다")
+    @DisplayName("체결이 롤백되면 발행하지 않는다")
     void noPublishOnRollback() {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             eventPublisher.publishEvent(trade());
-            eventPublisher.publishEvent(new OrderPlaced(1L, 100L, 11L, 7L));
             status.setRollbackOnly();
         });
 
@@ -133,11 +126,11 @@ class AssetTopicTransactionTest {
         given(query.getAssets(1L, List.of(7L))).willThrow(new IllegalStateException("조회 실패"));
 
         assertThatCode(() -> new TransactionTemplate(transactionManager).executeWithoutResult(
-                status -> eventPublisher.publishEvent(new OrderPlaced(1L, 100L, 11L, 7L))))
+                status -> eventPublisher.publishEvent(trade())))
                 .doesNotThrowAnyException();
     }
 
-    private static TradeExecuted trade() {
-        return new TradeExecuted(1L, 100L, 11L, 12L, 7L, 8L, 10_500, 3, NOW, false);
+    private static TradeCompleted trade() {
+        return new TradeCompleted(1L, 100L, 7L);
     }
 }

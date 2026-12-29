@@ -27,10 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 참여자 본인의 자산 조회 (AST-02).
  *
- * <p>현금·보유 수량·예약은 asset이 저장한 값을 쓰고, 현재가·종목 이름·상장자는 조회할 때마다
+ * <p>현금·보유 수량은 asset이 저장한 값을 쓰고, 현재가·종목 이름·상장자는 조회할 때마다
  * market에서 리그 단위로 한 번에 가져온다. 평가액과 총자산은 저장하지 않고 매번 계산한다.
- *
- * <p>대기 중인 주문은 order가 별도 API로 제공한다 (ORD-08). 이 서비스는 order를 참조하지 않는다.
  *
  * <p>본인 확인은 하지 않는다. 호출하는 쪽이 본인 확인을 마친 {@code playerId}를 넘긴다.
  * <ul>
@@ -48,8 +46,7 @@ public class AssetQueryService {
     private final StockQueryService stockQueryService;
 
     /**
-     * 참여자의 현금, 보유 주식, 예약 자산, 주문 가능 자산과 현재가 기준 평가액·평가 손익·수익률,
-     * 총자산과 총자산 평가 손익·수익률을 조회한다.
+     * 참여자의 현금, 보유 주식과 현재가 기준 평가액·평가 손익·수익률, 총자산과 총자산 평가 손익·수익률을 조회한다.
      *
      * @param leagueId 리그 ID
      * @param playerId 플레이어 ID
@@ -63,33 +60,6 @@ public class AssetQueryService {
                 .orElseThrow(() -> new NaspiBizException(ErrorCode.ASSET_NOT_FOUND));
         List<Holding> holdings = holdingRepository.findAllByLeagueIdAndPlayerId(leagueId, playerId);
         return evaluate(leagueId, account, holdings, leagueStocks(leagueId));
-    }
-
-    /**
-     * 한 플레이어의 현금과 한 종목의 보유 주식을 가볍게 조회한다. 현재가 평가 없이 목표 수량 산정과 접수 직전
-     * 확인에 필요한 값만 돌려준다. 락을 잡지 않으므로 호출하는 쪽이 리그 락 등으로 직렬화한다.
-     *
-     * @param leagueId 리그 ID
-     * @param playerId 플레이어 ID
-     * @param stockId 종목 ID
-     * @return 전체·주문 가능 현금과 종목 전체·매도 가능 수량. 보유 행이 없으면 수량은 0
-     * @throws NaspiBizException 참여자의 자산이 없는 경우 ({@link ErrorCode#ASSET_NOT_FOUND})
-     */
-    @Transactional(readOnly = true)
-    public OrderableAsset getOrderableAsset(long leagueId, long playerId, long stockId) {
-        Account account = accountRepository.findByLeagueIdAndPlayerId(leagueId, playerId)
-                .orElseThrow(() -> new NaspiBizException(ErrorCode.ASSET_NOT_FOUND));
-        Holding holding = holdingRepository.findAllByLeagueIdAndPlayerId(leagueId, playerId)
-                .stream()
-                .filter(each -> each.getStockId() == stockId)
-                .findFirst()
-                .orElse(null);
-        if (holding == null) {
-            return new OrderableAsset(account.getDeposit(), account.orderableDeposit(), 0, 0);
-        }
-        boolean treasuryStock = stockQueryService.isListedBy(leagueId, stockId, playerId);
-        return new OrderableAsset(account.getDeposit(), account.orderableDeposit(),
-                holding.getQuantity(), holding.orderableQuantity(treasuryStock));
     }
 
     /**
@@ -244,15 +214,13 @@ public class AssetQueryService {
                 .map(holding -> toHoldingAsset(holding, stocks.get(holding.stockId())))
                 .toList();
         return new PlayerAsset(valuation.playerId(), valuation.deposit(),
-                valuation.reservedDeposit(), valuation.orderableDeposit(),
                 valuation.stockValuation(), valuation.totalAsset(), valuation.totalProfit(),
                 valuation.totalReturnRate(), holdings);
     }
 
     private static HoldingAsset toHoldingAsset(HoldingValuation holding, LeagueStock stock) {
         return new HoldingAsset(holding.stockId(), stock.name(), stock.color(),
-                holding.treasuryStock(),
-                holding.quantity(), holding.reservedQuantity(), holding.orderableQuantity(),
+                holding.treasuryStock(), holding.quantity(),
                 holding.evaluationPrice(), holding.averagePrice(), holding.valuation(),
                 holding.profit(), holding.returnRate());
     }

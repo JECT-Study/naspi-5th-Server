@@ -30,7 +30,7 @@ class StockMessageQueryTest {
     void asOfIsCalculationTime() {
         given(lookupService.findAllInLeague(1L)).willReturn(List.of(
                 new LeagueStockView(1L, "수빈전자", "소개", 1, "수빈",
-                        new StockQuote(12_500, 10_000, 13_000, 7_000, 2_500,
+                        new StockQuote(12_500, 10_000, 2_500,
                                 new BigDecimal("25.0"), 5)),
                 new LeagueStockView(2L, "민준건설", "소개2", 2, "민준", null)));
 
@@ -38,9 +38,9 @@ class StockMessageQueryTest {
 
         assertThat(response.asOf()).isEqualTo(NOW);
         assertThat(response.stocks()).containsExactly(
-                new StockResponse.Stock(1L, "수빈전자", "소개", 1, "수빈", 12_500L, 10_000L, 13_000L,
-                        7_000L, 2_500L, new BigDecimal("25.0"), 5L),
+                new StockResponse.Stock(1L, "수빈전자", "소개", 1, "수빈", 12_500L, 10_000L,
+                        2_500L, new BigDecimal("25.0"), 5L),
                 new StockResponse.Stock(2L, "민준건설", "소개2", 2, "민준", null, null, null, null,
-                        null, null, null));
+                        null));
     }
 }

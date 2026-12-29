@@ -45,8 +45,8 @@ public class StockListingController {
                     **요청**
                     - 로그인 세션 쿠키가 필요하다. \
                     `credentials: 'include'`(axios: `withCredentials: true`)로 호출한다.
-                    - 종목 이름: 앞뒤 공백 제거 후 1~12자, 글자·숫자·공백만 가능 \
-                    (특수문자·이모지 불가). 같은 리그 안에서 중복 불가.
+                    - 종목 이름: 앞뒤 공백 제거 후 1~12자, 글자나 숫자를 하나 이상 포함 \
+                    (특수문자 가능, 이모지 불가). 같은 리그 안에서 중복 불가.
                     - 종목 소개: 1~50자, 모든 문자 가능.
 
                     **성공 시** HTTP 200, `code` `"000"`, `data.stockId`에 상장된 종목 ID.

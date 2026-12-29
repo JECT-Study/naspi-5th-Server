@@ -1,8 +1,8 @@
 # 알림 토픽
 
-내가 요청하지 않았는데 내 주문 상태가 바뀐 경우(대기 주문 체결, 거래일 갱신에 따른 주문 만료)와, 내가 쓴 공시·제보의 AI 뉴스 생성이 끝난 경우(게시, 미생성, 실패), 리그가 종료된 경우를 실시간으로 받습니다. 토스트에서 씁니다.
+새 거래일이 시작된 경우와, 내가 쓴 공시·제보의 AI 뉴스 생성이 끝난 경우(게시, 미생성, 실패), 리그가 종료된 경우를 실시간으로 받습니다. 토스트에서 씁니다.
 
-내가 넣은 주문의 접수·체결·취소 결과는 이 토픽으로 오지 않습니다. 주문·취소 API 응답으로 토스트를 띄웁니다.
+매수·매도 결과는 이 토픽으로 오지 않습니다. 매수·매도 API 응답으로 토스트를 띄웁니다.
 
 | **항목** | **값** |
 | --- | --- |
@@ -82,17 +82,15 @@ destination:/topic/leagues/1/players/12/alerts
 
 | **원인** | **받는 사람** | **alertType** | **횟수** |
 | --- | --- | --- | --- |
-| 대기 중이던 내 주문이 다른 사용자의 주문으로 일부 또는 전량 체결 | 대기 주문의 주인 | `TRADE_EXECUTED` | 체결된 대기 주문 1건당 1회. 다른 사용자의 주문 1건으로 내 대기 주문 3건이 체결되면 3회 |
-| 거래일 갱신(09:00)으로 대기 중이던 내 주문이 만료 | 그 리그의 구독자 중 주문이 만료된 사람 | `ORDER_EXPIRED` | 거래일 갱신 1회당 1회 (여러 건이 만료되어도 1회) |
-| 거래일 갱신(09:00), 만료된 내 주문 없음 | 그 리그의 나머지 구독자 | `TRADING_DAY_CHANGED` | 거래일 갱신 1회당 1회 |
+| 거래일 갱신(09:00) | 그 리그의 구독자 전원 | `TRADING_DAY_CHANGED` | 거래일 갱신 1회당 1회 |
 | 내 공시·제보로 AI 뉴스가 게시됨 | 공시 작성자 또는 제보자 본인 | `NEWS_PUBLISHED` | 뉴스 생성 결과가 반영될 때마다 1회 |
 | 내 공시·제보의 내용이 부족해 AI 뉴스가 생성되지 않음 | 공시 작성자 또는 제보자 본인 | `NEWS_SKIPPED` | 뉴스 생성 결과가 반영될 때마다 1회 |
 | 내 공시·제보의 AI 뉴스 생성이 실패 | 공시 작성자 또는 제보자 본인 | `NEWS_FAILED` | 뉴스 생성 결과가 반영될 때마다 1회 |
 | 리그 종료 시각(7일차 다음 날 09:00) 도달 | 그 리그의 구독자 전원 | `LEAGUE_ENDED` | 리그 종료 1회당 1회. 종료 처리가 실패해 다시 처리되면 다시 올 수 있습니다 |
 
-- 주문을 넣은 사람에게는 체결 알림을 보내지 않습니다. 주문 API 응답으로 체결 결과를 받기 때문입니다.
+- 체결 알림은 없습니다. 매수·매도 API 응답으로 체결 결과를 받기 때문입니다.
 - 공시 뉴스를 수동으로 다시 생성한 결과도 같은 알림으로 옵니다.
-- 리그 종료, 회원 탈퇴로 주문이 취소될 때는 알림을 보내지 않습니다. 리그가 종료되는 시각에는 거래일 갱신 알림도 보내지 않고, 리그 종료 알림(`LEAGUE_ENDED`)만 보냅니다.
+- 리그가 종료되는 시각에는 거래일 갱신 알림도 보내지 않고, 리그 종료 알림(`LEAGUE_ENDED`)만 보냅니다.
 - 리그 종료 알림은 결과 집계 **전에** 보냅니다. 알림을 받은 직후에는 결과가 아직 없을 수 있습니다([메시지 처리 방법](#메시지-처리-방법)).
 
 ### 받는 메시지
@@ -117,9 +115,7 @@ destination:/topic/leagues/1/players/12/alerts
 
 | **alertType** | **설명** | **message** | **url** |
 | --- | --- | --- | --- |
-| TRADE_EXECUTED | 대기 중이던 내 주문이 체결됨 | `{종목 이름} {매수\|매도} 주문이 체결됐어요.` | `/leagues/{leagueId}/stocks/{stockId}/mine` |
-| ORDER_EXPIRED | 새 거래일이 시작되어 대기 중이던 내 주문이 만료됨 | `새 거래일이 시작돼 대기 중인 주문이 취소됐어요.` | `null` |
-| TRADING_DAY_CHANGED | 새 거래일이 시작됨 (만료된 내 주문 없음) | `새 거래일이 시작됐어요.` | `null` |
+| TRADING_DAY_CHANGED | 새 거래일이 시작됨 | `새 거래일이 시작됐어요.` | `null` |
 | NEWS_PUBLISHED | 내 공시·제보로 AI 뉴스가 게시됨 | 제보: `제보를 바탕으로 뉴스가 게시되었어요.`<br>공시: `공시를 바탕으로 뉴스가 게시되었어요.` | `null` |
 | NEWS_SKIPPED | 내 공시·제보의 내용이 부족해 뉴스가 생성되지 않음 | 제보: `제보 내용이 부족해 뉴스를 생성하지 못했어요.\n내용을 보완한 뒤 다시 시도해 주세요.` (두 줄, 줄바꿈 `\n`)<br>공시: `공시 내용이 부족해 뉴스를 생성하지 못했어요.` | `null` |
 | NEWS_FAILED | 내 공시·제보의 뉴스 생성이 실패함 | `뉴스를 생성하지 못했어요. 다시 시도해 주세요.` (공시·제보 공통) | `null` |
@@ -137,28 +133,8 @@ message-id:a1b2c3-0
 {
   "type": "ALERT",
   "payload": {
-    "alertType": "TRADE_EXECUTED",
-    "message": "진영전자 매도 주문이 체결됐어요.",
-    "url": "/leagues/1/stocks/3/mine",
-    "newsType": null,
-    "newsId": null
-  },
-  "publishedAt": "2026-11-09T14:32:05.123"
-}^@
-```
-
-```
-MESSAGE
-destination:/topic/leagues/1/players/12/alerts
-content-type:application/json
-subscription:sub-0
-message-id:a1b2c3-1
-
-{
-  "type": "ALERT",
-  "payload": {
-    "alertType": "ORDER_EXPIRED",
-    "message": "새 거래일이 시작돼 대기 중인 주문이 취소됐어요.",
+    "alertType": "TRADING_DAY_CHANGED",
+    "message": "새 거래일이 시작됐어요.",
     "url": null,
     "newsType": null,
     "newsId": null
@@ -172,7 +148,7 @@ MESSAGE
 destination:/topic/leagues/1/players/12/alerts
 content-type:application/json
 subscription:sub-0
-message-id:a1b2c3-2
+message-id:a1b2c3-1
 
 {
   "type": "ALERT",
@@ -192,7 +168,7 @@ MESSAGE
 destination:/topic/leagues/1/players/12/alerts
 content-type:application/json
 subscription:sub-0
-message-id:a1b2c3-3
+message-id:a1b2c3-2
 
 {
   "type": "ALERT",
@@ -211,8 +187,8 @@ message-id:a1b2c3-3
 
 - 다른 토픽과 달리 메시지는 상태가 아니라 **사건 하나**입니다. 메시지 하나가 토스트 하나입니다.
 - 순서가 뒤바뀌어 도착할 수 있지만, 다른 토픽처럼 `publishedAt`이 이른 메시지를 **버리지 않습니다**. 버리면 알림이 사라집니다.
-- 연결이 끊긴 동안의 알림은 다시 받을 수 없고, 서버도 보관하지 않습니다. 필요한 화면 값(자산, 주문 내역)은 (재)연결 직후 REST API로 다시 받습니다.
-- 알림을 받았을 때 화면의 자산·호가·주문 내역 값은 각 토픽이나 REST 응답으로 갱신합니다. 알림 메시지에는 수량·가격이 없습니다.
+- 연결이 끊긴 동안의 알림은 다시 받을 수 없고, 서버도 보관하지 않습니다. 필요한 화면 값(자산, 체결 내역)은 (재)연결 직후 REST API로 다시 받습니다.
+- 알림을 받았을 때 화면의 자산·체결 내역 값은 각 토픽이나 REST 응답으로 갱신합니다. 알림 메시지에는 수량·가격이 없습니다.
 - 알 수 없는 `alertType`이 오면 기본 모양으로 보여 줍니다.
 - `LEAGUE_ENDED`를 받으면 리그 화면을 닫고 결과 화면으로 넘어갑니다. `url`은 `null`이므로 이동은 프론트가 정합니다.
   - 알림은 결과 집계 전에 오므로, 결과 조회 `GET /api/leagues/{leagueId}/result`가 `215`(결과 집계 중)를 주면 잠시 뒤 다시 조회합니다.
@@ -315,7 +291,7 @@ stompClient.onWebSocketClose = (event) => {
 /**
  * 토픽을 구독한다. 반환된 함수를 호출하면 구독을 해지한다.
  * 같은 경로는 한 곳에서만 구독한다고 가정한다.
- * dropStale: 상태 토픽(자산·호가 등)은 true(기본), 사건 토픽(알림)은 false.
+ * dropStale: 상태 토픽(자산·종목 시세 등)은 true(기본), 사건 토픽(알림)은 false.
  */
 export function subscribeTopic<T>(
   destination: string,
@@ -358,8 +334,6 @@ import { useEffect, useState } from 'react';
 import { subscribeTopic } from './stompClient';
 
 export type AlertType =
-  | 'TRADE_EXECUTED'
-  | 'ORDER_EXPIRED'
   | 'TRADING_DAY_CHANGED'
   | 'NEWS_PUBLISHED'
   | 'NEWS_SKIPPED'
@@ -400,7 +374,7 @@ function AlertToasts({ leagueId, playerId }: { leagueId: number; playerId: numbe
   const showAlert = useCallback(
     (alert: Alert) =>
       toast(alert.message, {
-        // 체결 알림만 '확인하기'로 종목 화면에 이동한다
+        // url이 있는 알림만 '확인하기'로 이동한다
         action: alert.url ? { label: '확인하기', onClick: () => navigate(alert.url!) } : undefined,
       }),
     [navigate],

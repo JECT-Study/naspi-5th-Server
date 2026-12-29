@@ -151,11 +151,11 @@ class LeagueStockLookupServiceTest {
     void quoteOnFirstTradingDay() {
         joined();
         long id = openedStock(1L, PLAYER_ID);
-        entityManager.persist(StockDailyPrice.open(1L, id, 1, 10_000));
+        entityManager.persist(StockDailyPrice.open(1L, id, 1, 100_000));
 
         StockQuote quote = service.findOne(MEMBER_ID, 1L, id).quote();
 
-        assertThat(quote).isEqualTo(new StockQuote(10_000, 10_000, 13_000, 7_000, 0,
+        assertThat(quote).isEqualTo(new StockQuote(100_000, 100_000, 0,
                 new BigDecimal("0.0"), 0));
     }
 
@@ -165,14 +165,14 @@ class LeagueStockLookupServiceTest {
         joined();
         long id = openedStock(1L, PLAYER_ID);
         StockDailyPrice day1 = entityManager.persist(StockDailyPrice.open(1L, id, 1, 10_000));
-        entityManager.find(Stock.class, id).applyTrade(12_000);
+        entityManager.find(Stock.class, id).changePrice(12_000);
         day1.addVolume(3);
-        entityManager.find(Stock.class, id).applyTrade(12_500);
+        entityManager.find(Stock.class, id).changePrice(12_500);
         day1.addVolume(2);
 
         StockQuote quote = service.findAll(MEMBER_ID, 1L).get(0).quote();
 
-        assertThat(quote).isEqualTo(new StockQuote(12_500, 10_000, 13_000, 7_000, 2_500,
+        assertThat(quote).isEqualTo(new StockQuote(12_500, 10_000, 2_500,
                 new BigDecimal("25.0"), 5));
     }
 
@@ -182,14 +182,14 @@ class LeagueStockLookupServiceTest {
         joined();
         long id = openedStock(1L, PLAYER_ID);
         StockDailyPrice day1 = entityManager.persist(StockDailyPrice.open(1L, id, 1, 10_000));
-        entityManager.find(Stock.class, id).applyTrade(12_500);
+        entityManager.find(Stock.class, id).changePrice(12_500);
         day1.addVolume(5);
         day1.close(12_500);
         entityManager.persist(StockDailyPrice.open(1L, id, 2, 12_500));
 
         StockQuote quote = service.findOne(MEMBER_ID, 1L, id).quote();
 
-        assertThat(quote).isEqualTo(new StockQuote(12_500, 12_500, 16_200, 8_800, 0,
+        assertThat(quote).isEqualTo(new StockQuote(12_500, 12_500, 0,
                 new BigDecimal("0.0"), 0));
     }
 
@@ -199,7 +199,7 @@ class LeagueStockLookupServiceTest {
         joined();
         long id = openedStock(1L, PLAYER_ID);
         StockDailyPrice day1 = entityManager.persist(StockDailyPrice.open(1L, id, 1, 10_000));
-        entityManager.find(Stock.class, id).applyTrade(11_000);
+        entityManager.find(Stock.class, id).changePrice(11_000);
         day1.addVolume(4);
 
         StockQuote quote = service.findOne(MEMBER_ID, 1L, id).quote();
@@ -224,7 +224,7 @@ class LeagueStockLookupServiceTest {
         long id = openedStock(1L, PLAYER_ID);
         entityManager.persist(StockDailyPrice.open(1L, id, 1, 10_000));
         StockDailyPrice day2 = entityManager.persist(StockDailyPrice.open(1L, id, 2, 10_000));
-        entityManager.find(Stock.class, id).applyTrade(9_000);
+        entityManager.find(Stock.class, id).changePrice(9_000);
         day2.addVolume(7);
 
         StockQuote quote = service.findOne(MEMBER_ID, 1L, id).quote();
@@ -291,7 +291,7 @@ class LeagueStockLookupServiceTest {
         entityManager.find(Stock.class, other).open();
         StockDailyPrice day1 = entityManager.persist(StockDailyPrice.open(1L, mine, 1, 10_000));
         entityManager.persist(StockDailyPrice.open(1L, other, 1, 10_000));
-        entityManager.find(Stock.class, mine).applyTrade(12_500);
+        entityManager.find(Stock.class, mine).changePrice(12_500);
         day1.addVolume(5);
         entityManager.flush();
 

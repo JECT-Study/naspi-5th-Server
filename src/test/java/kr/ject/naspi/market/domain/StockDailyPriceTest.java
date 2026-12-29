@@ -55,25 +55,22 @@ class StockDailyPriceTest {
     }
 
     @Test
-    @DisplayName("새 거래일의 기준가로 상·하한가가 정해지고 거래량은 0부터 시작한다")
-    void openSetsBaseAndLimits() {
+    @DisplayName("새 거래일의 기준가가 정해지고 거래량은 0부터 시작한다. 기준가는 100원 이상의 100원 단위여야 한다")
+    void openSetsBase() {
         StockDailyPrice first = StockDailyPrice.open(1L, 10L, 1, 10_000);
-        StockDailyPrice rounded = StockDailyPrice.open(1L, 10L, 2, 12_300);
 
         assertThat(first.getBasePrice()).isEqualTo(10_000);
-        assertThat(first.getLowerLimitPrice()).isEqualTo(7_000);
-        assertThat(first.getUpperLimitPrice()).isEqualTo(13_000);
         assertThat(first.getVolume()).isZero();
         assertThat(first.getClosePrice()).isNull();
-        assertThat(rounded.getLowerLimitPrice()).isEqualTo(8_700);
-        assertThat(rounded.getUpperLimitPrice()).isEqualTo(15_900);
-        assertThat(rounded.priceLimit().contains(15_900)).isTrue();
-        assertThat(rounded.priceLimit().contains(16_000)).isFalse();
+        for (long invalid : new long[] {0, 99, 12_350}) {
+            assertThatThrownBy(() -> StockDailyPrice.open(1L, 10L, 1, invalid))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     @Test
-    @DisplayName("종가는 거래일의 마지막 체결가다")
-    void closeUsesLastTradePrice() {
+    @DisplayName("종가는 거래일 종료 직전의 현재가다")
+    void closeUsesCurrentPrice() {
         StockDailyPrice dailyPrice = StockDailyPrice.open(1L, 10L, 1, 10_000);
         dailyPrice.addVolume(5);
 
@@ -83,11 +80,11 @@ class StockDailyPriceTest {
     }
 
     @Test
-    @DisplayName("거래량이 0인 거래일의 종가는 기준가다")
-    void closeUsesBasePriceWhenNoVolume() {
+    @DisplayName("거래량이 0이어도 종가는 거래일 종료 직전의 현재가다")
+    void closeUsesCurrentPriceWhenNoVolume() {
         StockDailyPrice dailyPrice = StockDailyPrice.open(1L, 10L, 1, 10_000);
 
-        assertThat(dailyPrice.close(12_000)).isEqualTo(10_000);
+        assertThat(dailyPrice.close(12_000)).isEqualTo(12_000);
     }
 
     @Test

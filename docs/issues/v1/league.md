@@ -11,6 +11,7 @@
 - 내용: 리그 이름과 방장의 종목(이름·소개)을 한 번에 받아 리그 생성. `LeagueCreationUseCase`가 리그·방장을 만들고 market에 방장 종목 상장(MKT-01)을 요청해 같은 트랜잭션에서 생성 완료. 생성 시 대기실과 초대 코드 발급
 - 완료 조건
   - [x] 리그 이름 최대 12자, 모든 문자 허용, 중복 허용
+  - [x] 리그 이름에 이모지를 쓸 수 없다. 판별 기준은 종목 이름(MKT-01)과 같다
   - [x] 리그당 공통 초대 코드 1개 생성 (영문 대문자·숫자 7자리, 대기실 리그 사이 중복 불가)
   - [x] 동시 참여 리그 수 제한 검증 (LEA-02)
 - 메모: 리그 이름이나 방장 종목이 규칙에 맞지 않으면 리그 생성도 롤백
@@ -69,6 +70,7 @@
 - 선행: LEA-05
 - 완료 조건
   - [X] 리그 이름 수정, 리그 삭제, 참여자 추방은 방장만, 대기실 상태에서만 가능
+  - [x] 수정하는 리그 이름에 이모지를 쓸 수 없다
 - 결정: 방장은 참여자뿐 아니라 대기자(상장 전)도 추방할 수 있다. 방장 자신은 추방할 수 없다 (방장은 대기실 나가기로 위임). 추방된 플레이어는 나가기와 같이 행을 지우므로 초대 코드로 다시 입장할 수 있다. 삭제된 리그는 `DELETED` 상태로 남기고 초대 코드를 폐기한다.
 - 비고: 추방된 참여자의 종목 삭제는 LEA-06과 같이 market에 종목 삭제 서비스가 생기면 `LeagueHostUseCase`의 TODO에서 호출한다.
 
@@ -95,8 +97,7 @@
   - [X] 자산 배분 완료 전에는 거래 불가 상태
   - [X] 시작 이후 리그 퇴장 불가
   - [X] 리그 시작 시 초대 코드 폐기
-  - [x] 리그 시작 시 리그별 유동성 봇 1개 생성 (대기실·참여 인원·상장 대상에서 제외), 초기 자산 배분에 포함
-  - [x] 봇 초기 주문(BOT-01)의 접수와 현금·주식 예약이 끝난 뒤 거래 개시
+  - [x] 리그 시작에서 유동성 봇 생성과 봇 초기 주문을 제거한다 (정책 변경)
 - 비고: 퇴장 불가는 대기실 퇴장(LEA-06) 구현 시 시작된 리그면 거절하도록 함께 처리한다.
 
 ### LEA-10 참여자는 리그 종료 시각과 현재 몇 거래일차인지 알 수 있다
@@ -115,25 +116,26 @@
 - Jira: ND-84
 - 정책: [market.md#시장](../../policies/v1/domain/market.md#시장)
 - 선행: LEA-10
-- 내용: 매일 09:00 KST에 진행 중인 리그마다 `TradingDayChangeUseCase`가 리그 락 안에서 전환을 처리하고, 같은 트랜잭션에서 market(MKT-06)·order(ORD-09) application을 직접 호출한다
-- 결정: 거래일 N+1로 전환할 때 거래일 N을 마감하고 `trading_day.closed_at`에 기록한다. 기동 직후와 매일 09:00에 놓친 전환을 일차 순서대로 보정한다. 전환은 2~7일차 시작 6회이며, 종료 시각의 7일차 종가 확정은 LEA-12가 맡는다. 00:00~09:00에 시작한 리그는 당일 09:00에 전환이 없다. 09:00 이후 전환 처리 전에는 주문 접수를 거절한다(`LeagueTradingService#requireTradingDayOpened`, `213`, MKT-06)
+- 내용: 매일 09:00 KST에 진행 중인 리그마다 `TradingDayChangeUseCase`가 리그 락 안에서 전환을 처리하고, 같은 트랜잭션에서 market(MKT-06) application을 직접 호출한다
+- 결정: 거래일 N+1로 전환할 때 거래일 N을 마감하고 `trading_day.closed_at`에 기록한다. 기동 직후와 매일 09:00에 놓친 전환을 일차 순서대로 보정한다. 전환은 2~7일차 시작 6회이며, 종료 시각의 7일차 종가 확정은 LEA-12가 맡는다. 00:00~09:00에 시작한 리그는 당일 09:00에 전환이 없다. 09:00 이후 전환 처리 전에 들어온 주문은 전환을 먼저 끝내고 새 거래일의 주문으로 처리한다 (MKT-06)
 - 완료 조건
-  - [x] 후속 호출: MKT-06(종가 확정·기준가 적용), ORD-09(미체결 만료) — 각 스토리에서 `TradingDayChangeUseCase`에 연결. MKT-06 연결 완료(ND-99), ORD-09 연결 완료(ND-42)
-  - 비고: 만료 중 오류로 전환이 롤백되면 그 리그는 다음 날 09:00 또는 재기동 때까지 재시도되지 않고 그동안 주문 접수가 `213`으로 거절된다. 현행 유지(로그 경보 후 수동 조치), 재시도 주기 단축은 별도 Task 후보([ORD-09](order.md#ord-09-지정가-주문의-미체결-잔량은-다음-거래일-0900에-자동으로-만료된다) 위험 참고)
+  - [x] 후속 호출: MKT-06(종가 확정·기준가 적용)을 `TradingDayChangeUseCase`에 연결 (ND-99)
+  - [x] 전환에서 미체결 만료(ORD-09)와 봇 주문(BOT-05) 호출을 제거한다 (정책 변경)
+  - 비고: 전환이 롤백되면 그 리그는 다음 주문 요청, 다음 날 09:00 또는 재기동 때 다시 시도한다. 전환이 계속 실패하는 동안 주문은 `213`으로 실패한다. 재시도 주기 단축은 별도 Task 후보
   - [x] 서버 재시작·중복 실행 시에도 한 번만 처리 — `./gradlew test --tests "kr.ject.naspi.league.application.TradingDayChange*"`
-  - [x] 후속 호출: BOT-05(봇 거래일 전환 주문 접수·예약, 새 거래일 거래 개시 전)
 
 ### LEA-12 리그는 종료 시각에 자동으로 종료되고, 이후에는 결과 페이지만 열린다
 - Jira: ND-85, ND-142
 - 정책: [league.md#리그-시작-및-운영](../../policies/v1/domain/league.md#리그-시작-및-운영)
 - 선행: LEA-10
-- 내용: 종료 시각 이후 최대 1분 안에 상태 기준으로 종료한다. 매분 0초(KST)와 기동 직후 `LeagueEndScheduler`가 ① 종료 시각이 지난 진행 중 리그를 `LeagueEndUseCase#end`(리그 락, 별도 트랜잭션)로 `ENDED` 전환·초대 코드 폐기하고 커밋한 뒤 `LeagueEnded`를 한 번 발행, ② `ENDED`이면서 결과 스냅샷이 없는 리그를 `LeagueEndAggregationUseCase#aggregate`(리그 락, 한 트랜잭션)로 집계한다. 집계 흐름: 밀린 거래일 전환 보정(`TradingDayChangeUseCase#catchUpAfterEnd`, 1~6일차) → 7일차 마감(market `StockTradingDayService#closeLastTradingDay` 종가 확정, `TradingDay#closeLast`) → ORD-10 미체결 지정가 전체 취소(`OpenOrderClosingService#cancelAllOfLeague`, 취소 시각 = 집계 시각) → LEA-13 결과 산정(`LeagueResultUseCase#calculate`)
+- 내용: 종료 시각 이후 최대 1분 안에 상태 기준으로 종료한다. 매분 0초(KST)와 기동 직후 `LeagueEndScheduler`가 ① 종료 시각이 지난 진행 중 리그를 `LeagueEndUseCase#end`(리그 락, 별도 트랜잭션)로 `ENDED` 전환·초대 코드 폐기하고 커밋한 뒤 `LeagueEnded`를 한 번 발행, ② `ENDED`이면서 결과 스냅샷이 없는 리그를 `LeagueEndAggregationUseCase#aggregate`(리그 락, 한 트랜잭션)로 집계한다. 집계 흐름: 밀린 거래일 전환 보정(`TradingDayChangeUseCase#catchUpAfterEnd`, 1~6일차) → 7일차 마감(market `StockTradingDayService#closeLastTradingDay` 종가 확정, `TradingDay#closeLast`) → LEA-13 결과 산정(`LeagueResultUseCase#calculate`)
 - 결정: 스케줄러는 매분 0초(KST) cron + 기동 시 보정을 둔다 (ND-87에서 09:00 cron을 대체). 집계에 실패한 리그는 롤백되어 `ENDED`로 남고 다음 분 또는 재기동 때 다시 집계되어 결과 집계 중(215) 상태가 길게 이어지지 않는다. 종료 처리 시각 컬럼(`league.ended_at`)은 두지 않는다(7일차 `trading_day.closed_at`에 남는다). `LeagueEnded(leagueId, endedAt)`는 websocket 전용으로 발행만 하고 구독은 WS-04에서 한다. 발행은 `ENDED` 전환 커밋 직후 `LeagueEndScheduler`가 트랜잭션 밖에서 하며(ND-142), 발행 실패는 예외를 잡아 집계를 막지 않는다. 전환은 한 번만 일어나므로 발행도 한 번이다
-- 결정(ND-142): 종료를 시각이 아닌 상태 기준으로 바꿨다. `LeagueEndUseCase#end`가 별도 트랜잭션에서 `ENDED` 전환·초대 코드 폐기를 먼저 커밋하고, 커밋 뒤 스케줄러가 `LeagueEnded`를 한 번 발행한다(발행 유실은 수용, 클라이언트는 212로 확인). 집계는 `LeagueEndAggregationUseCase#aggregate`가 `ENDED`이면서 결과 스냅샷(`league_result`)이 없는 리그를 매분 재처리한다(집계 완료 알림 없음, 완료 컬럼 없음). 전환 전 최대 1분은 STARTED라 거래·주문이 유효하며 미체결 취소 시각은 집계 시각이다. 집계 재시도는 횟수 제한·실패 알림 없이 에러 로그로만 확인한다(영구 실패는 집계 로직 오류·데이터 훼손일 때만 가능, 필요 시 지표·알림 후속). 종료 후 차단·결과 조회는 시각이 아닌 `ENDED` 상태와 스냅샷 유무(215)로 판정한다. 종료 유예 구간(종료 시각~전환)에 탈퇴한 회원의 자산 처리는 봇 담당자와 협의한다
+- 결정(ND-142): 종료를 시각이 아닌 상태 기준으로 바꿨다. `LeagueEndUseCase#end`가 별도 트랜잭션에서 `ENDED` 전환·초대 코드 폐기를 먼저 커밋하고, 커밋 뒤 스케줄러가 `LeagueEnded`를 한 번 발행한다(발행 유실은 수용, 클라이언트는 212로 확인). 집계는 `LeagueEndAggregationUseCase#aggregate`가 `ENDED`이면서 결과 스냅샷(`league_result`)이 없는 리그를 매분 재처리한다(집계 완료 알림 없음, 완료 컬럼 없음). 전환 전 최대 1분은 STARTED라 체결과 뉴스 발행이 유효하다. 집계 재시도는 횟수 제한·실패 알림 없이 에러 로그로만 확인한다(영구 실패는 집계 로직 오류·데이터 훼손일 때만 가능, 필요 시 지표·알림 후속). 종료 후 차단·결과 조회는 시각이 아닌 `ENDED` 상태와 스냅샷 유무(215)로 판정한다. 종료 유예 구간(종료 시각~전환)에 탈퇴한 회원은 종료 후 탈퇴로 보아 자산을 유지하고 거래만 막는다(AST-07)
 - 결정: 종료 후 차단은 `LeagueQueryService#requireAccessiblePlayer`(입장 확인 `004` → 리그 상태 `212`, 상태 기준: `ENDED`이면 `212`, ND-142)를 각 모듈 application에서 호출한다. 대상: 내 자산, 종목 목록·상세, 종목 소개 수정, 공시 목록·상세·삭제, 뉴스 목록·상세·재생성, 댓글 목록·삭제, 공시 반응, 피드, websocket 내 자산 토픽 구독(`findAccessiblePlayerId`), 리그 상세(`GET /api/leagues/{leagueId}/detail`). 공시·댓글·반응 작성은 `findCurrentTradingDay`가 `ENDED`부터 빈 값을 돌려 막는다. `GET /api/leagues/{leagueId}/detail`은 결과 페이지(LEA-14) 전까지 종료 리그의 이름·참여자 표시용으로 열어 둔다 → LEA-14에서 닫음. 나머지 websocket Authorizer(종목·호가·캔들·알림)는 WS-01~05에서 리그 참여자 확인을 넣을 때 같은 메서드를 쓴다
 - 진행: 결과 산정(LEA-13·MKT-07·INT-05) 호출은 LEA-13(ND-86)에서 ③ 뒤 ⑦ 앞, 같은 트랜잭션에 연결했다 (`LeagueEndUseCase` Javadoc에 위치 기재)
 - 완료 조건
-  - [x] 리그 종료 UseCase가 ORD-10(미체결 전체 취소) → LEA-13(결과 산정)을 직접 호출. 종료 시각의 7일차 종가 확정 포함 — ORD-10 연결·7일차 종가 확정 완료(ND-85), LEA-13 연결 완료(ND-86) — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueEnd*"`
+  - [x] 종료 처리에서 미체결 전체 취소(ORD-10) 호출을 제거한다 (정책 변경)
+  - [x] 리그 종료 UseCase가 LEA-13(결과 산정)을 직접 호출. 종료 시각의 7일차 종가 확정 포함 — 7일차 종가 확정 완료(ND-85), LEA-13 연결 완료(ND-86) — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueEnd*"`
   - [x] 종료 후 결과 페이지 외 리그 API 접근 차단 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueQueryServiceTest"` 외 각 모듈 `endedLeagueBlocked`
   - [x] 종료 시 초대 코드 폐기 — `./gradlew test --tests "kr.ject.naspi.league.domain.LeagueTest"`
   - [x] 서버 재시작·중복 실행·거래일 전환과 동시 실행에도 한 번만 처리 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueEnd*"`
@@ -151,7 +153,6 @@
   - [x] 최종 손익 = 최종 총자산 - 1억 원, 최종 수익률 = 최종 손익 ÷ 1억 원 × 100 — `./gradlew test --tests "kr.ject.naspi.league.*Result*" --tests "kr.ject.naspi.league.domain.RankingTest"`
   - [x] 종료 전 탈퇴자는 순위·결과에서 제외 — `./gradlew test --tests "kr.ject.naspi.league.*Result*" --tests "kr.ject.naspi.league.domain.RankingTest"`
   - [x] 결과 스냅샷 저장 (참여자별 현금, 종목별 보유 수량·평가액, 총자산) — `./gradlew test --tests "kr.ject.naspi.league.*Result*" --tests "kr.ject.naspi.league.domain.RankingTest"`
-  - [ ] 유동성 봇은 최종 순위 산정에서 제외
 - 비고: 공동 순위·후속 순위 계산은 LEA-19 일일 랭킹과 같은 로직을 공유한다 (`league/domain/Ranking`)
 - 결정: 최종 수익률은 자산 조회와 같이 소수점 둘째 자리에서 반올림해 첫째 자리까지 표시하고, 음수는 절댓값 기준으로 반올림한다
 - 결정: 공동 순위인 참여자는 상장 일시(`player.listed_at`)가 이른 참여자를 먼저 나열하고, 상장 일시가 같으면 플레이어 ID 순으로 나열한다 (정책서 2.5, 2.6 일일 랭킹도 같은 기준). `Ranking#rank`의 동점 나열 순서로 전달한다
@@ -167,7 +168,6 @@
   - [x] 최종 순위와 참여자별 세부 내역 공개 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest" --tests "kr.ject.naspi.league.api.result.LeagueResultControllerTest"`
   - [x] 본인의 거래일별 현금·보유 주식 평가금액·총자산 추이 공개 (LEA-18 집계 사용, 탈퇴자 행은 조회 시 제외) — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest" --tests "kr.ject.naspi.league.infra.DailyAssetSnapshotJpaRepositoryTest"`
   - [x] 영구 보관 — `./gradlew test --tests "kr.ject.naspi.league.application.LeagueResultQueryUseCaseTest"`
-  - [ ] 유동성 봇은 최종 순위와 참여자별 결과 공개에서 제외
 - 결정: 결과 API `GET /api/leagues/{leagueId}/result`는 `League#requireResultReady`로 판정한다. ENDED면 결과, 종료 시각 이후 종료 처리 전이면 `215`(`LEAGUE_RESULT_CALCULATING`), 종료 시각 전(대기실 포함)이면 `214`(`LEAGUE_NOT_ENDED`), 만료·삭제 대기실은 `204`. 모두 기존 관례대로 HTTP 200 + `code`
 - 결정: 조회 권한은 리그 참여자(플레이어 행이 있는 회원)만이다. 입장 확인(`004`)을 먼저 하고 리그 상태 판정은 그 뒤에 해 입장하지 않은 회원에게 리그 상태를 알리지 않는다 (없는 리그도 `004`)
 - 결정: 리그 상세 `GET /api/leagues/{leagueId}/detail`은 `ENDED`부터 `212`로 닫는다 (`LeagueQueryService#getPlayers`에 `requireOngoing`, 에러 순서 `204` → `004` → `212`)
@@ -230,9 +230,9 @@
   - [x] 대기실·1일차에는 공개하지 않고 2일차 09:00 KST에 첫 공개
   - [x] 매 거래일 09:00 KST에 직전 거래일 집계 결과로 갱신
   - [x] 09:00 이후 새 집계가 끝나기 전까지는 이전 순위를 유지하고, 집계가 끝나면 갱신 (이전 순위가 없으면 미공개)
-  - [ ] 기준 거래일 종료 시각(다음 거래일 09:00 KST) 전에 탈퇴한 참여자는 순위 산정에서 제외 (정책 변경으로 재확인 필요)
-  - [ ] 기준 거래일 종료 시각 이후에 탈퇴한 참여자는 다음 갱신까지 기존 순위를 유지하고 표시 이름은 '탈퇴한 사용자' (정책 변경으로 재확인 필요)
-  - [ ] 유동성 봇은 일일 랭킹 산정과 공개에서 제외
+  - [x] 기준 거래일의 순위 산정(다음 거래일 09:00 KST 집계) 전에 탈퇴한 참여자는 순위 산정에서 제외
+  - [x] 순위 산정 이후에 탈퇴한 참여자는 다음 갱신까지 기존 순위를 유지하고 표시 이름은 '탈퇴한 사용자'
+- 결정: 09:00이 지났어도 집계가 끝나기 전에 탈퇴하면 자산이 0원으로 집계되므로 산정 전 탈퇴로 보고 제외한다
 - 비고: 순위 계산은 LEA-13 최종 순위와 같은 로직을 쓴다 (`league/domain/Ranking`)
 - 결정: API는 `GET /api/leagues/{leagueId}/daily-ranking`. 진행 중인 리그의 참여자만 조회한다 (미입장 `004`, `ENDED`부터 `212`)
 - 결정: 공개 전(대기실·1일차)에는 성공 응답에 `published:false`와 빈 목록을 준다
