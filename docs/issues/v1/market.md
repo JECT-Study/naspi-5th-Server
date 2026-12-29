@@ -11,6 +11,7 @@
   - [x] 리그당 1인 1종목, 이름·소개 필수
   - [x] 이름: 앞뒤 공백 제거 후 최대 12자, 모든 문자 허용 (특수문자만으로 구성 불가), 같은 리그 내 중복 불가
   - [x] 소개: 최대 50자
+  - [x] 종목 이름에 이모지를 쓸 수 없다. 그림으로 표시되는 문자를 이모지로 보고, `★`, `♥`처럼 글자로 표시되는 특수문자는 허용한다
   - [x] 만료된 대기실(생성 후 7일 경과)에서는 상장 불가, 상장 요청 시점에 만료 여부를 다시 검증 (ND-76)
 - 메모: 리그 상태(대기실 여부)·플레이어 ID·참여자 전환은 INT-08에서 league `application`과 연동했다
 
@@ -23,11 +24,13 @@
   - [x] 종목명은 대기실 상태에서만 수정 가능, 리그 시작 후 불가
   - [x] 종목 소개는 대기실과 리그 시작 이후 모두 수정 가능
   - [x] MKT-01과 동일한 검증
+  - [x] 수정하는 종목 이름에 이모지를 쓸 수 없다
 - 결정: 종료된(`ENDED`) 리그에서는 소개를 수정할 수 없다 (league.md "종료 상태부터 결과 페이지만 접근"). 오류 코드 `LEAGUE_ALREADY_ENDED`(212). 입장하지 않은 회원의 상장·수정은 `FORBIDDEN`(004)
 
-### MKT-03 시스템은 기준가 대비 ±30%와 100원 호가 단위로 상·하한가를 계산한다
+### MKT-03 ~~시스템은 기준가 대비 ±30%와 100원 호가 단위로 상·하한가를 계산한다~~
+- 상태: **폐기** (정책 변경, 2026-12-27). 가격제한폭이 삭제됐다. 기존 구현 제거 완료
 - Jira: ND-75
-- 정책: [market.md#가격제한폭](../../policies/v1/domain/market.md#가격제한폭)
+- 정책: market.md#가격제한폭 (삭제된 정책)
 - 완료 조건
   - [x] 가격제한폭 금액 = 기준가 × 30%의 100원 미만 절사
   - [x] 상한가 = 기준가 + 금액, 하한가 = 기준가 - 금액
@@ -36,57 +39,53 @@
   - [x] 결과는 100원 단위 정수, 같은 기준가는 항상 같은 결과, 경계 가격은 범위 안 (`PriceLimit.of(기준가)`, `contains`, `clamp`)
 - 비고: 계산만 구현했다 (`market/domain/PriceLimit`). 거래일별 기준가·상·하한가는 MKT-06에서 `stock_daily_price`에 저장하고 `StockQueryService#getDailyPriceLimit`로 조회한다. ORD-02(범위 밖 거절)와 ORD-05(보호 가격 보정)가 이 결과를 사용한다.
 
-### MKT-04 리그가 시작되면 모든 종목이 시초가 10,000원으로 거래를 시작한다
+### MKT-04 리그가 시작되면 모든 종목이 시초가 100,000원으로 거래를 시작한다
 - Jira: ND-92
 - 정책: [market.md#시장](../../policies/v1/domain/market.md#시장)
-- 선행: LEA-09, MKT-03
+- 선행: LEA-09
 - 완료 조건
-  - [x] 리그 시작 시 모든 종목 시초가 10,000원, 최초 기준가 = 시초가
-- 결정: 리그 시작 UseCase(LEA-09)가 초기 자산 배분과 같은 트랜잭션에서 `StockOpeningService#open`을 호출해 `stock.current_price`를 시초가로 정한다. `StockOpeningService#open`이 1일차 `stock_daily_price` 행(기준가 = 시초가)을 함께 만든다 (MKT-06)
+  - [x] 리그 시작 시 모든 종목 시초가 100,000원, 최초 기준가 = 시초가
+- 결정: 리그 시작 UseCase(LEA-09)가 초기 자산 배분과 같은 트랜잭션에서 `StockOpeningService#open`을 호출해 `stock.current_price`를 시초가로 정하고, 1일차 `stock_daily_price` 행(기준가 = 시초가)을 함께 만든다
 
-### MKT-05 체결이 발생하면 종목의 현재가와 거래량이 갱신된다
+### MKT-05 체결이 발생하면 종목의 거래량이 갱신된다
 - Jira: ND-98
 - 정책: [market.md#시장](../../policies/v1/domain/market.md#시장)
 - 선행: ORD-03, MKT-04
-- 내용: 체결 1건마다 order 체결 흐름(`OrderExecutionSupport`)이 정산·체결 기록과 같은 트랜잭션에서 market `StockExecutionService#applyExecution`을 직접 호출해 `stock.current_price`와 `stock_daily_price.volume`을 갱신한다
+- 내용: 체결 1건마다 order 체결 흐름이 정산·체결 기록과 같은 트랜잭션에서 market `StockExecutionService#applyExecution`을 직접 호출해 `stock_daily_price.volume`을 갱신한다
 - 완료 조건
-  - [x] 현재가 = 최신 체결가 갱신
+  - [x] 체결이 현재가를 바꾸지 않는다
   - [x] 거래일 거래량 = 체결 수량 합계 (체결 1건당 1회 합산)
-  - [X] VWAP 계산용 체결 기록 저장 (ND-74, [ORD-03](order.md#ord-03-접수된-주문은-가격시간-우선-원칙에-따라-상대-주문과-체결된다)에서 구현. 종목별·거래일별 합계와 종료 시각 역순 500주 조회 포함)
-- 결정: 이벤트(`TradeExecuted`)를 구독하지 않고 order가 상위 모듈인 market을 직접 호출한다 (정책서 README). 호출은 `MANDATORY` 전파라 리그 락을 잡은 체결 트랜잭션 밖에서는 실패한다
-  - 거래량은 market `stock_daily_price.volume`에 체결마다 누적한다 (체결 기록과 같은 트랜잭션·같은 거래일 번호로 쓰므로 `volume`은 같은 거래일 `trade` 수량 합계와 같다). 체결 기록 합계 조회(ORD-03)는 VWAP용으로 남는다
-  - 거래일은 거래일 번호(`trading_day` int, `trade`·`orders`와 같은 방식)로 두고, `(stock_id, trading_day)` 행은 리그 시작(1일차)과 거래일 전환(다음 거래일)에서 만들고, 체결은 있는 행에 합산한다 (MKT-06에서 변경)
-  - 거래가 열리지 않은 종목(`current_price`가 null)에 체결이 반영되려 하면 `IllegalStateException`으로 체결 전체를 롤백한다 (리그 시작 전 거래는 이미 막혀 있어 정상 흐름에서는 발생하지 않는 불변식 위반)
+- 결정: 이벤트(`TradeCompleted`)를 구독하지 않고 trade가 상위 모듈인 market을 직접 호출한다 (정책서 README)
 
-### MKT-06 거래일이 바뀌면 종목의 종가가 확정되고 새 기준가와 가격 범위가 적용된다
+### MKT-06 거래일이 바뀌면 종목의 종가가 확정되고 새 기준가가 적용된다
 - Jira: ND-99
-- 정책: [market.md#시장](../../policies/v1/domain/market.md#시장), [#가격제한폭](../../policies/v1/domain/market.md#가격제한폭)
-- 선행: LEA-11, MKT-05
+- 정책: [market.md#시장](../../policies/v1/domain/market.md#시장)
+- 선행: LEA-11, MKT-13
 - 완료 조건
-  - [x] 종가 = 마지막 체결가, 거래량 0이면 기준가
-  - [x] 새 기준가 = 직전 종가, 새 상·하한가 적용, 거래량 초기화
-  - [x] 거래일 전환과 체결의 순서 보장 (09:00 이전 체결은 이전 거래일)
-- 결정: 종가는 전환 시점 `stock.current_price`이고 거래량이 0이면 기준가다. 행은 리그 시작·전환 시 만든다(`StockTradingDayService#changeTradingDay`, 거래일 번호는 league가 넘긴다). 09:00 이후 전환 처리 전 주문 접수는 `213`으로 거절한다(`LeagueTradingService#requireTradingDayOpened`), 취소는 허용한다. 기준가 100~300원이면 가격제한폭 금액이 0이라 상·하한가 = 기준가가 되며 정책 계산식 그대로 구현했다. ND-99와 ND-42(ORD-09)는 같은 배포로 묶는다
-- 비고 (MKT-05에서 전달): 체결 시 거래일별 마지막 체결가는 따로 기록하지 않는다. 리그 락 아래에서 전환하면 종가 = 전환 시점의 `stock.current_price`다 (거래량 0인 거래일도 `current_price`가 직전 종가 = 기준가와 같다). 거래량은 `stock_daily_price` 행이 거래일마다 새로 생기므로 0부터 시작한다. 같은 행에 기준가·상·하한가·종가 컬럼을 추가한다
+  - [x] 종가 = 거래일 종료 직전의 현재가 (거래량과 무관)
+  - [x] 새 기준가 = 직전 종가, 거래량 초기화
+  - [x] 거래일 전환과 체결·주가 변동의 순서 보장 (09:00 이전 체결과 뉴스 반영은 이전 거래일)
+  - [x] 상·하한가 계산과 저장을 제거한다
+- 결정: 종가는 마감 거래일이 끝난 뒤의 첫 주가 변동 직전 가격이고, 그런 변동이 없으면 전환 시점 `stock.current_price`다 (`stock_price_change.trading_day`로 구분)
+- 결정: 거래일 시세 행은 리그 시작·전환 시 만든다 (`StockTradingDayService#changeTradingDay`, 거래일 번호는 league가 넘긴다)
+- 결정: 09:00 이후 전환 처리 전에 들어온 주문은 거절하지 않는다. 주문 요청이 밀린 전환을 먼저 끝내고 새 거래일의 주문으로 처리한다 (trade `TradeService`). 전환 자체가 실패했을 때만 `213`을 응답한다
 
-### MKT-07 리그가 종료되면 종목별 종료 평가 가격이 VWAP로 산정된다
+### MKT-07 리그가 종료되면 종료 시점의 현재가가 종료 평가 가격이 된다
 - Jira: ND-115, ND-138
 - 정책: [league.md#리그-결과](../../policies/v1/domain/league.md#리그-결과)
-- 선행: MKT-05
+- 선행: MKT-13
 - 완료 조건
-  - [x] 마지막 거래일 VWAP = Σ(체결가 × 수량) / Σ수량
-  - [x] 마지막 거래일 체결량 500주 미만이면 종료 시각에 가까운 과거 체결부터 500주까지 확대
-  - [x] 마지막으로 추가하는 체결 건은 500주를 채우는 데 필요한 수량만 반영
-  - [x] 리그 전체 500주 미만이면 전체 체결, 체결 없으면 시초가
-  - [ ] 사용자와 유동성 봇 사이의 체결을 VWAP와 최소 평가 거래량 500주 산정에 포함
-- 결정: VWAP 결과는 원 미만 절사한다. 평가 전용 가격이라 100원 호가 단위로 맞추지 않는다
+  - [x] 종료 평가 가격 = 종료 시점의 현재가
+  - [x] VWAP와 최소 평가 거래량 500주 계산을 제거한다
+- 결정: 종료 상태인 리그의 저장된 `stock.current_price`를 읽는다 (`FinalEvaluationPriceService`). 종료 상태로 전환된 뒤에는 뉴스를 발행하지 않으므로 집계가 늦어지거나 재시도돼도 값이 같다
+- 비고: order의 `TradeQueryService#getDailyTotal`·`findRecent`는 더 이상 쓰는 곳이 없다. order 쪽 정리 때 함께 지운다
 
 ### MKT-08 참여자는 리그 내 종목의 현재가, 등락률, 거래량 등 시세를 조회할 수 있다
 - Jira: ND-105
 - 정책: [market.md#시장](../../policies/v1/domain/market.md#시장)
 - 선행: MKT-04
 - 완료 조건
-  - [x] 리그 내 종목 목록과 종목 상세: 이름, 소개, 현재가, 기준가, 상·하한가, 등락액, 등락률, 거래량
+  - [x] 리그 내 종목 목록과 종목 상세: 이름, 소개, 현재가, 기준가, 등락액, 등락률, 거래량 (상·하한가 제거)
   - [x] 등락률 = (현재가 - 기준가) / 기준가 × 100, 소수점 둘째 자리에서 반올림하여 첫째 자리까지 표시 (정수여도 `0.0` 형태)
 
 ### MKT-09 상장자가 탈퇴해도 종목은 유지되고 계속 거래할 수 있다
@@ -143,3 +142,22 @@
 - 메모: `color` 컬럼은 nullable(`Integer`)이다. 색 배정 전 기존 종목은 `stockColor: null`로 응답하며 프론트가 기본색으로 처리한다. 새 상장의 색 배정은 NULL을 사용 중인 색으로 보지 않는다.
   - 운영(production, `ddl-auto` 기본값 none)은 스키마가 자동으로 바뀌지 않으므로 **배포 전에** 컬럼과 제약을 직접 추가한다 (컬럼 없이 배포하면 종목 조회 쿼리가 모두 실패): `ALTER TABLE stock ADD COLUMN color INTEGER;` / `ALTER TABLE stock ADD CONSTRAINT uk_stock_league_color UNIQUE (league_id, color);`. 제약 이름은 엔티티(`@UniqueConstraint(name = "uk_stock_league_color")`)와 같아 `ddl-auto: update`인 개발 서버에서도 중복 생성되지 않는다
   - 기존 종목 색 백필은 이번 배포에 포함하지 않고, PR 머지·배포 후 별도로 진행한다 (`color IS NULL`인 종목에만, 리그에서 쓰지 않은 색 중 랜덤 배정. SQL은 PR 본문 참고). 백필 전까지 기존 종목은 `stockColor: null`. NOT NULL은 백필 후 검토
+
+### MKT-13 뉴스가 발행되면 호재·악재 강도에 따라 종목의 주가가 변동된다
+- Jira:
+- 정책: [market.md#주가-변동](../../policies/v1/domain/market.md#주가-변동)
+- 선행: MKT-04, CNT-05, CNT-12
+- 내용: 뉴스 발행 트랜잭션에서 contents가 market을 직접 호출해 `stock.current_price`를 바꾸고 `stock_price_change`에 변경 전후 가격을 기록한다. 현재가가 바뀌면 `CurrentPricesChanged`로 실시간 반영한다
+- 완료 조건
+  - [x] 강도 1~33은 3%, 34~66은 7%, 67~99는 12%를 호재면 올리고 악재면 내린다 (경계값 테스트)
+  - [x] 변동 금액 = 반영 직전 현재가 × 변동률의 100원 미만 절사, 100원 미만이면 100원 적용
+  - [x] 최저 주가 100원, 현재가가 100원이면 악재가 발행돼도 100원 유지
+  - [x] 공시 기반 AI 뉴스와 제보 기반 AI 뉴스에 같은 기준을 적용하고, 하루 변동폭 제한이 없다
+  - [x] 뉴스 발행과 주가 반영은 함께 성공하거나 함께 실패하고, 뉴스 1건은 한 번만 반영된다
+  - [x] 같은 종목에 여러 뉴스가 발행되면 발행이 확정된 순서대로 1건씩 반영한다 (동시성 테스트)
+  - [x] 매매·공시 반응·댓글은 주가를 바꾸지 않는다
+  - [x] 공시나 뉴스를 삭제해도 이미 반영된 주가를 유지한다
+  - [x] 상장자가 탈퇴한 종목도 제보 기반 AI 뉴스와 재시도 중이던 공시 기반 AI 뉴스로 주가가 변동된다
+- 결정: 발행 트랜잭션이 리그 락(`LeagueTradingService#lockIfStarted`)을 먼저 잡고 뉴스 상태 변경과 주가 반영(`NewsPriceService#applyNews`)을 함께 처리한다. 체결·거래일 전환·리그 종료와 같은 락이라 발행 일시·이력 ID 순서가 반영 순서와 같다
+- 결정: `stock_price_change.news_id` 유니크 제약으로 뉴스 1건은 한 번만 반영한다. 최저 주가라 가격이 그대로여도 이력을 남긴다
+- 비고: 현재가 변경은 1초 주기 캐시 갱신이 감지해 `CurrentPricesChanged`로 알린다. 차트도 현재가 변동 이력을 기준으로 그린다 (WS-05, WS-06)

@@ -18,7 +18,8 @@
 
 ---
 
-### INT-02 시장가 매수 체결·취소 후 남은 예약금을 asset 해제 API로 푼다
+### INT-02 ~~시장가 매수 체결·취소 후 남은 예약금을 asset 해제 API로 푼다~~
+- 상태: **폐기** (정책 변경, 2026-12-27). 예약 자산이 없어졌다. 기존 구현 제거 완료
 - Jira: ND-38
 - 목적: AST-05(ND-32)의 미체크 조건 "시장가 매수: 체결 또는 취소 처리 후 예약금 중 실제 총체결 금액을 제외한 나머지 전액 해제"를 시장가 주문 흐름에 연결한다 (asset ↔ order 연동)
 - 배경: asset은 준비돼 있다. 체결분은 `AssetSettlementService`가 `보호최고가 × 체결 수량`을 풀고 `체결가 × 체결 수량`만 차감하며, 잔량은 `releaseCashForBuy(보호최고가, 잔량)`로 푼다 (`AccountTest#releaseRemainingAfterMarketBuyFill`)
@@ -32,7 +33,8 @@
   - [x] AST-05 시장가 체크박스를 `[x]`로 바꾼다 — `scripts/find-story.sh ND-32`
 - 비고 (2026-11-28): 시장가 매수 예약이 정책서 5.3 계산식(상대 호가 합산 + 부족분 보호최고가)의 금액 단위 예약으로 바뀌었다 (ORD-05 결정). 잔량 해제는 `releaseCashAmountForBuy(예약금 - 총체결 금액)`로 한다. 위 조건은 그대로 성립한다
 
-### INT-03 미체결 만료·리그 종료 취소 시 예약 자산을 asset 해제 API로 푼다
+### INT-03 ~~미체결 만료·리그 종료 취소 시 예약 자산을 asset 해제 API로 푼다~~
+- 상태: **폐기** (정책 변경, 2026-12-27). 미체결 주문과 예약 자산이 없어졌다
 - Jira:
 - 목적: AST-06(ND-33)의 "취소·만료 시 미체결 잔량 해제"를 만료(ORD-09)와 리그 종료 일괄 취소(ORD-10) 흐름에 연결한다 (asset ↔ order 연동). 사용자 취소(ORD-07)는 `feature/ND-39,ND-40,ND-72`에서 이미 연결 중이라 제외한다
 - 내용: `Order.expire()` / `Order.cancel()`로 상태를 바꾼 직후 미체결 잔량을 `releaseCashForBuy(예약 기준 가격, 잔량)` / `releaseStockForSell(잔량)`로 해제한다. 상태 전환이 거절된 주문(이미 체결 완료·취소·만료)은 해제하지 않아 이중 해제가 없다
@@ -47,7 +49,8 @@
   - [ ] order에서 만료·종료 흐름이 해제 API를 호출한다 — `grep -rn "releaseCashForBuy\|releaseStockForSell" src/main/java/kr/ject/naspi/order` 결과에 만료·종료 서비스가 포함됨
   - [ ] asset 해제 테스트가 통과한다 — `./gradlew test --tests "kr.ject.naspi.asset.domain.AccountTest" --tests "kr.ject.naspi.asset.domain.HoldingTest"`
 
-### INT-04 order가 market의 domain을 직접 참조하지 않는다
+### INT-04 ~~order가 market의 domain을 직접 참조하지 않는다~~
+- 상태: **폐기** (정책 변경, 2026-12-27). 상·하한가 판정이 없어져 대상 코드(`PriceLimit` 참조)를 제거했다
 - Jira:
 - 목적: "다른 모듈의 domain/infra를 직접 참조하지 않고 application을 통해 접근한다" 경계 규칙 위반을 정리한다
 - 배경: `LimitOrderService`가 `kr.ject.naspi.market.domain.PriceLimit`을 import해 상·하한가를 판정한다 (#35)

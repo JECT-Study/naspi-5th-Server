@@ -67,13 +67,25 @@ Jira 등록 전 epic·story·task 초안. 등록 후에는 각 스토리의 `Jir
 | [기반] 공통·인프라 (Jira 유형: Task) | [v1/global.md](v1/global.md) | 10 |
 | [회원] | [v1/member.md](v1/member.md) | 7 |
 | [리그] | [v1/league.md](v1/league.md) | 19 |
-| [시장] | [v1/market.md](v1/market.md) | 9 |
-| [자산] | [v1/asset.md](v1/asset.md) | 8 |
-| [주문] | [v1/order.md](v1/order.md) | 12 |
-| [콘텐츠] | [v1/contents.md](v1/contents.md) | 10 |
+| [시장] | [v1/market.md](v1/market.md) | 13 |
+| [자산] | [v1/asset.md](v1/asset.md) | 9 |
+| [주문] | [v1/order.md](v1/order.md) | 13 |
+| [콘텐츠] | [v1/contents.md](v1/contents.md) | 15 |
 | [연동] 모듈 간 연동 (Jira 유형: Task) | [v1/integration.md](v1/integration.md) | 7 |
 
 ## 권장 구현 순서
+
+아래 순서는 최초 구현 기준이다. `상태: 폐기`인 스토리는 구현하지 않는다. 뉴스 기반 주가 개편은 다음 순서로 진행한다.
+
+```
+1. 시작 자산   MKT-04, AST-01, LEA-09
+2. 주가 변동   CNT-05, CNT-12, MKT-13
+3. 매매        ORD-01, AST-03 ~ AST-05, ORD-02, ORD-03, MKT-05, ORD-06
+4. 거래일·종료 MKT-06, LEA-11, MKT-07, LEA-12
+5. 조회·실시간 MKT-08, CNT-08, ORD-08, ORD-13, WS-01, WS-03 ~ WS-06
+6. 탈퇴        AST-07, MBR-06
+7. 제거        상태가 폐기인 스토리의 기존 구현
+```
 
 ```
 1. 기반      GLB-01 ~ GLB-04
