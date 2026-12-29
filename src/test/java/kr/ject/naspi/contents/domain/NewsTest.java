@@ -101,12 +101,12 @@ class NewsTest {
     void completeReportNewsGenerated() {
         News news = News.requestFromReport(report(), NOW, false);
 
-        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
+        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문",
                 NewsSentiment.NEGATIVE, 80), NOW.plusMinutes(1));
 
         assertThat(news.getStatus()).isEqualTo(NewsStatus.PUBLISHED);
         assertThat(news.getTitle()).isEqualTo("종목, 소식");
-        assertThat(news.getBody()).isEqualTo("본문 제보자 철수");
+        assertThat(news.getBody()).isEqualTo("본문");
         assertThat(news.getSentiment()).isEqualTo(NewsSentiment.NEGATIVE);
         assertThat(news.getSentimentPercent()).isEqualTo(80);
         assertThat(news.getPublishedAt()).isEqualTo(NOW.plusMinutes(1));
@@ -211,7 +211,7 @@ class NewsTest {
 
     private static News publishedReportNews() {
         News news = News.requestFromReport(report(), NOW, false);
-        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문 제보자 철수",
+        news.complete(new ReportNewsGenerationResult.Generated("종목, 소식", "본문",
                 NewsSentiment.NEGATIVE, 80), NOW);
         return news;
     }

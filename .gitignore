@@ -43,3 +43,6 @@ out/
 
 ### Claude Code ###
 .claude/plans/
+
+### 비공개 문서 ###
+docs/private/

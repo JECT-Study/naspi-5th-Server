@@ -128,7 +128,7 @@ class FeedControllerTest {
     private static NewsListItem news() {
         return new NewsListItem(30L, 11L, "종목A", 1, NewsType.DISCLOSURE, "뉴스 제목", "뉴스 본문",
                 NewsSentiment.POSITIVE, 80, 2,
-                CREATED_AT, CREATED_AT.plusMinutes(1), null, false, List.of(), comments());
+                CREATED_AT, CREATED_AT.plusMinutes(1), null, null, false, List.of(), comments());
     }
 
     private static DisclosureListItem disclosure() {

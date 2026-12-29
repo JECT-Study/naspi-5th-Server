@@ -3,6 +3,7 @@ package kr.ject.naspi.contents.application;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.ject.naspi.contents.domain.DisclosureRepository;
@@ -51,7 +52,7 @@ public class NewsQueryService {
      *
      * @param newsRepository 뉴스 저장소
      * @param commentService 댓글 미리보기 조회
-     * @param leagueQueryService 플레이어 조회
+     * @param leagueQueryService 플레이어·제보자 이름 조회
      * @param disclosureRepository 공시 저장소
      * @param stockQueryService 종목 이름 조회
      * @param reportRepository 제보 뉴스의 제보자 조회
@@ -114,6 +115,8 @@ public class NewsQueryService {
         Map<Long, LeagueStock> stocks = stockQueryService.findAllByLeagueId(leagueId).stream()
                 .collect(Collectors.toMap(LeagueStock::stockId, Function.identity()));
         Map<Long, Long> reporters = reporterPlayerIds(news);
+        Map<Long, String> reporterNames = reporters.isEmpty() ? Map.of()
+                : leagueQueryService.getPlayerNames(leagueId, Set.copyOf(reporters.values()));
         // 이미지도 뉴스마다 따로 조회하지 않고 페이지의 제보 단위로 한 번에 읽는다
         Map<Long, List<ImageUrl>> images = imageService.issueReportUrls(
                 news.stream().map(News::getReportId).filter(Objects::nonNull).toList());
@@ -128,6 +131,8 @@ public class NewsQueryService {
                             n.getBody(), n.getSentiment(), n.getSentimentPercent(),
                             n.getTradingDay(), n.getCreatedAt(),
                             n.getPublishedAt(), reporterPlayerId,
+                            reporterPlayerId == null ? null
+                                    : reporterNames.get(reporterPlayerId),
                             isMine(reporterPlayerId, playerId),
                             n.getReportId() == null ? List.of()
                                     : images.getOrDefault(n.getReportId(), List.of()),
@@ -181,10 +186,14 @@ public class NewsQueryService {
                 .orElse(null);
         Long reporterPlayerId = n.getReportId() == null ? null
                 : reportRepository.findById(n.getReportId()).orElseThrow().getReporterPlayerId();
+        String reporterName = reporterPlayerId == null ? null
+                : leagueQueryService.getPlayerNames(leagueId, List.of(reporterPlayerId))
+                        .get(reporterPlayerId);
         return new NewsDetail(n.getId(), n.getStockId(), stockName, n.getType(), n.getTitle(),
                 n.getBody(), n.getSentiment(), n.getSentimentPercent(),
                 n.getTradingDay(), n.getCreatedAt(),
-                n.getPublishedAt(), reporterPlayerId, isMine(reporterPlayerId, playerId),
+                n.getPublishedAt(), reporterPlayerId, reporterName,
+                isMine(reporterPlayerId, playerId),
                 n.getReportId() == null ? List.of()
                         : imageService.issueReportUrls(n.getReportId()),
                 commentService.findAll(leagueId, n.getId(), playerId),

@@ -116,9 +116,9 @@ figcaption { color: var(--muted); font-size: 14px; max-width: 80ch; }
         <tbody>
           <tr><th>작성자</th><td>상장자가 자기 종목에</td><td>참여자가 <strong>다른</strong> 참여자의 종목에 (자기 종목이면 <code>620</code>). 상장자가 탈퇴한 종목도 가능</td></tr>
           <tr><th>원문</th><td>제목 1~30자 + 본문 1~300자 + 이미지 최대 4개</td><td>본문 1~300자 + 이미지 최대 4개. 제목 없음</td></tr>
-          <tr><th>AI 입력</th><td>공시 제목·본문·이미지 + 같은 종목의 과거 공시 요약</td><td>종목 이름·제보자 이름·제보 본문·이미지. 과거 요약 없음</td></tr>
+          <tr><th>AI 입력</th><td>공시 제목·본문·이미지 + 같은 종목의 과거 공시 요약</td><td>종목 이름·제보 본문·이미지. 과거 요약 없음</td></tr>
           <tr><th>AI 출력</th><td>제목·본문·호재/악재·공시 요약</td><td>제목·본문·호재/악재. 요약 없음</td></tr>
-          <tr><th>형식 검증</th><td>글자 수만</td><td>글자 수 + 제목 <code>{종목 이름}, </code> 시작 + 본문 <code>제보자 {이름}</code> 끝</td></tr>
+          <tr><th>형식 검증</th><td>글자 수만</td><td>글자 수 + 제목 <code>{종목 이름}, </code> 시작</td></tr>
           <tr><th>미생성</th><td>AI가 쓴 사유를 <code>disclosure.ai_skip_reason</code>에 저장</td><td>사유는 항상 <code>제보 내용 부족</code>. 저장하지 않음</td></tr>
           <tr><th>실패 추가 조건</th><td>이미지 URL 발급 실패</td><td>이미지 URL 발급 실패, 생성 전 제보자 탈퇴</td></tr>
           <tr><th>수동 재생성</th><td>공시 작성자가 요청 (CNT-07)</td><td>이번 범위 밖</td></tr>
@@ -203,7 +203,7 @@ figcaption { color: var(--muted); font-size: 14px; max-width: 80ch; }
     <h2 id="f2">2. AI 뉴스 생성</h2>
     <figure>
       <div class="diagram">
-        <svg viewBox="0 0 960 700" role="img" aria-label="AI 뉴스 생성 흐름: 트랜잭션 1에서 PENDING 뉴스와 제보를 조회한다. 트랜잭션 밖에서 제보자 탈퇴 여부를 확인하고, 종목 이름과 제보자 이름, 이미지 서명 URL을 준비한 뒤 OpenRouter를 호출한다. 실패와 출력 검증 실패만 최대 2회 재시도한다. 트랜잭션 2에서 뉴스 상태와 내용을 반영한다.">
+        <svg viewBox="0 0 960 700" role="img" aria-label="AI 뉴스 생성 흐름: 트랜잭션 1에서 PENDING 뉴스와 제보를 조회한다. 트랜잭션 밖에서 제보자 탈퇴 여부를 확인하고, 종목 이름과 이미지 서명 URL을 준비한 뒤 OpenRouter를 호출한다. 실패와 출력 검증 실패만 최대 2회 재시도한다. 트랜잭션 2에서 뉴스 상태와 내용을 반영한다.">
           <defs>
             <marker id="f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-fg" d="M0,0 L10,5 L0,10 z"/></marker>
             <marker id="f2b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-fail" d="M0,0 L10,5 L0,10 z"/></marker>
@@ -241,7 +241,7 @@ figcaption { color: var(--muted); font-size: 14px; max-width: 80ch; }
           <line class="bad" x1="570" y1="328" x2="240" y2="328" marker-end="url(#f2b)"/>
           <text class="lbl bad-t" x="405" y="321" text-anchor="middle">탈퇴했으면 AI 호출 없이 FAILED</text>
           <line class="msg" x1="240" y1="370" x2="570" y2="370" marker-end="url(#f2a)"/>
-          <text class="lbl" x="405" y="363" text-anchor="middle">종목 이름 · 제보자 이름 조회</text>
+          <text class="lbl" x="405" y="363" text-anchor="middle">종목 이름 조회</text>
           <line class="msg" x1="240" y1="410" x2="720" y2="410" marker-end="url(#f2a)"/>
           <text class="lbl" x="480" y="403" text-anchor="middle">이미지 서명 URL 발급 (트랜잭션 밖)</text>
           <line class="bad" x1="720" y1="442" x2="240" y2="442" marker-end="url(#f2b)"/>
@@ -251,7 +251,7 @@ figcaption { color: var(--muted); font-size: 14px; max-width: 80ch; }
           <rect class="rtbox" x="165" y="466" width="785" height="120" rx="6"/>
           <text class="rtlbl" x="175" y="484">최초 포함 최대 3회 · 호출 오류·응답 처리 오류·출력 검증 실패만 재시도 · 미생성은 재시도하지 않음</text>
           <line class="msg" x1="240" y1="522" x2="870" y2="522" marker-end="url(#f2a)"/>
-          <text class="lbl" x="555" y="515" text-anchor="middle">종목 이름 · 제보자 이름 · 제보 본문 · 이미지 URL (few-shot 예시 3개 앞에 붙임)</text>
+          <text class="lbl" x="555" y="515" text-anchor="middle">종목 이름 · 제보 본문 · 이미지 URL (few-shot 예시 3개 앞에 붙임)</text>
           <line class="ret" x1="870" y1="566" x2="240" y2="566" marker-end="url(#f2a)"/>
           <text class="lbl" x="555" y="559" text-anchor="middle">발행(제목·본문·호재/악재) / 미생성(제보 내용 부족) / 3회 실패</text>
 
@@ -269,22 +269,22 @@ figcaption { color: var(--muted); font-size: 14px; max-width: 80ch; }
 
   <section aria-labelledby="f3">
     <h2 id="f3">3. 출력 검증</h2>
-    <p>AI 응답이 아래 규칙을 하나라도 어기면 출력 검증 실패로 보고 다시 호출합니다. 예시는 종목 <code>박민수</code>, 제보자 <code>최지우</code> 기준입니다.</p>
+    <p>AI 응답이 아래 규칙을 하나라도 어기면 출력 검증 실패로 보고 다시 호출합니다. 예시는 종목 <code>박민수</code> 기준입니다.</p>
     <div class="compare-wrap">
       <table>
         <thead><tr><th>항목</th><th>규칙</th><th>통과</th><th>재시도</th></tr></thead>
         <tbody>
           <tr><th>제목</th><td>최대 30자, <code>{종목 이름}, </code>(쉼표 뒤 공백 한 칸)로 시작하고 뒤에 내용이 있음</td><td class="pass">박민수, 약속 30분 지연</td><td class="reject">박민수,약속 30분 지연</td></tr>
-          <tr><th>본문</th><td>최대 100자, <code>제보자 {제보자 이름}</code>으로 끝남</td><td class="pass">…이목이 집중된다. 제보자 최지우</td><td class="reject">…제보자 최지우.</td></tr>
+          <tr><th>본문</th><td>1~100자</td><td class="pass">…이목이 집중된다.</td><td class="reject">101자 이상 또는 빈 본문</td></tr>
           <tr><th>필수 항목</th><td><code>publishable</code>, 제목, 본문, 호재/악재(<code>POSITIVE</code>·<code>NEGATIVE</code>)</td><td class="pass">sentiment: NEGATIVE</td><td class="reject">sentiment: NEUTRAL</td></tr>
-          <tr><th>입력</th><td>종목 이름·제보자 이름·본문은 비어 있으면 안 되고 이미지는 최대 4개</td><td class="pass">이미지 0~4개</td><td class="reject">입력 단계에서 거절 (AI 호출 안 함)</td></tr>
+          <tr><th>입력</th><td>종목 이름·본문은 비어 있으면 안 되고 이미지는 최대 4개</td><td class="pass">이미지 0~4개</td><td class="reject">입력 단계에서 거절 (AI 호출 안 함)</td></tr>
         </tbody>
       </table>
     </div>
     <div class="sample" aria-label="작성 예시">
       <div class="k">작성 예시 · 제보 "민수 오늘 약속 시간에 30분 늦게 나옴. 버스 놓쳤다고 함" · 악재</div>
       <div class="headline">박민수, 약속 30분 지연…신뢰도 흔들</div>
-      <div>박민수가 버스를 놓쳐 약속 시간에 30분 늦게 도착했다. 일정 관리 역량에 대한 우려가 커지며 향후 신뢰 회복 여부에 이목이 집중된다. <span class="src">제보자 최지우</span></div>
+      <div>박민수가 버스를 놓쳐 약속 시간에 30분 늦게 도착했다. 일정 관리 역량에 대한 우려가 커지며 향후 신뢰 회복 여부에 이목이 집중된다.</div>
     </div>
   </section>
 
