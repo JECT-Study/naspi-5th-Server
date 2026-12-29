@@ -11,7 +11,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import kr.ject.naspi.contents.domain.ImageFormat;
 import kr.ject.naspi.contents.domain.ImageStorage;
@@ -98,14 +97,12 @@ class ReportNewsGenerationServiceTest {
         given(stockQueryService.findAllByLeagueId(LEAGUE_ID)).willReturn(List.of(
                 new LeagueStock(STOCK_ID - 1, "다른 종목", "소개", 1, 69L, null),
                 new LeagueStock(STOCK_ID, "철수전자", "소개", 2, 70L, null)));
-        given(leagueQueryService.getPlayerNames(LEAGUE_ID, List.of(REPORTER_PLAYER_ID)))
-                .willReturn(Map.of(REPORTER_PLAYER_ID, "영희"));
         given(imageStorage.signedUrl(anyString(), any()))
                 .willAnswer(invocation -> "https://signed/" + invocation.getArgument(0));
     }
 
     @Test
-    @DisplayName("제보 뉴스는 대상 종목 이름·제보자 이름·제보 본문·첨부 이미지로 생성하고 과거 요약은 쓰지 않는다")
+    @DisplayName("제보 뉴스는 대상 종목 이름·제보 본문·첨부 이미지로 생성하고 제보자 이름과 과거 요약은 쓰지 않는다")
     void source() {
         Report report = report("라면 세 그릇을 먹었습니다.");
         entityManager.persist(ReportImage.attach(LEAGUE_ID, report.getId(), 1, "key-1", "b.png",
@@ -120,7 +117,7 @@ class ReportNewsGenerationServiceTest {
 
         ArgumentCaptor<ReportNewsSource> source = ArgumentCaptor.forClass(ReportNewsSource.class);
         then(reportNewsGenerator).should().generate(source.capture());
-        assertThat(source.getValue()).isEqualTo(new ReportNewsSource("철수전자", "영희",
+        assertThat(source.getValue()).isEqualTo(new ReportNewsSource("철수전자",
                 "라면 세 그릇을 먹었습니다.",
                 List.of("https://signed/key-0", "https://signed/key-1"), false));
     }
@@ -129,9 +126,9 @@ class ReportNewsGenerationServiceTest {
     @DisplayName("생성되면 제보 뉴스를 발행한다")
     void published() {
         Report report = report("본문");
-        given(reportNewsGenerator.generate(any()))
-                .willReturn(new ReportNewsGenerationResult.Generated("철수전자, 라면 소식",
-                        "라면 소비 급증 제보자 영희", NewsSentiment.POSITIVE, 80));
+        given(reportNewsGenerator.generate(any())).willReturn(
+                new ReportNewsGenerationResult.Generated("철수전자, 라면 소식",
+                        "라면 소비 급증", NewsSentiment.POSITIVE, 80));
 
         service.generate(report.getId());
 
@@ -139,7 +136,7 @@ class ReportNewsGenerationServiceTest {
         assertThat(news.getStatus()).isEqualTo(NewsStatus.PUBLISHED);
         assertThat(news.getType()).isEqualTo(NewsType.REPORT);
         assertThat(news.getTitle()).isEqualTo("철수전자, 라면 소식");
-        assertThat(news.getBody()).isEqualTo("라면 소비 급증 제보자 영희");
+        assertThat(news.getBody()).isEqualTo("라면 소비 급증");
         assertThat(news.getSentiment()).isEqualTo(NewsSentiment.POSITIVE);
         assertThat(news.getSentimentPercent()).isEqualTo(80);
         assertThat(news.getPublishedAt()).isEqualTo(PUBLISHED_AT);

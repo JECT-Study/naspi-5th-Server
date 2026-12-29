@@ -6,7 +6,7 @@
 - 상태 표시
   - **확정**: 정책이나 팀 결정으로 정해졌다
   - **제안**: 형식을 프론트와 합의해야 한다. 매수·매도와 체결 내역은 제안 형식으로 먼저 구현했고, 합의 결과에 따라 바꾼다
-- 구현 여부: 표에 "코드 반영"이 있거나 5장에 `O`로 표시한 변경은 코드, Swagger, [docs/ws](../ws)에 반영됐다. 제보자 이름(`reporterName`)과 `title`·`body`에서 제보자 이름을 빼는 것은 구현 전이다
+- 구현 여부: 표에 "코드 반영"이 있거나 5장에 `O`로 표시한 변경은 코드, Swagger, [docs/ws](../ws)에 반영됐다
 
 ## 1. 한눈에 보기
 
@@ -23,7 +23,7 @@
 | 필드 삭제 | `GET /api/leagues/{leagueId}/assets/me`, `.../players/{playerId}/assets` 토픽 | `orderableDeposit` | 확정 (코드 반영) | AST-02, WS-03 |
 | 필드 삭제 | 위와 같음 | `holdings[].orderableQuantity` | 제안 (코드 반영) | AST-02, WS-03 |
 | 필드 삭제 | `GET /api/leagues/{leagueId}/stocks`, `.../stocks/{stockId}`, `.../stocks` 토픽 | `upperLimitPrice`, `lowerLimitPrice` | 확정 (코드 반영) | MKT-08, WS-01 |
-| 필드 추가 | 뉴스 목록·상세, 통합 피드 | 제보자 이름 | 확정 (필드 이름은 제안) | CNT-08 |
+| 필드 추가 | 뉴스 목록·상세, 통합 피드 | 제보자 이름 `reporterName` | 확정 (코드 반영) | CNT-08 |
 | 값 삭제 | `.../players/{playerId}/alerts` 토픽 | `TRADE_EXECUTED`, `ORDER_EXPIRED` | 확정 (코드 반영) | WS-04 |
 
 ## 2. 주문·체결
@@ -129,8 +129,8 @@
 
 | 필드 | 변경 | 상태 |
 |---|---|---|
-| `reporterName` (String, nullable) | 추가. 제보 기반 AI 뉴스의 제보자 이름이고, 공시 기반 AI 뉴스는 `null` | 추가는 확정, 이름은 제안 |
-| `title`, `body` | 제보자 이름이 더는 들어가지 않는다. 화면에서 `reporterName`으로 따로 표시한다 | 확정 |
+| `reporterName` (String, nullable) | 추가. 제보 기반 AI 뉴스의 제보자 이름이고, 공시 기반 AI 뉴스는 `null` | 확정 (코드 반영) |
+| `title`, `body` | 제보자 이름이 더는 들어가지 않는다. 화면에서 `reporterName`으로 따로 표시한다 | 확정 (코드 반영) |
 | `sentimentPercent` | 값 범위가 0~100에서 1~99로 바뀐다. 화면에는 표시하지 않고 `sentiment`(호재·악재)만 표시한다 | 확정 |
 
 - `sentimentPercent`는 공시 상세의 `news`에도 있다. 화면에 쓰지 않으므로 응답에서 뺄지 프론트와 정한다 (제안: 삭제)
@@ -176,5 +176,5 @@
 1. 매수·매도 API의 경로와 요청·응답 형식 (2.1). `requestId`는 추가하기로 확정했고, 만드는 시점(2.1)만 맞추면 된다
 2. 체결 내역 API의 경로와 필드 이름 (2.2). 상세 API(2.3)는 지금 없으며, 필요하면 새로 만든다
 3. `holdings[].orderableQuantity` 삭제 확인 (3.1). 코드에서는 이미 뺐다
-4. `reporterName` 필드 이름, `sentimentPercent`를 응답에서 뺄지 (4.1)
+4. `sentimentPercent`를 응답에서 뺄지 (4.1)
 5. 배포 시점. 삭제되는 API가 있어 프론트와 백엔드를 함께 배포해야 한다

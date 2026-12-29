@@ -36,6 +36,7 @@ public class NewsController {
             - 일시(KST): `tradingDay`(원본 공시·제보를 작성한 거래일 1~7), `createdAt`(뉴스 생성 요청 일시), \
             `publishedAt`(발행 일시).
             - 제보자: `reporterPlayerId`(제보 뉴스의 제보자 플레이어 ID, 공시 뉴스면 `null`), \
+            `reporterName`(제보자 이름. 탈퇴한 제보자는 `"탈퇴한 사용자"`, 공시 뉴스면 `null`), \
             `mine`(내가 제보한 뉴스인지. `true`일 때만 삭제 버튼을 보여준다. 공시 뉴스면 항상 `false`).
             - 댓글: `commentCount`(삭제되지 않은 댓글 수). 목록은 `previewComment`(가장 먼저 등록된 댓글 1개, \
             없으면 `null`), 상세는 `previewComment` 대신 `comments`(댓글 전체 배열, 오래된 순, 페이징 없음)를 \

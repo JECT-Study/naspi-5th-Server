@@ -24,8 +24,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * 제보 기반 AI 뉴스 생성. 생성 중(PENDING) 뉴스를 AI 결과로 채워 발행·미생성·실패 중 하나로 만든다.
  *
- * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 제보 기반 AI 뉴스"): 대상 종목 이름·제보자 이름·제보
- * 본문·첨부 이미지로 기사를 쓰고, 최초 요청을 포함해 최대 3회 시도하며({@link ReportNewsGenerator}), 미생성
+ * <p>정책 (docs/policies/v1/domain/contents.md "뉴스 - 제보 기반 AI 뉴스"): 대상 종목 이름·제보 본문·첨부
+ * 이미지로 기사를 쓰고, 최초 요청을 포함해 최대 3회 시도하며({@link ReportNewsGenerator}), 미생성
  * (제보 내용 부족)은 재시도하지 않는다. 뉴스 생성 전에 제보자가 탈퇴했으면 생성기를 호출하지 않고 실패로
  * 처리한다. 생성 결과와 관계없이 제보 원문은 유지된다.
  *
@@ -55,7 +55,7 @@ public class ReportNewsGenerationService {
      * @param reportRepository 제보 저장소
      * @param imageService 제보 이미지 URL 발급
      * @param reportNewsGenerator 제보 뉴스 생성기
-     * @param leagueQueryService 제보자 이름·탈퇴 여부 조회
+     * @param leagueQueryService 제보자 탈퇴 여부 조회
      * @param stockQueryService 종목 이름 조회
      * @param newsPublisher 발행 확정과 주가 반영
      * @param transactionManager 뉴스 저장 트랜잭션
@@ -144,15 +144,11 @@ public class ReportNewsGenerationService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
                         "제보 대상 종목을 찾을 수 없음: stockId=" + report.getStockId()));
-        String reporterName = leagueQueryService.getPlayerNames(report.getLeagueId(),
-                        List.of(report.getReporterPlayerId()))
-                .get(report.getReporterPlayerId());
         // AI 제공자가 이미지를 직접 내려받는 주소
         List<String> imageUrls = imageService.issueReportUrls(report.getId()).stream()
                 .map(ImageUrl::signedUrl)
                 .toList();
-        return new ReportNewsSource(stockName, reporterName, report.getBody().getValue(),
-                imageUrls, forced);
+        return new ReportNewsSource(stockName, report.getBody().getValue(), imageUrls, forced);
     }
 
     /**

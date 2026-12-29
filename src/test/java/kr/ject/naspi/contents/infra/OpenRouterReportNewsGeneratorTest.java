@@ -34,9 +34,9 @@ class OpenRouterReportNewsGeneratorTest {
 
     private static final String URL = "https://openrouter.test/chat/completions";
     private static final String TITLE = "박민수, 신규 계약 체결";
-    private static final String BODY = "신규 계약을 체결했다. 제보자 최지우";
+    private static final String BODY = "신규 계약을 체결했다.";
     private static final ReportNewsSource SOURCE = new ReportNewsSource(
-            "박민수", "최지우", "민수가 오늘 계약함",
+            "박민수", "민수가 오늘 계약함",
             List.of("https://img.test/1.png", "https://img.test/2.png"), false);
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
@@ -55,7 +55,7 @@ class OpenRouterReportNewsGeneratorTest {
     }
 
     @Test
-    @DisplayName("종목 이름·제보자 이름·제보 본문과 이미지를 보내고, 과거 공시 요약은 보내지 않는다")
+    @DisplayName("종목 이름·제보 본문과 이미지를 보내고, 제보자 이름과 과거 공시 요약은 보내지 않는다")
     void requestFormat() {
         server.expect(once(), requestTo(URL))
                 .andExpect(method(HttpMethod.POST))
@@ -69,7 +69,7 @@ class OpenRouterReportNewsGeneratorTest {
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
                         .value(containsString("<stock_name>박민수</stock_name>")))
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
-                        .value(containsString("<reporter_name>최지우</reporter_name>")))
+                        .value(not(containsString("reporter_name"))))
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
                         .value(containsString("민수가 오늘 계약함")))
                 .andExpect(jsonPath("$.messages[-1].content[0].text")
@@ -136,18 +136,6 @@ class OpenRouterReportNewsGeneratorTest {
         server.expect(once(), requestTo(URL)).andRespond(ok(output("신규 계약 체결", BODY)));
         server.expect(once(), requestTo(URL))
                 .andRespond(ok(output("박민수,신규 계약 체결", BODY)));
-        server.expect(once(), requestTo(URL)).andRespond(ok(output(TITLE, BODY)));
-
-        assertThat(generator.generate(SOURCE))
-                .isInstanceOf(ReportNewsGenerationResult.Generated.class);
-        server.verify();
-    }
-
-    @Test
-    @DisplayName("본문이 `제보자 {제보자 이름}`으로 끝나지 않으면 재시도한다")
-    void reporterMissingIsRetried() {
-        server.expect(once(), requestTo(URL))
-                .andRespond(ok(output(TITLE, "제보자 최지우가 알린 신규 계약을 체결했다")));
         server.expect(once(), requestTo(URL)).andRespond(ok(output(TITLE, BODY)));
 
         assertThat(generator.generate(SOURCE))
@@ -233,7 +221,7 @@ class OpenRouterReportNewsGeneratorTest {
                 .andRespond(ok(skipped));
         server.expect(once(), requestTo(URL)).andRespond(ok(output(TITLE, BODY)));
         ReportNewsSource forced = new ReportNewsSource(
-                "박민수", "최지우", "ㅁㄴㅇㄹ", List.of(), true);
+                "박민수", "ㅁㄴㅇㄹ", List.of(), true);
 
         assertThat(generator.generate(forced))
                 .isInstanceOf(ReportNewsGenerationResult.Generated.class);

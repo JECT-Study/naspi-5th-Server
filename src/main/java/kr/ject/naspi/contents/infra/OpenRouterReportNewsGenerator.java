@@ -103,11 +103,10 @@ class OpenRouterReportNewsGenerator implements ReportNewsGenerator {
         parts.add(OpenRouterRequest.ContentPart.text("""
                 <report>
                 <stock_name>%s</stock_name>
-                <reporter_name>%s</reporter_name>
                 <body>%s</body>
                 <image_count>%d</image_count>
-                </report>""".formatted(source.stockName(), source.reporterName(),
-                source.body(), source.imageUrls().size())));
+                </report>""".formatted(source.stockName(), source.body(),
+                source.imageUrls().size())));
         source.imageUrls().forEach(url -> parts.add(OpenRouterRequest.ContentPart.image(url)));
         return parts;
     }

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/layout :: layout('리그 생성', 'leagues', ~{::main})}">
+<body>
+<main>
+<p class="subtitle is-6 has-text-grey">
+    선택한 회원을 모두 입장·상장시킨 리그를 만듭니다. 한 명이라도 실패하면 리그를 만들지 않습니다.
+</p>
+
+<div th:if="${error != null}" class="notification is-warning" th:text="${error}"></div>
+
+<!--/* 요청 로그 필터가 본문을 미리 읽어 일반 폼은 파라미터가 비므로 multipart 로 보낸다 (WebLoggingFilter) */-->
+<form id="league-form" method="post" enctype="multipart/form-data" th:action="@{/admin/leagues/new}"
+      th:data-max="${maxPlayers}" th:data-min="${minPlayers}">
+    <div class="box">
+        <div class="columns">
+            <div class="column is-4 field">
+                <label class="label is-small" for="league-name">리그 이름 (1~12자)</label>
+                <input class="input is-small" type="text" id="league-name" name="leagueName"
+                       th:value="${form.leagueName}" required>
+            </div>
+            <div class="column is-4 field">
+                <label class="label is-small" for="member-filter">회원 이름·ID 검색</label>
+                <input class="input is-small" type="search" id="member-filter">
+            </div>
+        </div>
+        <label class="checkbox">
+            <input type="checkbox" id="start" name="start" value="true" th:checked="${form.start}">
+            만들고 바로 시작 <span class="has-text-grey" th:text="|(${minPlayers}명 이상)|"></span>
+        </label>
+        <div class="mt-3">
+            <button class="button is-small is-link" type="submit" id="submit">리그 생성</button>
+            <span class="ml-2 is-size-7">선택 <b id="count">0</b> / <span th:text="${maxPlayers}"></span>명</span>
+        </div>
+    </div>
+
+    <div class="table-container box p-0">
+        <table class="table is-narrow is-hoverable is-fullwidth">
+            <thead class="nowrap">
+            <tr>
+                <th>선택</th><th>방장</th><th>ID</th><th>이름</th><th>참여 중 리그</th>
+                <th>종목 이름 (1~12자)</th><th>종목 소개 (1~50자)</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!--/* 선택하지 않은 회원의 입력은 disabled 라 전송되지 않는다 (multipart 파트 수 제한) */-->
+            <tr th:each="m : ${members}" class="member" th:with="on=${form.selected(m.id)}"
+                th:data-search="|${m.name} ${m.id}|">
+                <td><input type="checkbox" class="pick" name="memberIds" th:value="${m.id}"
+                           th:checked="${on}" aria-label="선택"></td>
+                <td><input type="radio" class="host" name="hostId" th:value="${m.id}"
+                           th:checked="${m.id == form.hostId}" th:disabled="${!on}" aria-label="방장"></td>
+                <td th:text="${m.id}"></td>
+                <td class="nowrap" th:text="${m.name}"></td>
+                <td th:text="${m.ongoingLeagueCount}"></td>
+                <td><input class="input is-small stock-name" type="text" required aria-label="종목 이름"
+                           th:name="|stockName_${m.id}|" th:value="${form.stockName(m)}"
+                           th:disabled="${!on}"></td>
+                <td><input class="input is-small stock-description" type="text" required aria-label="종목 소개"
+                           th:name="|stockDescription_${m.id}|" th:value="${form.stockDescription(m)}"
+                           th:disabled="${!on}"></td>
+            </tr>
+            <tr th:if="${members.isEmpty()}">
+                <td colspan="7" class="has-text-centered has-text-grey">회원이 없습니다</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</form>
+
+<script>
+    (() => {
+        const form = document.getElementById('league-form');
+        const max = Number(form.dataset.max);
+        const min = Number(form.dataset.min);
+        const rows = [...form.querySelectorAll('tr.member')];
+        const start = document.getElementById('start');
+        const picked = () => rows.filter(row => row.querySelector('.pick').checked);
+
+        // 동명이인을 함께 고르면 종목 이름이 겹치지 않게 번호를 붙인다
+        const uniqueStockName = row => {
+            const input = row.querySelector('.stock-name');
+            const used = picked().filter(other => other !== row)
+                .map(other => other.querySelector('.stock-name').value.trim());
+            const base = input.value.trim();
+            let name = base;
+            for (let n = 2; used.includes(name); n++) {
+                name = base + n;
+            }
+            input.value = name;
+        };
+
+        const refresh = () => {
+            const selected = picked();
+            rows.forEach(row => {
+                const on = selected.includes(row);
+                row.classList.toggle('is-selected', on);
+                row.querySelector('.pick').disabled = !on && selected.length >= max;
+                row.querySelectorAll('.host, .stock-name, .stock-description')
+                    .forEach(input => { input.disabled = !on; });
+                if (!on) {
+                    row.querySelector('.host').checked = false;
+                }
+            });
+            if (selected.length > 0 && !selected.some(row => row.querySelector('.host').checked)) {
+                selected[0].querySelector('.host').checked = true;
+            }
+            document.getElementById('count').textContent = selected.length;
+            document.getElementById('submit').disabled =
+                selected.length < (start.checked ? min : 1);
+        };
+
+        rows.forEach(row => row.querySelector('.pick').addEventListener('change', event => {
+            if (event.target.checked) {
+                uniqueStockName(row);
+            }
+            refresh();
+        }));
+        start.addEventListener('change', refresh);
+
+        // 검색해도 선택한 회원은 계속 보여준다
+        const filter = document.getElementById('member-filter');
+        filter.addEventListener('input', () => {
+            const word = filter.value.trim();
+            rows.forEach(row => {
+                row.hidden = !row.dataset.search.includes(word)
+                    && !row.querySelector('.pick').checked;
+            });
+        });
+        filter.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+            }
+        });
+        // 중복 클릭으로 두 번 만들지 않는다
+        form.addEventListener('submit', () => {
+            document.getElementById('submit').disabled = true;
+        });
+        window.addEventListener('pageshow', refresh);
+        refresh();
+    })();
+</script>
+</main>
+</body>
+</html>

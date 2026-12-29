@@ -44,8 +44,7 @@ public sealed interface ReportNewsGenerationResult {
         /**
          * 제보 기준으로 형식까지 검증해 생성 결과를 만든다.
          *
-         * <p>제목은 {@code "{종목 이름}, "} 로 시작하고 그 뒤에 내용이 있어야 하며,
-         * 본문은 {@code "제보자 {제보자 이름}"} 으로 끝나야 한다.
+         * <p>제목은 {@code "{종목 이름}, "} 로 시작하고 그 뒤에 내용이 있어야 한다.
          *
          * @throws IllegalArgumentException 검증 규칙을 어긴 경우
          */
@@ -57,11 +56,6 @@ public sealed interface ReportNewsGenerationResult {
                     || title.substring(titlePrefix.length()).isBlank()) {
                 throw new IllegalArgumentException(
                         "제목은 '%s'로 시작하고 내용이 있어야 합니다: %s".formatted(titlePrefix, title));
-            }
-            String citation = "제보자 " + source.reporterName();
-            if (!body.endsWith(citation)) {
-                throw new IllegalArgumentException(
-                        "본문은 '%s'으로 끝나야 합니다: %s".formatted(citation, body));
             }
             return generated;
         }

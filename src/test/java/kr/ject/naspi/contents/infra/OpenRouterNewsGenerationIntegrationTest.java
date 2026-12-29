@@ -43,7 +43,6 @@ class OpenRouterNewsGenerationIntegrationTest {
 
     // ===== 제보 뉴스 입력 =====
     private static final String REPORT_STOCK_NAME = "박민수";
-    private static final String REPORTER_NAME = "최지우";
     private static final String REPORT_BODY = "민수가 오늘 회사에서 큰 계약을 따냈대요";
     /** 제보 첨부 이미지 URL (최대 4개). 없으면 빈 목록. */
     private static final List<String> REPORT_IMAGE_URLS = List.of();
@@ -100,7 +99,7 @@ class OpenRouterNewsGenerationIntegrationTest {
                 new OpenRouterReportNewsGenerator(client, jsonMapper, properties);
 
         ReportNewsGenerationResult result = generator.generate(new ReportNewsSource(
-                REPORT_STOCK_NAME, REPORTER_NAME, REPORT_BODY, REPORT_IMAGE_URLS, false));
+                REPORT_STOCK_NAME, REPORT_BODY, REPORT_IMAGE_URLS, false));
 
         printResult("제보 뉴스", switch (result) {
             case ReportNewsGenerationResult.Generated g -> List.of(
@@ -123,7 +122,7 @@ class OpenRouterNewsGenerationIntegrationTest {
                 .append('\n').append(divider).append('\n')
                 .append(" [").append(label).append("]\n")
                 .append(divider).append('\n');
-        // 여러 줄인 값(예: 본문 끝의 제보자 줄)도 들여쓰기를 맞춘다
+        // 여러 줄인 값(예: 줄바꿈이 있는 본문)도 들여쓰기를 맞춘다
         lines.forEach(line -> out.append("  ").append(line.replace("\n", "\n      "))
                 .append('\n'));
         out.append(divider);
