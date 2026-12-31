@@ -147,7 +147,7 @@ class LeagueStockLookupServiceTest {
     }
 
     @Test
-    @DisplayName("최초 거래일의 기준가는 시초가이고 상·하한가는 기준가 ±30%다")
+    @DisplayName("최초 거래일의 기준가는 시초가다")
     void quoteOnFirstTradingDay() {
         joined();
         long id = openedStock(1L, PLAYER_ID);
@@ -160,7 +160,7 @@ class LeagueStockLookupServiceTest {
     }
 
     @Test
-    @DisplayName("현재가는 최신 체결가이고 거래량은 체결 수량의 합계다")
+    @DisplayName("현재가는 가장 최근에 반영된 가격이고 거래량은 체결 수량의 합계다")
     void quoteAfterExecution() {
         joined();
         long id = openedStock(1L, PLAYER_ID);
