@@ -36,6 +36,18 @@ public class MemberService {
     }
 
     /**
+     * 회원의 이름과 튜토리얼 완료 여부를 조회한다.
+     *
+     * @param memberId 회원 ID
+     * @return 회원 정보
+     * @throws NaspiBizException 회원이 없는 경우
+     */
+    public MemberProfile getProfile(long memberId) {
+        Member member = getMember(memberId);
+        return new MemberProfile(member.getName().getValue(), member.isTutorialCompleted());
+    }
+
+    /**
      * 여러 회원의 이름을 한 번에 조회한다.
      *
      * @param memberIds 회원 ID 목록
@@ -60,6 +72,17 @@ public class MemberService {
         Member member = getMember(memberId);
         member.changeName(name);
         return member.getName().getValue();
+    }
+
+    /**
+     * 회원의 튜토리얼을 완료 상태로 바꾼다. 이미 완료했으면 그대로 둔다.
+     *
+     * @param memberId 회원 ID
+     * @throws NaspiBizException 회원이 없는 경우
+     */
+    @Transactional
+    public void completeTutorial(long memberId) {
+        getMember(memberId).completeTutorial();
     }
 
     /**

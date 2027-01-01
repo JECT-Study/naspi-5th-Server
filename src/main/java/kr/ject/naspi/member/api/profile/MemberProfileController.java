@@ -28,22 +28,23 @@ public class MemberProfileController {
     private final MemberService memberService;
 
     /**
-     * 로그인한 회원의 이름을 조회한다.
+     * 로그인한 회원의 이름과 튜토리얼 완료 여부를 조회한다.
      *
      * @param loginMember 로그인한 회원
-     * @return 이름
+     * @return 이름과 튜토리얼 완료 여부
      * @throws NaspiBizException 회원 정보가 없는 경우
      */
     @Operation(
-            summary = "내 이름 조회",
+            summary = "내 이름·튜토리얼 완료 여부 조회",
             description = """
-                    로그인한 회원의 이름을 조회한다.
+                    로그인한 회원의 이름과 튜토리얼 완료 여부를 조회한다.
 
                     **요청**
                     - 로그인 세션 쿠키가 필요하다. \
                     `credentials: 'include'`(axios: `withCredentials: true`)로 호출한다.
 
-                    **성공 시** HTTP 200, `code` `"000"`, `data.name`에 이름.
+                    **성공 시** HTTP 200, `code` `"000"`, `data.name`에 이름, \
+                    `data.tutorialCompleted`에 튜토리얼 완료 여부(완료 `true`, 미완료 `false`).
 
                     **실패 응답** (`code`는 3자리 문자열)
 
@@ -53,10 +54,10 @@ public class MemberProfileController {
                     | 401 | `"003"` | 로그인하지 않음 (세션 만료) | 카카오 로그인부터 다시 |
                     """)
     @GetMapping("/name")
-    public Result<MemberNameResponse> getName(
+    public Result<MemberProfileResponse> getProfile(
             @Parameter(hidden = true) @AuthenticationPrincipal LoginMember loginMember) {
-        String name = memberService.getName(loginMember.memberId());
-        return Result.success(new MemberNameResponse(name));
+        return Result.success(
+                MemberProfileResponse.from(memberService.getProfile(loginMember.memberId())));
     }
 
     /**

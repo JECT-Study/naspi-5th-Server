@@ -16,6 +16,7 @@ import kr.ject.naspi.common.security.LoginMember;
 import kr.ject.naspi.common.security.SecurityConfig;
 import kr.ject.naspi.global.exception.ErrorCode;
 import kr.ject.naspi.global.exception.NaspiBizException;
+import kr.ject.naspi.member.application.MemberProfile;
 import kr.ject.naspi.member.application.MemberService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,24 +49,25 @@ class MemberProfileControllerTest {
     private AuthenticationSuccessHandler kakaoLoginSuccessHandler;
 
     @Test
-    @DisplayName("로그인한 회원은 자신의 이름을 조회할 수 있다")
-    void getName() throws Exception {
-        given(memberService.getName(MEMBER_ID)).willReturn("홍길동");
+    @DisplayName("로그인한 회원은 자신의 이름과 튜토리얼 완료 여부를 조회할 수 있다")
+    void getProfile() throws Exception {
+        given(memberService.getProfile(MEMBER_ID)).willReturn(new MemberProfile("홍길동", true));
 
         mockMvc.perform(get("/api/members/me/name").with(loginMember()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("000"))
-                .andExpect(jsonPath("$.data.name").value("홍길동"));
+                .andExpect(jsonPath("$.data.name").value("홍길동"))
+                .andExpect(jsonPath("$.data.tutorialCompleted").value(true));
     }
 
     @Test
-    @DisplayName("로그인하지 않으면 이름을 조회할 수 없다")
-    void getNameWithoutLogin() throws Exception {
+    @DisplayName("로그인하지 않으면 이름과 튜토리얼 완료 여부를 조회할 수 없다")
+    void getProfileWithoutLogin() throws Exception {
         mockMvc.perform(get("/api/members/me/name"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("003"));
 
-        then(memberService).should(never()).getName(anyLong());
+        then(memberService).should(never()).getProfile(anyLong());
     }
 
     @Test

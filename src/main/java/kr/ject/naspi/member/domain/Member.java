@@ -43,6 +43,10 @@ public class Member {
     @Column(name = "joined_at", nullable = false, updatable = false)
     private LocalDateTime joinedAt;
 
+    @Column(name = "tutorial_completed", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean tutorialCompleted;
+
     private Member(Long kakaoId, MemberName name, LocalDateTime joinedAt) {
         this.kakaoId = Objects.requireNonNull(kakaoId, "kakaoId");
         this.name = Objects.requireNonNull(name, "name");
@@ -71,5 +75,12 @@ public class Member {
      */
     public void changeName(MemberName newName) {
         this.name = Objects.requireNonNull(newName, "newName");
+    }
+
+    /**
+     * 튜토리얼을 완료 상태로 바꾼다. 이미 완료했으면 그대로 둔다.
+     */
+    public void completeTutorial() {
+        this.tutorialCompleted = true;
     }
 }
