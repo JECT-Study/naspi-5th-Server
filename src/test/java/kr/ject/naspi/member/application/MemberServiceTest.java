@@ -3,6 +3,7 @@ package kr.ject.naspi.member.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import kr.ject.naspi.global.config.ClockConfig;
 import kr.ject.naspi.global.exception.ErrorCode;
@@ -36,6 +37,9 @@ class MemberServiceTest {
 
     @Autowired
     private ApplicationEvents events;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     @DisplayName("회원은 자신의 이름을 조회할 수 있다")
@@ -92,6 +96,31 @@ class MemberServiceTest {
     @DisplayName("존재하지 않는 회원의 이름은 수정할 수 없다")
     void changeNameOfUnknownMember() {
         assertThatThrownBy(() -> memberService.changeName(999L, "김철수"))
+                .isInstanceOf(NaspiBizException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("튜토리얼 완료 여부는 회원별로 저장되고, 이미 완료한 회원이 다시 완료해도 완료 상태가 유지된다")
+    void completeTutorial() {
+        long memberId = join(1L, "홍길동");
+        final long otherId = join(2L, "김철수");
+
+        memberService.completeTutorial(memberId);
+        memberService.completeTutorial(memberId);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(memberRepository.findById(memberId).orElseThrow())
+                .extracting(Member::isTutorialCompleted).isEqualTo(true);
+        assertThat(memberRepository.findById(otherId).orElseThrow())
+                .extracting(Member::isTutorialCompleted).isEqualTo(false);
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 회원의 튜토리얼은 완료할 수 없다")
+    void completeTutorialOfUnknownMember() {
+        assertThatThrownBy(() -> memberService.completeTutorial(999L))
                 .isInstanceOf(NaspiBizException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
     }

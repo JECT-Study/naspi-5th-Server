@@ -63,6 +63,17 @@ public class MemberService {
     }
 
     /**
+     * 회원의 튜토리얼을 완료 상태로 바꾼다. 이미 완료했으면 그대로 둔다.
+     *
+     * @param memberId 회원 ID
+     * @throws NaspiBizException 회원이 없는 경우
+     */
+    @Transactional
+    public void completeTutorial(long memberId) {
+        getMember(memberId).completeTutorial();
+    }
+
+    /**
      * 회원 정보를 삭제(hard delete)한다. 다른 모듈의 탈퇴 후속 처리는 {@link MemberWithdrawalUseCase}가 맡는다.
      *
      * <p>정책 (docs/policies/v1/domain/member.md "회원 탈퇴"): 탈퇴 후 같은 카카오 계정으로 로그인하면 신규 회원으로 가입된다.
