@@ -50,6 +50,17 @@ class MemberServiceTest {
     }
 
     @Test
+    @DisplayName("회원 정보에는 이름과 튜토리얼 완료 여부가 함께 조회된다")
+    void getProfile() {
+        long memberId = join(1L, "홍길동");
+        assertThat(memberService.getProfile(memberId)).isEqualTo(new MemberProfile("홍길동", false));
+
+        memberService.completeTutorial(memberId);
+
+        assertThat(memberService.getProfile(memberId)).isEqualTo(new MemberProfile("홍길동", true));
+    }
+
+    @Test
     @DisplayName("존재하지 않는 회원의 이름은 조회할 수 없다")
     void getNameOfUnknownMember() {
         assertThatThrownBy(() -> memberService.getName(999L))
